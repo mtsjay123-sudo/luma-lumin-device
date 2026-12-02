@@ -430,7 +430,7 @@ on day 1 and run alongside everything else:
   | Item | Built | Measured | Still needs |
   |---|---|---|---|
   | A3, welcome answers at pairing | The lamp's half (`agent/welcome.py`, `/api/welcome`): the phone hands the seven answers over, Luma asks, nothing is kept until a yes; a no or a week throws them away | Tests only | The form on the site and its table (the owner's), and whatever makes the link. The phone's screen is built (Dec 1, below) |
-  | A5, day 28 against day 1, blind | In the month test (`month_eval.py blind`, and the workflow's `only: month`): a judge brain sees what they said and the two replies, never which Luma wrote which, each pair asked both ways round; no preference counts against the 75% bar | Stand-in judges only | Run on GitHub (run 100, Dec 1, below): the bar isn't met. A person reading a sample of the dev pairs against the judge |
+  | A5, day 28 against day 1, blind | In the month test (`month_eval.py blind`, and the workflow's `only: month`): a judge brain sees what they said and the two replies, never which Luma wrote which, each pair asked both ways round; no preference counts against the 75% bar | Stand-in judges only | Run on GitHub (run 100, Dec 1, below): 45% to 71%, the bar isn't met. A person reading a sample of the dev pairs against the judge |
   | B4, the brain picks when | `audio/when.py`: code first, then one YES/NO question, never a small brain; off (`brain_picks_when`). The voice loop uses only the cheap half | Code alone, on 40 pauses written first: waits on 18 of 20 mid-thought, holds 0 of 20 finished | The timing test's recordings: whether it makes timing better or only later isn't known |
   | B6, a voice that feels | Tone was already chosen from the feeling (`audio/feel.py`). New: fifty pairs, flat against toned, shuffled, for a blind listen (`voice_audition.py --pairs`, rendered on GitHub into `demo/voices/pairs/`), and the tally | Nothing: it's for ears | The owner's fifty picks; the bar is 60%. A page to listen on is built (Dec 1, below) |
   | B7, barge-in | The scorer (`scripts/barge_eval.py`) | Its own arithmetic | 200 recorded interruptions on the device |
@@ -487,11 +487,14 @@ on day 1 and run alongside everything else:
     |---|---|---|---|---|
     | Stock 1.7B | 51 | 49 | 28 picked the month-old Luma, 5 the fresh one, 9 neither (67%) | 22, 4, 16 (52%) |
     | Our small | 51 | 42 | 30, 6, 6 (71%) | 19, 10, 13 (45%) |
-    | Stock 4B, our 4B | still being judged when this was written | | | |
+    | Stock 4B | 51 | 48 | 30, 6, 6 (71%) | 25, 7, 10 (60%) |
+    | Our 4B | 51 | 48 | 30, 4, 8 (71%) | 30, 4, 8 (71%) |
 
-    **The bar isn't met by any brain read so far.** The month-old Luma is picked far more often than the fresh one
-    (5 to 1 on the lives it was built on), but on a third of held-out pairs the judge sees no difference: by the
-    checks a month shows (recall 12 of 12, callbacks 12 of 12), by a blind reader it shows about half the time. Our
+    **The bar isn't met by any of the four.** The month-old Luma is picked far more often than the fresh one (5 to
+    1 or better on the lives it was built on), and the closest is our 4B at 71% on both halves, two pairs short of
+    the bar. On the small brains a third of held-out pairs get no preference: by the checks a month shows (recall
+    12 of 12, callbacks 12 of 12), by a blind reader it shows about half the time on a small brain and 60 to 71%
+    on a 4B. Our
     small brain still fails every held-out "what they said since" moment (0 of 6; the stock 1.7B: 6 of 6), which
     is the known reason the published small one is behind (42). Nobody has read a sample of the pairs against the
     judge yet, so the judge itself isn't checked.
