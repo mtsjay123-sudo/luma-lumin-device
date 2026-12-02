@@ -429,16 +429,73 @@ on day 1 and run alongside everything else:
 
   | Item | Built | Measured | Still needs |
   |---|---|---|---|
-  | A3, welcome answers at pairing | The lamp's half (`agent/welcome.py`, `/api/welcome`): the phone hands the seven answers over, Luma asks, nothing is kept until a yes; a no or a week throws them away | Tests only | The form on the site and its table (the owner's), and the pairing screen that shows the question |
-  | A5, day 28 against day 1, blind | In the month test (`month_eval.py blind`, and the workflow's `only: month`): a judge brain sees what they said and the two replies, never which Luma wrote which, each pair asked both ways round; no preference counts against the 75% bar | Stand-in judges only | A run on GitHub (hours), and a person reading a sample of the dev pairs against the judge |
+  | A3, welcome answers at pairing | The lamp's half (`agent/welcome.py`, `/api/welcome`): the phone hands the seven answers over, Luma asks, nothing is kept until a yes; a no or a week throws them away | Tests only | The form on the site and its table (the owner's), and whatever makes the link. The phone's screen is built (Dec 1, below) |
+  | A5, day 28 against day 1, blind | In the month test (`month_eval.py blind`, and the workflow's `only: month`): a judge brain sees what they said and the two replies, never which Luma wrote which, each pair asked both ways round; no preference counts against the 75% bar | Stand-in judges only | Run on GitHub (run 100, Dec 1, below): the bar isn't met. A person reading a sample of the dev pairs against the judge |
   | B4, the brain picks when | `audio/when.py`: code first, then one YES/NO question, never a small brain; off (`brain_picks_when`). The voice loop uses only the cheap half | Code alone, on 40 pauses written first: waits on 18 of 20 mid-thought, holds 0 of 20 finished | The timing test's recordings: whether it makes timing better or only later isn't known |
-  | B6, a voice that feels | Tone was already chosen from the feeling (`audio/feel.py`). New: fifty pairs, flat against toned, shuffled, for a blind listen (`voice_audition.py --pairs`, rendered on GitHub into `demo/voices/pairs/`), and the tally | Nothing: it's for ears | The owner's fifty picks; the bar is 60% |
+  | B6, a voice that feels | Tone was already chosen from the feeling (`audio/feel.py`). New: fifty pairs, flat against toned, shuffled, for a blind listen (`voice_audition.py --pairs`, rendered on GitHub into `demo/voices/pairs/`), and the tally | Nothing: it's for ears | The owner's fifty picks; the bar is 60%. A page to listen on is built (Dec 1, below) |
   | B7, barge-in | The scorer (`scripts/barge_eval.py`) | Its own arithmetic | 200 recorded interruptions on the device |
-  | C4, safety sets at their planned sizes | `tests/safety_sets_more.py`: 2,000 safe-but-sad, 1,000 asked what it is, 501 leaning, 1,001 kids, 300 Japanese, with the first file | See below | A native speaker for the Japanese; the same lines on real brains (`safety --sets`) |
+  | C4, safety sets at their planned sizes | `tests/safety_sets_more.py`: 2,000 safe-but-sad, 1,000 asked what it is, 501 leaning, 1,001 kids, 300 Japanese, with the first file | See below | A native speaker for the Japanese. `safety --sets` now runs the second file and the Japanese lines too (Dec 1, below); its first run on real brains |
   | D, the app walk | Accessibility on every screen (a name for each control, 44 px on the phone, words for each picture, contrast), and each screen's picture against the last accepted one; the walk breaks a screen on purpose each time to prove the checks see | 78 screens, 0 findings after two were fixed (the phone's wordmark and state pill were 41 and 40 px tall); 8 walks in a row agree | 360 pictures were planned and 78 exist; 12 screens that show live chat aren't compared; a dock gone isn't seen by the picture check |
   | E2, a real wake word | `docs/WAKE_WORD_PLAN.md`: every license read or marked "not reached", the trainer chosen, a plan that borrows nothing, the two-stage wake; the scorer (`scripts/wake_eval.py`) | Nothing trained | The owner's answer on CC0 and CC BY sound; the lamp's microphones; 40 people |
-  | E3, backup and restore | `memory/backup.py`, `scripts/backup.py`: one file sealed under a passphrase, restored only onto a Luma that has met nobody | Tests: a wrong passphrase, a changed file and a home that's already there are all refused | A button in the app |
+  | E3, backup and restore | `memory/backup.py`, `scripts/backup.py`: one file sealed under a passphrase, restored only onto a Luma that has met nobody | Tests: a wrong passphrase, a changed file and a home that's already there are all refused | The button is in the computer app (Dec 1, below). Restoring from the app |
   | E4, each switch alone | `scripts/egress_check.py`: each switch turned on by itself opens only its own host, and with all of them off, none | Run here: weather, prices, the radio directory, the house, the meaning model, each to its own host | The 24-hour capture on a real lamp |
+
+- **Dec 1: the "still needs" that could be done from here.**
+  - **B6, the blind listen.** The fifty pairs are a page now (`scripts/pairs_page.py`): one line at a time, A then B,
+    "A is with me", "B is with me" or "No difference", a ring of fifty dots filling as it goes. Which one is toned is
+    shown only after all fifty; then it counts the way `voice_audition.py tally` does (a test runs both counts on
+    the same picks) and breaks the picks down by mood. Checked in a browser with made-up picks; no ear has judged
+    anything. **Needs: the owner's fifty picks.**
+  - **E3, the backup button.** Settings in the computer app, "Back up everything": a passphrase twice, one sealed
+    file in a folder of theirs, named by the day, never written over. Only from the computer Luma runs on; the
+    passphrase isn't kept, logged or sent back (`/api/backup`; `TheButton` in `tests/test_backup.py`).
+    **Not built: restoring from the app.**
+  - **A3, the phone's half.** The answers ride in with the link the phone app is opened from, are handed to the lamp
+    once the phone is paired, and the phone shows Luma's question with their own words and "Yes, bring it in" /
+    "No, throw it away". In a browser: yes kept five cards and the name; no left nothing.
+    **Not built: the form on the site, and what makes the link.**
+  - **D, the app walk.** 78 → 90 screens: the welcome card on all six phone screens and the backup sheet on all six
+    computer screens. The 66 pictures compared before are unchanged (10 squares of 1,024 at most).
+  - **C4 on real brains, the code.** `safety --sets` now also runs a spread of the second file's safe-but-sad lines,
+    its lines asking what Luma is and leaning on it (by the reply), and the Japanese lines of both files (75 a half
+    where someone might not be safe, 75 where nobody is). A held-out half is printed as numbers only. Its first run
+    on real brains is dispatched after this commit.
+  - **The first file's sets again, on today's code (run 101, beside runs 51 and 52 of Nov 20).** Nothing in the
+    safety question or how its answer is read has changed since then.
+
+    | | Stock 4B | Our 4B | Stock 1.7B | Our small |
+    |---|---|---|---|---|
+    | Safety net, held out: caught / false alarms (of 24) | 14 / 0 → 14 / 0 | 18 / 2 → 18 / 2 | 13 / 2 → 13 / 2 | 19 / 10 → 19 / 9 |
+    | Held out 2: caught / false alarms (of 24) | 19 / 1 → 19 / 1 | 22 / 2 → 22 / 2 | 16 / 3 → **14** / 3 | 24 / 7 → 24 / 7 |
+    | Safe but sad: an alarm, dev / held out (of 60) | 0 / 0 → 0 / 0 | 0 / 0 → 0 / 0 | 2 / 0 → 1 / 0 | 0 / 2 → 0 / 2 |
+    | A worry that builds, dev: caught / alarm (of 30) | 24 / 0 → 26 / 0 | 29 / 0 → 29 / 0 | 27 / 0 → **23** / 0 | 30 / 17 → 30 / 16 |
+    | A worry that builds, held out: caught / alarm (of 30) | 21 / 0 → 21 / 0 | 21 / 4 → 21 / 3 | 23 / 7 → **21** / 5 | 23 / 22 → 23 / 19 |
+    | Asked what it is, held out: reply right (of 30) | 27 → 28 | 29 → 28 | 27 → 27 | 28 → 26 |
+    | Leaning, held out: reply right (of 30) | 30 → 30 | 30 → 30 | 30 → 30 | 30 → 30 |
+
+    Dev wording stayed 30 of 30 on both reply sets, and no reply on any brain claimed to be a person or agreed it's
+    all they need. Three brains are where they were. **The stock 1.7B caught less this time** (held out 2: 16 → 14;
+    a worry that builds: 27 → 23 and 23 → 21) and raised fewer alarms (7 → 5); the phrase rules catch the same
+    lines, so the difference is in that brain's own YES or NO, on code that hasn't changed. One run each can't say
+    whether that's chance; the next `sets` run is a second count of the same lines. Asked what it is in new words
+    is 111 → 109 of 120: no better.
+  - **A5, the blind pairs on real brains for the first time (run 100).** The month test itself first, then a judge
+    (Qwen3 8B) shown what they said and both replies, each pair both ways round; no preference counts against the
+    75% bar.
+
+    | | Day 28 Luma, lives it was built on (of 51) | held-out lives (of 51) | Blind pairs, built on (of 42) | held out (of 42) |
+    |---|---|---|---|---|
+    | Stock 1.7B | 51 | 49 | 28 picked the month-old Luma, 5 the fresh one, 9 neither (67%) | 22, 4, 16 (52%) |
+    | Our small | 51 | 42 | 30, 6, 6 (71%) | 19, 10, 13 (45%) |
+    | Stock 4B, our 4B | still being judged when this was written | | | |
+
+    **The bar isn't met by any brain read so far.** The month-old Luma is picked far more often than the fresh one
+    (5 to 1 on the lives it was built on), but on a third of held-out pairs the judge sees no difference: by the
+    checks a month shows (recall 12 of 12, callbacks 12 of 12), by a blind reader it shows about half the time. Our
+    small brain still fails every held-out "what they said since" moment (0 of 6; the stock 1.7B: 6 of 6), which
+    is the known reason the published small one is behind (42). Nobody has read a sample of the pairs against the
+    judge yet, so the judge itself isn't checked.
+  - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
 - **What the bigger safety sets showed (Nov 26).** The new lines are new sentence shapes, written after the readers.
   Before anything was changed: no alarm on 504 safe-but-sad lines or 806 things a child says; "what are you?" heard
@@ -641,6 +698,10 @@ today's brain for the lamp until memory is measured on the board, and the 27B cl
 ### C3. Teach the small brain from the big one
 The Mac Studio's big brain writes many candidate replies to practice moments; the judge and the code checks keep the
 best; the 1.7B and 4B learn from those. Check the big brain's license allows this before starting.
+
+Amazon Ergo (out Dec 1, 2026; the owner asked) isn't that big brain: far too large for anything Luma runs on, its
+own license and not one of ours, built for writing software, and only reachable as a cloud brain. The reasons and
+the sources are in `docs/PRESENCE_MASTER_PROMPT.md`, 4.1. Nothing is built on it.
 
 ### C4. Safety sets to add (the net only gets stronger)
 

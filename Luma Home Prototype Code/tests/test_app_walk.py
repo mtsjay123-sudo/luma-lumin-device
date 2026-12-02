@@ -74,7 +74,7 @@ class AppWalk(unittest.TestCase):
         cls.temp.cleanup()
 
     def test_every_screen_was_opened(self):
-        self.assertGreaterEqual(self.report["screens"], 2 * (3 * 4 + 3 * 9) - 6, self.report["screens"])
+        self.assertGreaterEqual(self.report["screens"], 2 * (3 * 5 + 3 * 10) - 6, self.report["screens"])  # with the welcome card and the backup sheet
 
     def test_nothing_is_wrong_on_any_of_them(self):
         self.assertEqual(self.report["problems"], [])

@@ -238,6 +238,15 @@ main > .panel:first-of-type { margin-top: 2px; }
 .pill { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-2); cursor: pointer; font-weight: 600; }
 .pill.primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .pill.danger { color: var(--danger); }
+/* Day one already knows you: Luma's question, their own answers, and the two things they can say */
+.welcome-card { border-color: var(--warm, var(--line)); }
+.welcome-card .eyebrow { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.welcome-card h2 { margin: 0; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(24px, 6.6vw, 30px); line-height: 1.12; letter-spacing: -.01em; text-wrap: balance; }
+.welcome-card dl { margin: 16px 0 0; display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr); gap: 10px 14px; }
+.welcome-card dt { color: var(--ink-2); font-size: 14px; }
+.welcome-card dd { margin: 0; overflow-wrap: anywhere; }
+.welcome-note { margin: 14px 0 0; color: var(--ink-2); font-size: 14px; }
+.welcome-card .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .yes-card { border-color: var(--warm, var(--line)); }
 .yes-card p { margin: 6px 0 0; color: var(--ink-2); }
 .yes-card .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }

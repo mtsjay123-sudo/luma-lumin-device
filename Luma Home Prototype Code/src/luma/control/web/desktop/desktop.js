@@ -4052,6 +4052,19 @@
         })
       : btn("Sign in", "pill primary small", () => showWelcome("signin")));
     box.append(acctRow);
+    // A backup the owner keeps (luma.memory.backup): everything Luma holds in one file, sealed under their passphrase,
+    // written on this computer and sent nowhere. Shown only on the computer Luma runs on.
+    const backRow = el("div", "row"), backText = el("div");
+    const backSub = el("div", "sub", "Everything Luma keeps for you in one file, sealed under a passphrase only you know. It's written on this computer and sent nowhere.");
+    backText.append(el("div", "title", "Back up everything"), backSub);
+    backRow.append(backText, btn("Back up", "pill soft small", () => backupSheet()));
+    backRow.hidden = true;
+    box.append(backRow);
+    api("/api/backup").then((r) => {
+      if (!r.backup) return;
+      backRow.hidden = false;
+      if (r.backup.last) backSub.textContent = `Last one: ${backupDay(r.backup.last.made)}, in ${r.backup.folder}. Each one is a file sealed under the passphrase you chose.`;
+    }).catch(() => {});
     // A factory reset: the key that seals everything is destroyed, so nothing kept can be read again. From this computer only.
     const eraseRow = el("div", "row"), eraseText = el("div");
     eraseText.append(el("div", "title", "Erase everything"), el("div", "sub", "Every memory, chat, sign-in, pairing and file of yours on this Luma, gone for good. Luma starts again as if you'd never met."));
@@ -4159,6 +4172,50 @@
   }
 
   // A friendly get-to-know-you form. Everything stays encrypted on this computer.
+  // The backup sheet: a passphrase twice, then one sealed file in a folder of theirs. The passphrase goes to this
+  // computer's Luma once and is never kept; the fields are emptied as soon as it's used.
+  const backupDay = (seconds) => new Date(seconds * 1000).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  const backupSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  function backupSheet() {
+    const form = el("form", "backup-form");
+    form.append(el("p", "backup-lead", "Every memory, chat, list, reminder and setting goes into one file, sealed under a passphrase. Without the passphrase nobody can open it, Luma included, and there's no way to reset it."));
+    const field = (label, hint) => {
+      const f = el("label", "field wide"), i = el("input");
+      Object.assign(i, { type: "password", autocomplete: "new-password", required: true, spellcheck: false });
+      f.append(el("span", null, label), i);
+      if (hint) f.append(el("small", null, hint));
+      form.append(f);
+      return i;
+    };
+    const one = field("Passphrase", "Twelve characters or more, or four words you'll remember.");
+    const two = field("Once more");
+    const notIn = el("p", "backup-note", "Not in it: the files you gave Luma, the browser inside Luma and where it's signed in, and Luma's own code and models.");
+    const said = el("p", "backup-said");
+    said.setAttribute("role", "status");
+    const go = el("button", "pill primary", "Make the backup");
+    go.type = "submit";
+    form.append(notIn, said, go);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (one.value !== two.value) { said.textContent = "Those two weren't the same. Nothing was written."; two.focus(); return; }
+      go.disabled = true; said.textContent = "Sealing it…";
+      try {
+        const r = await api("/api/backup", { passphrase: one.value, again: two.value });
+        one.value = two.value = "";
+        const done = el("div", "backup-form"), b = r.backup;
+        const where = el("p", "backup-file", b.file);
+        done.append(el("p", "backup-done", "Backed up."),
+          el("p", "backup-lead", `${b.records.toLocaleString()} things Luma keeps for you, ${backupSize(b.bytes)}, sealed under your passphrase.`), where,
+          el("p", "backup-note", "Copy it somewhere that isn't this computer, like a USB stick. Keep the passphrase somewhere safe: without it this file can't be opened by anyone."),
+          btn("Done", "pill soft", () => closeSheet()));
+        $("sheet-body").replaceChildren(done);
+        renderSettings();
+      } catch (err) { said.textContent = err.message; go.disabled = false; }
+    });
+    openSheet("Back up everything", form);
+    one.focus();
+  }
+
   async function aboutSheet() {
     let a = state.home?.about || {};
     try { const d = await api("/api/state"); a = d.about || a; } catch (_) { /* use what we have */ }

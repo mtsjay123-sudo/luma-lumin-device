@@ -159,6 +159,21 @@ async function skipFirstRun(p) {
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(250);
       }
+      // Day one already knows you: opened from a link that carries what they answered when they ordered. The card
+      // shows Luma's question and their own words; "no" throws them away, so the next screen is as it was.
+      const told = Buffer.from(JSON.stringify({ name: "Sam", back_home: "my grandmother in Sendai", drink: "tea", show: "The Great British Bake Off",
+        song: "Dancing in the Moonlight", rough_day: "just listen, don't try to fix it", cheer: "<b>my first 10k</b>" })).toString("base64url");
+      await p.goto(base + "/phone/#welcome=" + told, { waitUntil: "networkidle" }); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(600);
+      await skipFirstRun(p); await p.waitForTimeout(300);
+      const card = await p.evaluate(() => { const c = document.getElementById("welcome-card"); return { shown: !!c && !c.hidden, text: c ? c.innerText : "",
+        bold: c ? c.querySelectorAll("dd b").length : 0, hash: location.hash, rows: c ? c.querySelectorAll("dt").length : 0 }; });
+      if (!card.shown || !/bring in what you told me when you ordered/i.test(card.text) || card.rows !== 7 || !/Sendai/.test(card.text))
+        add(where, "the welcome question isn't shown with their own answers", JSON.stringify(card).slice(0, 300));
+      if (card.bold || !/<b>my first 10k<\/b>/.test(card.text)) add(where, "an answer typed on a website was drawn as markup", card.text.slice(0, 200));
+      if (card.hash) add(where, "their answers were left in the address bar", card.hash.slice(0, 60));
+      await layout(p, where + " welcome", true);
+      await p.click("#welcome-no", { timeout: 3000 }).catch(() => add(where, "couldn't press", "No, throw it away")); await p.waitForTimeout(500);
+      if (await p.evaluate(() => !document.getElementById("welcome-card").hidden)) add(where, "said no, and the question is still there", "");
       await ctx.close();
     }
     for (const width of [1024, 1280, 1440]) {
@@ -192,6 +207,18 @@ async function skipFirstRun(p) {
           if (!t.how) add(where, "How to be with you is missing", "");
         }
       }
+      // Back up everything: the row in Settings (only on the computer Luma runs on) and its sheet. Nothing is submitted.
+      const gear = await p.$("#open-settings");
+      if (gear) { await gear.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Settings")); await p.waitForTimeout(900); }
+      const back = p.locator("#settings button", { hasText: /^Back up$/ });
+      if (await back.count()) {
+        await back.first().scrollIntoViewIfNeeded().catch(() => {});
+        await back.first().click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Back up")); await p.waitForTimeout(400);
+        const sheet = await p.evaluate(() => ({ text: document.getElementById("sheet-body")?.innerText || "", fields: document.querySelectorAll("#sheet-body input[type=password]").length }));
+        if (sheet.fields !== 2 || !/Without the passphrase nobody can open it/.test(sheet.text) || !/Not in it/.test(sheet.text)) add(where, "the backup sheet doesn't say what it is", JSON.stringify(sheet).slice(0, 240));
+        await layout(p, `${where} backup`, false);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+      } else add(where, "no way to make a backup in Settings", "");
       await ctx.close();
     }
   }

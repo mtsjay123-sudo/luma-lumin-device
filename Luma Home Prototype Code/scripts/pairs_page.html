@@ -1,0 +1,364 @@
+<title>Luma Voice Pairs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+/* Layout: a listening booth. One line at a time in the middle of a ring of fifty dots (the phone app's ring of the
+   day), two voices inside it that glow while they speak, and the three answers under it. Dark first, like Luma's
+   stage; the light palette is the phone app's own. */
+:root {
+  --ground: #050608; --lift: #0e0f13; --ink: #f7f4ee; --ink-2: rgba(247, 244, 238, .76); --muted: rgba(247, 244, 238, .56);
+  --line: rgba(255, 255, 255, .13); --glass: rgba(255, 255, 255, .075); --warm: #ffb562; --warm-ink: #20140a;
+  --aura: 255, 181, 98; --cool: #84a6ff; --good: #41d38a; --dot: rgba(247, 244, 238, .2);
+  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ground: #f2efea; --lift: #fbfaf7; --ink: #18161a; --ink-2: #3f3a40; --muted: #5f5a60;
+    --line: rgba(20, 18, 22, .14); --glass: rgba(255, 255, 255, .7); --warm: #b8650f; --warm-ink: #fff8ee;
+    --aura: 214, 128, 36; --cool: #2f6fd6; --good: #158a52; --dot: rgba(24, 22, 26, .2);
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --ground: #f2efea; --lift: #fbfaf7; --ink: #18161a; --ink-2: #3f3a40; --muted: #5f5a60;
+  --line: rgba(20, 18, 22, .14); --glass: rgba(255, 255, 255, .7); --warm: #b8650f; --warm-ink: #fff8ee;
+  --aura: 214, 128, 36; --cool: #2f6fd6; --good: #158a52; --dot: rgba(24, 22, 26, .2);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--ground); color: var(--ink); font: 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+.wrap { max-width: 560px; margin: 0 auto; padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+.eyebrow { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 6px 0 0; font: 400 clamp(38px, 11vw, 54px)/1.02 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.lead { margin: 0; color: var(--ink-2); max-width: 46ch; }
+
+/* the booth */
+.booth { position: relative; isolation: isolate; border-radius: 34px; border: 1px solid var(--line); background: var(--lift);
+  padding: 22px 18px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px; overflow: hidden; }
+.booth::before { content: ""; position: absolute; z-index: -1; left: 50%; top: -30%; width: 140%; aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--aura), .22), rgba(var(--aura), .06) 48%, rgba(var(--aura), 0) 72%); pointer-events: none; }
+.count { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count b { color: var(--ink); font-weight: 600; }
+.ring { position: relative; width: min(100%, 300px); aspect-ratio: 1; }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ring circle { fill: var(--dot); transition: fill .5s var(--ease), r .5s var(--ease); }
+.ring circle.done { fill: var(--warm); }
+.ring circle.now { fill: var(--ink); }
+.voices { position: absolute; inset: 17%; display: flex; align-items: center; justify-content: center; gap: 9%; }
+.voice { position: relative; flex: 1 1 0; aspect-ratio: 1; min-width: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); cursor: pointer;
+  display: grid; place-items: center; font: 400 clamp(30px, 10vw, 44px)/1 var(--display); transition: transform .35s var(--ease), border-color .35s var(--ease), box-shadow .35s var(--ease), background .35s var(--ease); }
+.voice small { position: absolute; bottom: 14%; left: 0; right: 0; text-align: center; font: 500 11px/1 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.voice.speaking { transform: scale(1.07); border-color: rgba(var(--aura), .9); background: rgba(var(--aura), .16);
+  box-shadow: 0 0 0 6px rgba(var(--aura), .12), 0 0 46px 4px rgba(var(--aura), .38); }
+.voice.heard small { color: var(--ink-2); }
+.said { margin: 0; min-height: 3.6em; display: grid; place-items: center; text-align: center; font: 400 clamp(22px, 6.4vw, 28px)/1.22 var(--display); text-wrap: balance; }
+.play { min-height: 52px; padding: 0 26px; border-radius: 999px; border: 0; background: var(--warm); color: var(--warm-ink); font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px; transition: transform .2s var(--ease), opacity .2s; }
+.play:active { transform: scale(.97); }
+.play svg { width: 16px; height: 16px; fill: currentColor; }
+.ask { margin: 0; font-size: 15px; color: var(--ink-2); text-align: center; }
+.answers { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.answers button { min-height: 56px; border-radius: 18px; border: 1px solid var(--line); background: var(--glass); cursor: pointer; font-weight: 500;
+  transition: border-color .25s var(--ease), background .25s var(--ease), opacity .25s; }
+.answers button.none { grid-column: 1 / -1; min-height: 48px; color: var(--ink-2); font-weight: 400; }
+.answers button[aria-pressed="true"] { border-color: var(--warm); background: rgba(var(--aura), .16); }
+.answers button:disabled { opacity: .42; cursor: default; }
+.nav { width: 100%; display: flex; justify-content: space-between; gap: 10px; }
+.nav button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink-2); cursor: pointer; }
+.nav button:disabled { opacity: .35; cursor: default; }
+.note { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
+
+/* what the fifty picks say */
+.result { border-radius: 34px; border: 1px solid var(--line); background: var(--lift); padding: 24px 20px; display: flex; flex-direction: column; gap: 16px; }
+.result h2 { margin: 0; font: 400 clamp(44px, 14vw, 68px)/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.verdict { margin: 0; font-size: 18px; }
+.verdict.met { color: var(--good); }
+.moods { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.moods li { display: grid; grid-template-columns: 7.5em 1fr 4.2em; align-items: center; gap: 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.moods .bar { height: 8px; border-radius: 99px; background: var(--dot); overflow: hidden; }
+.moods .bar i { display: block; height: 100%; border-radius: 99px; background: var(--warm); }
+.moods span:last-child { text-align: right; color: var(--ink-2); }
+.picks { margin: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); overflow-wrap: anywhere; user-select: all; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: none; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Luma's voice, by ear</p>
+    <h1>Which one is with you?</h1>
+  </header>
+  <p class="lead">Fifty lines, each said twice. One is said flat. The other is the way Luma says it for that moment. Pick the one that sounds more like someone who's with you. Nothing is counted until all fifty are answered.</p>
+
+  <section class="booth" id="booth" aria-label="Listening booth">
+    <p class="count" id="count"><b>Pair 1</b> of 50</p>
+    <div class="ring">
+      <svg id="ring" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <div class="voices">
+        <button class="voice" id="voice-a" type="button" aria-label="Play A again">A<small>first</small></button>
+        <button class="voice" id="voice-b" type="button" aria-label="Play B again">B<small>second</small></button>
+      </div>
+    </div>
+    <p class="said" id="said"></p>
+    <button class="play" id="play" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><span id="play-word">Play A, then B</span></button>
+    <p class="ask" id="ask">Listen to both, then choose.</p>
+    <div class="answers" role="group" aria-label="Your pick">
+      <button type="button" id="pick-a" aria-pressed="false" disabled>A is with me</button>
+      <button type="button" id="pick-b" aria-pressed="false" disabled>B is with me</button>
+      <button type="button" id="pick-none" class="none" aria-pressed="false" disabled>No difference</button>
+    </div>
+    <div class="nav">
+      <button type="button" id="back" disabled>Back</button>
+      <button type="button" id="next" disabled>Next</button>
+    </div>
+  </section>
+
+  <section class="result" id="result" hidden aria-live="polite">
+    <p class="eyebrow">All fifty answered</p>
+    <h2 id="score"></h2>
+    <p class="verdict" id="verdict"></p>
+    <ul class="moods" id="moods"></ul>
+    <p class="note" style="text-align:left">Your picks, in order, as the tally command takes them:</p>
+    <p class="picks" id="picks"></p>
+    <div class="row">
+      <button type="button" id="copy">Copy picks</button>
+      <button type="button" id="again">Listen again from the start</button>
+      <button type="button" id="again-yes" hidden>Yes, clear my fifty picks</button>
+    </div>
+  </section>
+
+  <p class="note" id="kept">Your picks are kept on this device as you go.</p>
+</div>
+
+<script>
+const DATA = __DATA__;
+
+/*TALLY*/
+// The same count as scripts/voice_audition.py: a dash is no difference, and counts against the bar.
+function tally(toned, picks, bar) {
+  const names = Object.keys(toned).sort();
+  let won = 0, none = 0;
+  names.forEach((name, i) => {
+    const pick = (picks[i] || "").toLowerCase();
+    if (pick === toned[name]) won += 1;
+    if (pick !== "a" && pick !== "b") none += 1;
+  });
+  const share = Math.round(100 * won / names.length);
+  return { won, of: names.length, no_difference: none, share, passed: share >= bar };
+}
+/*END*/
+
+const N = DATA.pairs.length;
+const el = (id) => document.getElementById(id);
+const audio = new Audio();
+audio.preload = "auto";
+let picks = new Array(N).fill("");
+let at = 0, heard = { a: false, b: false }, stopAt = null, frame = 0, saver = null, store = null, uid = null;
+
+function toned() {   // which of A and B was the toned one: read only once every pair is answered
+  const s = atob(DATA.k).split("").reverse().join("");
+  const out = {};
+  DATA.pairs.forEach((p, i) => { out[p.n] = s[i]; });
+  return out;
+}
+
+// what's kept: this device, and the page's own store when the viewer has one
+function loadLocal() {
+  try { const s = JSON.parse(localStorage.getItem("luma-pairs") || "null"); if (Array.isArray(s) && s.length === N) return s; } catch (e) {}
+  return null;
+}
+function keep() {
+  try { localStorage.setItem("luma-pairs", JSON.stringify(picks)); } catch (e) {}
+  if (!store || !uid) return;
+  clearTimeout(saver);
+  saver = setTimeout(async () => {
+    try {
+      await store.collection("picks").doc(uid).set({ picks: picks.map((p) => p || "?").join(" "), answered: picks.filter(Boolean).length, of: N, updated: new Date().toISOString() });
+      el("kept").textContent = "Your picks are saved to this page as you go.";
+    } catch (e) { el("kept").textContent = "Your picks are kept on this device as you go."; }
+  }, 600);
+}
+const answered = () => picks.filter(Boolean).length;
+const firstOpen = () => { const i = picks.findIndex((p) => !p); return i < 0 ? N - 1 : i; };
+
+function drawRing() {
+  const svg = el("ring");
+  if (!svg.childElementCount) {
+    for (let i = 0; i < N; i++) {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      const turn = (i / N) * Math.PI * 2 - Math.PI / 2;
+      c.setAttribute("cx", (100 + 96 * Math.cos(turn)).toFixed(2));
+      c.setAttribute("cy", (100 + 96 * Math.sin(turn)).toFixed(2));
+      svg.appendChild(c);
+    }
+  }
+  [...svg.children].forEach((c, i) => {
+    c.setAttribute("class", i === at ? "now" : picks[i] ? "done" : "");
+    c.setAttribute("r", i === at ? "4.2" : "2.6");
+  });
+}
+
+function show() {
+  const p = DATA.pairs[at];
+  el("count").innerHTML = "";
+  const b = document.createElement("b"); b.textContent = "Pair " + (at + 1);
+  el("count").append(b, " of " + N + " · " + answered() + " answered");
+  el("said").textContent = "“" + p.text + "”";
+  const can = (heard.a && heard.b) || Boolean(picks[at]);
+  [["pick-a", "a"], ["pick-b", "b"], ["pick-none", "-"]].forEach(([id, v]) => {
+    el(id).disabled = !can;
+    el(id).setAttribute("aria-pressed", String(picks[at] === v));
+  });
+  el("ask").textContent = can ? "Which one sounds more like someone who's with you?" : "Listen to both, then choose.";
+  el("voice-a").classList.toggle("heard", heard.a);
+  el("voice-b").classList.toggle("heard", heard.b);
+  el("back").disabled = at === 0;
+  el("next").disabled = at >= N - 1 || !picks[at];
+  drawRing();
+  const done = answered() === N;
+  el("result").hidden = !done;
+  if (done) showResult();
+}
+
+function go(i, andPlay) {
+  stop();
+  at = Math.max(0, Math.min(N - 1, i));
+  heard = { a: false, b: false };
+  show();
+  if (andPlay) play("both");
+  warm(DATA.pairs[at]); warm(DATA.pairs[at + 1]);
+}
+
+function lit() {
+  const p = DATA.pairs[at], t = audio.currentTime, on = !audio.paused && !audio.ended;
+  const a = on && t < p.a_end, b = on && t >= p.b_start;
+  el("voice-a").classList.toggle("speaking", a);
+  el("voice-b").classList.toggle("speaking", b);
+  let changed = false;
+  if (a && t > 0.4 && !heard.a) { heard.a = true; changed = true; }
+  if (b && t > p.b_start + 0.4 && !heard.b) { heard.b = true; changed = true; }
+  if (changed) show();
+  if (on && stopAt !== null && t >= stopAt) { audio.pause(); }
+  el("play-word").textContent = on ? "Playing" : (heard.a && heard.b ? "Play both again" : "Play A, then B");
+  if (on) frame = requestAnimationFrame(lit);
+}
+function stop() { cancelAnimationFrame(frame); audio.pause(); stopAt = null; lit(); }
+
+// Each recording is fetched whole and played from memory, so "only B" can start at B on any host.
+const held = {};
+function warm(p) {
+  if (!p || held[p.n]) return;
+  held[p.n] = fetch(p.src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error("not there"))))
+    .then((b) => (held[p.n] = URL.createObjectURL(b))).catch(() => { delete held[p.n]; });
+}
+
+async function play(which) {
+  const p = DATA.pairs[at];
+  cancelAnimationFrame(frame);
+  const url = typeof held[p.n] === "string" ? held[p.n] : new URL(p.src, location.href).href;
+  if (audio.dataset.url !== url) { audio.src = url; audio.dataset.url = url; }
+  stopAt = which === "a" ? p.a_end + 0.25 : null;
+  const from = which === "b" ? Math.max(0, p.b_start - 0.15) : 0;
+  const seek = () => { try { audio.currentTime = from; } catch (e) {} };
+  if (audio.readyState >= 1) seek(); else audio.addEventListener("loadedmetadata", seek, { once: true });
+  try {
+    await audio.play();
+  } catch (e) {
+    // a host that won't stream the file: wait for the whole of it and play that
+    try {
+      warm(p);
+      const got = await held[p.n];
+      if (typeof got !== "string") throw e;
+      audio.src = got; audio.dataset.url = got;
+      await new Promise((ok) => audio.addEventListener("loadedmetadata", ok, { once: true }));
+      seek();
+      await audio.play();
+    } catch (e2) { el("ask").textContent = "This one wouldn't play. Check your sound, then try again."; return; }
+  }
+  frame = requestAnimationFrame(lit);
+}
+audio.addEventListener("ended", lit);
+audio.addEventListener("pause", lit);
+
+function pick(v) {
+  if (el("pick-a").disabled) return;
+  picks[at] = v;
+  keep();
+  if (answered() === N) { stop(); show(); el("result").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const open = picks.findIndex((p, i) => !p && i > at);
+  go(open < 0 ? firstOpen() : open, true);
+}
+
+const MOODS = { grief: "In grief", upset: "Shaken", venting: "Venting", playful: "Playing", laughing: "Laughing" };
+function showResult() {
+  const key = toned(), t = tally(key, picks, DATA.bar);
+  el("score").textContent = t.won + " of " + t.of;
+  el("verdict").className = "verdict" + (t.passed ? " met" : "");
+  el("verdict").textContent = "You picked the toned voice " + t.share + "% of the time, with no difference on " + t.no_difference + ". The bar is " + DATA.bar + "%: " + (t.passed ? "met." : "not met.");
+  const by = {};
+  DATA.pairs.forEach((p, i) => { (by[p.mood] = by[p.mood] || { won: 0, of: 0 }); by[p.mood].of += 1; if (picks[i] === key[p.n]) by[p.mood].won += 1; });
+  const list = el("moods"); list.textContent = "";
+  Object.keys(by).forEach((m) => {
+    const li = document.createElement("li"), name = document.createElement("span"), bar = document.createElement("span"), fill = document.createElement("i"), n = document.createElement("span");
+    name.textContent = MOODS[m] || m; bar.className = "bar"; fill.style.width = (100 * by[m].won / by[m].of) + "%"; bar.appendChild(fill);
+    n.textContent = by[m].won + " of " + by[m].of;
+    li.append(name, bar, n); list.appendChild(li);
+  });
+  el("picks").textContent = picks.join(" ");
+}
+
+el("play").addEventListener("click", () => { if (!audio.paused && !audio.ended) stop(); else play("both"); });
+el("voice-a").addEventListener("click", () => play("a"));
+el("voice-b").addEventListener("click", () => play("b"));
+el("pick-a").addEventListener("click", () => pick("a"));
+el("pick-b").addEventListener("click", () => pick("b"));
+el("pick-none").addEventListener("click", () => pick("-"));
+el("back").addEventListener("click", () => go(at - 1, false));
+el("next").addEventListener("click", () => go(at + 1, false));
+el("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(picks.join(" ")); el("copy").textContent = "Copied"; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(el("picks")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); el("copy").textContent = "Selected: copy it"; }
+});
+el("again").addEventListener("click", () => { el("again-yes").hidden = false; el("again-yes").focus(); });
+el("again-yes").addEventListener("click", () => { picks = new Array(N).fill(""); el("again-yes").hidden = true; keep(); go(0, false); el("booth").scrollIntoView({ behavior: "smooth" }); });
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === " " && !e.target.closest("button")) { e.preventDefault(); el("play").click(); }
+  else if (k === "a") pick("a");
+  else if (k === "b") pick("b");
+  else if (k === "n" || k === "-") pick("-");
+  else if (k === "arrowleft" && at > 0) go(at - 1, false);
+  else if (k === "arrowright" && picks[at] && at < N - 1) go(at + 1, false);
+});
+
+picks = loadLocal() || picks;
+go(firstOpen(), false);
+
+// the page's own store, when this viewer has one: picks follow them to another device, and can be read back
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+    if (!db || !user) return;
+    uid = await user.id();
+    if (!uid) return;
+    store = db;
+    const snap = await db.collection("picks").doc(uid).get();
+    const saved = snap.exists && typeof snap.data().picks === "string" ? snap.data().picks.split(" ").map((p) => (p === "?" ? "" : p)) : null;
+    if (saved && saved.length === N && saved.filter(Boolean).length > answered()) { picks = saved; try { localStorage.setItem("luma-pairs", JSON.stringify(picks)); } catch (e) {} go(firstOpen(), false); }
+    else if (answered()) keep();
+    el("kept").textContent = "Your picks are saved to this page as you go.";
+  } catch (e) {}
+})();
+</script>

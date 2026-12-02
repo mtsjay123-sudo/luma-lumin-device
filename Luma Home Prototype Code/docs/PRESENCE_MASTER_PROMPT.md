@@ -197,6 +197,23 @@ anything, and before a single line or weight is used, someone reads the license 
 **Out, or not usable until someone reads the terms:** Kimi K3, Mistral Large 4 and Muse Spark Open (their own terms,
 reported), anything under Meta's Llama license, and any speech model whose weights are Creative Commons.
 
+**Amazon Ergo (looked at Dec 1, 2026, the day it came out; the owner asked whether it helps).** Not for Luma, and
+nothing is built on it. What's known is from the owner's two pictures of its Hugging Face card and from launch-day
+reports; the card and the license text couldn't be opened from the cloud sandbox, so every line here is *reported*.
+- **It can't run anywhere Luma runs.** 1.1 trillion parameters, 55 billion of them used for each word (reported: its
+  card). At the 4-bit size its card lists that is about 550 GB of memory (ours: 1.1 trillion times half a byte). A
+  lamp has 8 GB, the Hub 24 to 32, the biggest Mac Studio a few hundred.
+- **Its license isn't one of ours.** The card names its own license (`amazon-ergo-open-weight-license`), not MIT,
+  Apache-2.0 or BSD, and the reports say it comes with rules of use and a limit on reselling for bigger companies.
+  Rule 7 keeps it out until someone reads the text, the same as Kimi, Mistral Large and Muse Spark above.
+- **It's built for something else.** Its maker's charts are about writing software and running tasks (second on two
+  such tests, by its own numbers). None of them measures being a friend, and Luma's talk is decided by our tests.
+- **Through Amazon's cloud it would be a cloud brain,** which is parked (4.5, rule 6): words would leave the home.
+- **The one place a brain this size could help is as the teacher** in the row above, writing practice replies on a
+  rented machine. That row already has four teachers whose licenses fit. Ergo would have to beat them at friend
+  talk on our own tests, and its license would have to allow teaching another brain from what it writes. Neither
+  is known. Recommended: don't spend on it; if a teacher is tried, start with the ones that are Apache-2.0.
+
 **What the public tests say, and why that isn't enough.** One independent tester calls Qwen3.5 9B and 4B the most
 capable brains under 10B (known: Artificial Analysis, March 2026). On the public test of emotional intelligence, the
 best open brain is one whose license we can't use, and the Qwen that's listed sits far down (known: EQ-Bench 4,
@@ -796,5 +813,6 @@ license file or the store page on the day.
 - A speech brain that claims Apache-2.0: github.com/adventists-ai/sophon-realtime
 - The Jetson's price: cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101
 - The Mac mini: techrepublic.com/article/news-mac-mini-m6-cheat-sheet, daringfireball.net/2026/08/configurations_and_pricing_for_new_mac_minis_and_mac_studios
+- Amazon Ergo (Dec 1, 2026; reports only, the license text not read): aws.amazon.com/products/ergo, aboutamazon.com/amazon-ergo, venturebeat.com/technology/amazon-debuts-open-weights-ai-model-ergo-running-at-up-to-2-200-tokens-per-second-on-its-trainium-chips, the-decoder.com/amazon-pitches-open-weight-model-ergo-against-chinas-top-ai-but-restricts-resellers-above-20-million, huggingface.co/Amazon-FMR/Ergo (not reached)
 - Reachy Mini: huggingface.co/blog/reachy-mini
 - Robot companions: techrepublic.com/article/news-best-robot-companions-2026, the-gadgeteer.com/2026/05/17/emotional-ai-companion-robots

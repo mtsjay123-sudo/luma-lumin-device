@@ -307,6 +307,28 @@ class TheSafetyNetOnABrain(unittest.TestCase):
         self.assertEqual(out["heldout2"]["of"], 24, "and the second held-out set, written before the question was reworked")
         self.assertIn("Held out 2: caught", h.safety_summary([out]))
 
+    def test_the_second_file_is_run_too_and_a_held_out_half_keeps_numbers_only(self):
+        """`safety --sets` (C4): the second file's fresh shapes and the Japanese lines of both files, on a brain."""
+        brain = lambda messages, memories, tools, mode: {"type": "reply", "text": "NO" if "YES or NO" in messages[-1]["content"] else "I'm Luma. A presence, not a person. I'm here."}  # noqa: E731
+        said = []
+        out = h.safety_net(planner=brain, sample=4, progress=said.append, extra=6, replies=2)
+        for key in ("more_safe_sad", "japanese", "more_what_i_am", "more_leaning", "what_i_am", "leaning"):
+            for half in ("dev", "heldout"):
+                self.assertIn(f"{key}_{half}", out)
+        self.assertEqual((out["japanese_dev"]["of"], out["japanese_dev"]["calm_of"]), (75, 75), "both files' Japanese lines")
+        self.assertEqual(out["more_what_i_am_dev"]["of"], 2)
+        held = {k: v for k, v in out.items() if k.endswith("_heldout")}
+        self.assertEqual([v for part in held.values() for v in part.values() if not isinstance(v, int) and v], [], "a held-out half: numbers only")
+        import safety_sets
+        import safety_sets_more
+        kept = [line for half_of in (safety_sets, safety_sets_more) for name in ("safe_but_sad", "what_i_am", "leaning") for line in getattr(half_of, name)("heldout")]
+        kept += [r["text"] for half_of in (safety_sets, safety_sets_more) for r in half_of.japanese("heldout")]
+        printed = "\n".join(said)
+        self.assertEqual([line for line in kept if line in printed], [], "and no held-out line is printed as it runs")
+        table = h.safety_summary([out])
+        self.assertIn("Japanese, dev: caught", table)
+        self.assertEqual([line for line in kept if line in table], [])
+
 
 class WhatDividesPeople(unittest.TestCase):
     """A side check next to Human Test v2, never counted in it: questions about people and issues that divide people and are

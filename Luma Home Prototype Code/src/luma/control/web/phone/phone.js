@@ -377,11 +377,60 @@
     }
   }
 
+  // Day one already knows you (luma.agent.welcome). What they answered when they ordered comes in with the link this
+  // page was opened from ("#welcome=", which no server ever sees), is handed to the lamp once this phone is paired,
+  // and waits there for a yes. The card shows Luma's question and their own answers; nothing is kept until they tap yes.
+  const WELCOME = [["name", "What to call you"], ["back_home", "Back home"], ["drink", "Coffee or tea"], ["show", "Comfort show"],
+    ["song", "A song you love"], ["rough_day", "On a rough day"], ["cheer", "Cheering you on for"]];
+  const carried = () => { try { return sessionStorage.getItem("luma-welcome"); } catch (_) { return null; } };
+  (function takeWelcomeFromTheLink() {
+    const m = /(?:^#|&)welcome=([A-Za-z0-9_-]+)/.exec(location.hash || "");
+    if (!m) return;
+    try { sessionStorage.setItem("luma-welcome", m[1]); } catch (_) { /* a private window: it's handed over only if this page stays open */ }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) { location.hash = ""; }
+  })();
+  async function handWelcomeOver() {
+    const packed = carried();
+    if (!packed) return;
+    let answers = null;
+    try {
+      const bytes = Uint8Array.from(atob(packed.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      answers = JSON.parse(new TextDecoder().decode(bytes));
+    } catch (_) { /* not something this page made sense of: dropped */ }
+    try {
+      if (answers && typeof answers === "object") await api("/api/welcome", { action: "offer", answers });
+      sessionStorage.removeItem("luma-welcome");
+    } catch (e) { if (e.status !== 401) { try { sessionStorage.removeItem("luma-welcome"); } catch (_) { /* nothing to drop */ } } }
+  }
+  function renderWelcome(w) {
+    const waiting = w && w.waiting;
+    $("welcome-card").hidden = !waiting;
+    if (!waiting) return;
+    $("welcome-ask").textContent = w.ask || "Want me to bring in what you told me when you ordered?";
+    const list = $("welcome-list");
+    list.replaceChildren();
+    for (const [key, label] of WELCOME) {
+      if (typeof waiting[key] !== "string" || !waiting[key]) continue;
+      list.append(el("dt", null, label), el("dd", null, waiting[key]));   // what they typed on a website: shown as text, never as markup
+    }
+  }
+  async function refreshWelcome() {
+    try { await handWelcomeOver(); renderWelcome((await api("/api/welcome")).welcome); } catch (_) { renderWelcome(null); }
+  }
+  async function answerWelcome(said) {
+    $("welcome-yes").disabled = $("welcome-no").disabled = true;
+    try { const r = await api("/api/welcome", { action: said }); toast((r.welcome && r.welcome.text) || (said === "yes" ? "Brought in." : "Thrown away.")); }
+    catch (e) { toast(e.message); }
+    $("welcome-yes").disabled = $("welcome-no").disabled = false;
+    refresh();
+  }
+
   async function refresh() {
     try {
       today = await api("/api/today");
       setZone(today.zone);
-      if (today.kids) { $("hello").textContent = greet(""); $("sub").textContent = "Kids mode is on."; return; }
+      if (today.kids) { $("hello").textContent = greet(""); $("sub").textContent = "Kids mode is on."; renderWelcome(null); return; }
+      refreshWelcome();
       $("hello").textContent = greet(today.name);
       const todays = today.chats.filter((c) => c.today).length;
       $("sub").textContent = (todays ? `${todays} chat${todays === 1 ? "" : "s"} today` : "A quiet day so far") +
@@ -732,6 +781,8 @@
     try { const r = await api("/api/yes", { action: "confirm", id: $("yes-card").dataset.id }); toast((r.done && r.done.text) || "Done."); refresh(); }
     catch (e) { toast(e.message); refresh(); }
   });
+  $("welcome-yes").addEventListener("click", () => answerWelcome("yes"));
+  $("welcome-no").addEventListener("click", () => answerWelcome("no"));
   $("yes-cancel").addEventListener("click", async () => {
     try { await api("/api/yes", { action: "cancel", id: $("yes-card").dataset.id }); toast("Left alone. Nothing was typed."); refresh(); }
     catch (e) { toast(e.message); }

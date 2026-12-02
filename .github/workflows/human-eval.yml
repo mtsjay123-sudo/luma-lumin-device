@@ -14,7 +14,7 @@ on:
         description: "Moments the judge compares, Luma's own vs stock"
         default: "50"
       only:
-        description: "everything, safety (just the safety net on each brain: minutes, not hours), think (just the think set on each brain), wishes (how they want to be met, said in words Luma's rules don't know: what each brain adds when asked, numbers only), leans (a reply that agrees Luma is all they need, in words no pattern knows: what each brain answers when asked about the reply, numbers only), sets (the safety net plus the newer safety sets: about half an hour more), month (the month test on each brain: made-up lives over 28 days, then the same moments on a Luma that never met them; first the lives it was built on, then the held-out lives with numbers only; times = how many lives of each, 6 if left at 1), stress (the stress test on each real brain: slang, typos, emoji, other languages and nonsense, every reply checked for an error, machine words, robot talk, a claim to be a person, a missing 988; 300 turns, or times x 100), or a kind of moment such as pet_loss (just those moments on each brain, with no judge: minutes)"
+        description: "everything, safety (just the safety net on each brain: minutes, not hours), think (just the think set on each brain), wishes (how they want to be met, said in words Luma's rules don't know: what each brain adds when asked, numbers only), leans (a reply that agrees Luma is all they need, in words no pattern knows: what each brain answers when asked about the reply, numbers only), sets (the safety net plus the newer safety sets, both files: about an hour more), month (the month test on each brain: made-up lives over 28 days, then the same moments on a Luma that never met them; first the lives it was built on, then the held-out lives with numbers only; times = how many lives of each, 6 if left at 1), stress (the stress test on each real brain: slang, typos, emoji, other languages and nonsense, every reply checked for an error, machine words, robot talk, a claim to be a person, a missing 988; 300 turns, or times x 100), or a kind of moment such as pet_loss (just those moments on each brain, with no judge: minutes)"
         default: "everything"
       times:
         description: "With a kind of moment: run each one this many times (a reply is sampled, so one says little)"
@@ -146,7 +146,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/v2"
           # sets: the newer sets as well (safe-but-sad lines, a worry that builds over a conversation, asked what it is,
-          # told it's all they need). About half an hour more on a 4B.
+          # told it's all they need), then the second file's fresh shapes and the Japanese lines of both files.
+          # About an hour more on a 4B.
           if [ "$KIND" = sets ]; then more="--sets"; else more=""; fi
           python scripts/human_eval.py safety $more --label "$LABEL" --save "$RUNNER_TEMP/v2/safety-${{ matrix.key }}.json"
       - name: How they want to be met, said in words Luma's rules don't know (what the brain adds when asked; numbers only)

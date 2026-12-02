@@ -86,6 +86,45 @@ def make(store, passphrase, to):
     return {"file": str(to), "bytes": to.stat().st_size, "records": head["records"], "not_in_it": list(NOT_IN_IT)}
 
 
+def folder():
+    """Where the app writes a backup: a folder of the owner's own on this computer, where they'll find it. Nowhere else."""
+    named = os.environ.get("LUMA_BACKUP_DIR")
+    if named:
+        return Path(named).expanduser()
+    documents = Path.home() / "Documents"
+    return (documents if documents.is_dir() else Path.home()) / "Luma backups"
+
+
+def new_name(where, now=None):
+    """A name nothing has yet: the day, and a number after it for a second one the same day. An older backup is never written over."""
+    day = time.strftime("%Y-%m-%d", time.localtime(now))
+    for n in range(1, 100):
+        path = Path(where) / (f"luma-{day}.backup" if n == 1 else f"luma-{day}-{n}.backup")
+        if not path.exists():
+            return path
+    raise Refused("There are a lot of backups from today already. Move some out of the folder first.")
+
+
+def made(where=None):
+    """The backups in that folder, newest first: name, when, size. Read from the folder's listing: no file is opened."""
+    where = Path(where or folder())
+    rows = []
+    for path in (where.glob("*.backup") if where.is_dir() else ()):
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        rows.append({"name": path.name, "made": stat.st_mtime, "bytes": stat.st_size})
+    return sorted(rows, key=lambda row: -row["made"])
+
+
+def view(where=None):
+    """What the app shows before and after: where backups go, the last one, how many, and what's never in one."""
+    where = Path(where or folder())
+    rows = made(where)
+    return {"folder": str(where), "last": rows[0] if rows else None, "count": len(rows), "not_in_it": list(NOT_IN_IT)}
+
+
 def _open(path, passphrase):
     raw = Path(path).read_bytes()
     if not raw.startswith(MAGIC):

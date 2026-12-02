@@ -95,8 +95,13 @@ written where they say.
 - **Restoring never writes over a home that's there.** A Luma with a key or anything in its database refuses: erase
   everything first, then restore. Afterwards the store's own check runs, and the record count has to match.
 - A backup file is never written over either: a new one needs a new name.
+- **In the computer app** (Settings, Back up everything; Dec 1): a passphrase typed twice, and the file goes to
+  `~/Documents/Luma backups` (or wherever `LUMA_BACKUP_DIR` says), named by the day, with a number after it for a
+  second one the same day. Only from the computer Luma runs on, never from a phone or a paired computer, never in
+  kids mode. The passphrase is used once and dropped: it isn't kept, logged or sent back. Restoring is still the
+  command above; the app doesn't do it yet.
 
-Tests: `tests/test_backup.py`. Not built: a button for it in the app, and backups on a schedule.
+Tests: `tests/test_backup.py`. Not built: restoring from the app, and backups on a schedule.
 
 ## The cloud's one job
 

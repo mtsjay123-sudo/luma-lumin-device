@@ -550,6 +550,12 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             if path=='/api/who':
                 from luma.agent import who
                 return self.send({'who':who.people(agent)})
+            if path=='/api/backup':
+                # Where backups go and when the last one was made (luma.memory.backup). Shown only on the computer Luma
+                # runs on: a phone or a paired computer is told nothing about this computer's folders.
+                if companion or linked or agent.mode=='kids': return self.send({'backup':None})
+                from luma.memory import backup
+                return self.send({'backup':backup.view()})
             if path=='/api/welcome':
                 # The answers they gave when they ordered, if any are waiting for their yes (luma.agent.welcome).
                 from luma.agent import welcome
@@ -950,6 +956,24 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         gone=reset.factory_reset(agent.store)
                         self.send({'reset':True,'gone':gone,'text':'Everything is erased. Luma is starting again as new.'})
                         ctx.after_reset()
+                        return
+                    elif path=='/api/backup':
+                        # A backup the owner keeps (luma.memory.backup): everything Luma holds in one file, sealed under a
+                        # passphrase only they know, written to a folder on this computer and sent nowhere. Only from the
+                        # computer Luma runs on, only in adult mode. The passphrase is used and dropped: it's never kept,
+                        # logged or sent back, and an older backup is never written over.
+                        if companion or linked: return self.send({'error':'Make a backup from the computer your Luma runs on.'},403)
+                        if agent.mode=='kids': return self.send({'error':'Change this on your Luma, in adult mode.'},403)
+                        from luma.memory import backup
+                        said,again=data.get('passphrase'),data.get('again')
+                        if not isinstance(said,str) or not said.strip(): return self.send({'error':'Choose a passphrase first.'},400)
+                        if said!=again: return self.send({'error':"Those two weren't the same. Nothing was written."},400)
+                        try:
+                            where=backup.folder(); out=backup.make(agent.store,said,backup.new_name(where))
+                        except backup.Refused as refused: return self.send({'error':str(refused)},400)
+                        except OSError: return self.send({'error':"Luma couldn't write to that folder. Nothing was written."},500)
+                        self.send({'backup':{**backup.view(where),'file':out['file'],'records':out['records'],'bytes':out['bytes']},
+                                   'text':'Backed up. Keep the passphrase somewhere safe: without it nobody can open this file, Luma included.'})
                         return
                     elif path=='/api/yes':
                         # The owner's yes (luma.agent.yeses). A sign-in is typed in here once and never sent back. The
