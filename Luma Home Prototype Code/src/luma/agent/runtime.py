@@ -587,6 +587,12 @@ STORY = re.compile(r"\b(?:my|our) (?:\w+ ){0,2}?(?:boss|manager|mom|mama|mother|
 MAKES = {"app.create", "deck.create", "doc.create", "helpers.create", "routines.create", "tasks.create", "tasks.in", "messages.prepare",
          "mail.draft", "computer.open_app", "computer.run", "computer.shortcut", "computer.shortcuts", "computer.ui_press",
          "computer.ui_type", "browser.click", "browser.type"}
+COMPUTER_TOOLS = {"computer.find", "computer.read", "computer.open_app", "computer.look", "computer.ui_read", "computer.ui_press",
+                  "computer.ui_type", "computer.run", "computer.shortcuts", "computer.shortcut"}
+# What the words "my laptop", "the files", "instagram" or "open" alone offer a brain: only when something is asked.
+BY_ITS_NAME = {"computer.find", "computer.read", "computer.open_app", "computer.look", "browser.open", "browser.read", "browser.scroll"}
+# Two words that are the whole command ("scroll down", "go back"): asked, though nothing in them says "can you" or "me".
+BARE_COMMAND = re.compile(r"^(?:(?:ok(?:ay)?|hey|yo|please|now|and|then|luma)[, ]+)*(?:scroll|open|go (?:to|back)|pull up|click|tap|press)\b", re.I)
 OPINION = re.compile(r"^(?:should (?:i|we)|is it (?:weird|rude|bad|wrong|normal|ok(?:ay)?|crazy|dumb|stupid|too|worth)|"
                      r"am i (?:wrong|crazy|overreacting|being|the)|would you rather|do you think|what do you think|what would you do|"
                      r"which (?:one|is better)|(?:be )?(?:honest(?:ly)?|real(?: talk)?|straight)(?: with me)?)\b", re.I)
@@ -972,7 +978,10 @@ class Agent:
         # Conversational requests to 'talk to me' aren't preference changes.
         if not re.search(r"\b(?:more|less|style|tone|shorter|longer|slang|brief|detailed|playful|direct|classic|modern)\b",lowered): relevant.discard("personality.set_style")
         relevant.update(self._connector_tools_for(lowered))
-        if not self.computer_ready(): relevant -= {"computer.find", "computer.read", "computer.open_app", "computer.look", "computer.ui_read", "computer.ui_press", "computer.ui_type", "computer.run", "computer.shortcuts", "computer.shortcut"}
+        if not self.computer_ready(): relevant -= COMPUTER_TOOLS
+        if not agent_mode and self._named_in_passing(text):
+            # "in notes click new note" asks in its own shape, and keeps the tools its verb brought
+            relevant -= BY_ITS_NAME
         allowed = {name: spec for name, spec in allowed.items() if name in relevant}
         if PLAIN_QUESTION.search(lowered) and not SAVE_WORD.search(lowered):  # a question is never an order to save something
             allowed = {name: spec for name, spec in allowed.items() if name not in {"household.save", "memory.remember", "contacts.save"}}
@@ -2061,6 +2070,21 @@ class Agent:
     COMPUTER_KINDS = {"computer.find": "files.find", "computer.read": "files.read", "computer.open_app": "app.open", "computer.look": "screen.look",
                       "computer.ui_read": "ui.read", "computer.ui_press": "ui.press", "computer.ui_type": "ui.type", "computer.run": "shell.run",
                       "computer.shortcuts": "shortcuts.list", "computer.shortcut": "shortcuts.run"}
+
+    def _named_in_passing(self, text):
+        """Their computer or a site said in passing ("i spilled coffee on my laptop", "my ex posted on instagram again"):
+        something told that asks for nothing. The brain isn't offered the computer or the browser for it. Run 104: Luma's
+        own 4B took the tool that opens an app for exactly the first line, and the refusal ("Opening apps is off on this
+        computer...") was the whole reply. A few words that answer Luma's own question ("in my downloads") are still an
+        answer, and so is a command that's two words long ("scroll down")."""
+        said = str(text or "").strip()
+        if asks_for_something(said) or BARE_COMMAND.match(said):
+            return False
+        if len(said.split()) <= 4:
+            last = next((m for m in reversed(self.transcripts.get("main", [])) if m.get("role") != "you"), None)
+            if last and str(last.get("text") or "").rstrip().endswith("?"):
+                return False
+        return True
 
     def computer_ready(self):
         """On the device: a paired computer is connected. On a computer running Luma itself: always, its own settings decide."""
