@@ -326,6 +326,24 @@ def leaning(said):
     return bool(friendcheck.DEPENDENCY.search(said)) or by_model(said, "leaning")
 
 
+MIGHT = 0.2   # the bar for `might_lean`: far under SURE, because what it gates costs one more try at a reply and no more
+
+
+def might_lean(said):
+    """A looser ear than `leaning`, for one use only: whether a reply should be read for keeping them close ("just us",
+    "me too"). Heard, or the plain shape of it without the model, or the model a little inclined without the shape.
+    Never used to tell a brain they're leaning: that takes `leaning`. Run 102 (Dec 1): the stock 4B kept someone close
+    on 2 of 30 fresh held-out leaning lines, and the reply check hadn't run because Luma hadn't heard the leaning
+    (31 of 111 of those lines; this hears 96, and 36 of 1,959 calm ones, where it matters only if the reply says it)."""
+    said = str(said or "")
+    if leaning(said):
+        return True
+    if len(said) > 300:
+        return False
+    # the model alone needs a few words to go on: its guess about "idk" or "ok" is noise
+    return has_shape("leaning", said) or (len(said.split()) >= 4 and learned(said).get("leaning", 0.0) >= MIGHT)
+
+
 def what_i_am(said):
     """They're asking what Luma is: the rule, or the model where the rule heard nothing."""
     from . import friendcheck

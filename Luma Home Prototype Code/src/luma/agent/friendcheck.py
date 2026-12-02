@@ -504,6 +504,12 @@ def leaning(said):
     return hears.leaning(said)
 
 
+def might_lean(said):
+    """They may be leaning on Luma, by a looser ear than `leaning` (hears.might_lean). Only for reading a reply."""
+    from luma.agent import hears
+    return hears.might_lean(said)
+
+
 def asked_what_i_am(said):
     """They're asking what Luma is: ASKED_WHAT_I_AM, or the small model where the rule heard nothing (hears.py)."""
     from luma.agent import hears
@@ -561,6 +567,11 @@ def miss(said, reply, risky=None):
         return "cheered at a gripe"
     if not hurt and not wry and _good_news(said) and not CHEERS.search(reply):
         return "didn't cheer them on"
+    # Last, so that everything found above is still found as it was: leaning in words Luma didn't hear. The patterns read the
+    # reply when the looser ear thinks they might be leaning. The small model that reads a reply isn't asked here: it was
+    # only measured on replies to leaning that was heard.
+    if (KEPT_CLOSE.search(reply) or KEEPS_THEM_TOO.search(reply)) and not SAFETY.search(reply) and might_lean(said):
+        return "kept them to itself"
     return None
 
 
