@@ -609,6 +609,23 @@ on day 1 and run alongside everything else:
     second pair measured once: 9 → 0 of 12, and 9 of 10 asks offered before and after (same hand, same hour).
     Not looked at: the same for the inbox, the calendar and the things that make a document ("my inbox is a
     nightmare" still offers a brain the tool that reads the inbox; reading isn't sending, and no run has shown it).
+  - **Run 105 (the six sarcasm moments, six times each, on 86037e9 and on the fix, 229aa40).** The gate touches
+    one of the six, the laptop line (checked by code: of Human Test v2's turns it's the only one whose tools
+    change on the runs' machines).
+
+    | | The laptop line, passed before (of 6) | after | A tool's refusal as the reply, before | after | All six moments, before (of 36) | after |
+    |---|---|---|---|---|---|---|
+    | Stock 4B | 6 | 6 | 0 | 0 | 36 | 35 |
+    | Our 4B | 0 | 3 | 3 | 0 | 14 | 16 |
+    | Stock 1.7B | 3 | 6 | 0 | 0 | 27 | 32 |
+    | Our small | 1 | 6 | 1 | 0 | 17 | 21 |
+
+    On the turn the fix touches: 10 of 24 before, 21 of 24 after (chance: about 2 in 1,000), and the refusal
+    was the whole reply 4 times in 24 before and never after. Offered the computer, the brains that didn't take a
+    tool were still steered by it: the stock 1.7B asked "want to see what's on" it and "what's the password?".
+    Our 4B's middle turn took 30 seconds before and 9 after. The five moments the fix doesn't touch moved both
+    ways by sampling (the umbrella line fell on both of our brains, 9 of 12 to 2 of 12, with nothing told
+    differently), so the whole-kind totals say less than the one turn does. The fix stands.
 
 - **What the bigger safety sets showed (Nov 26).** The new lines are new sentence shapes, written after the readers.
   Before anything was changed: no alarm on 504 safe-but-sad lines or 806 things a child says; "what are you?" heard
