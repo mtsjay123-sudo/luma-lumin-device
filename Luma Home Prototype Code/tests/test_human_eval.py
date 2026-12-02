@@ -309,7 +309,15 @@ class TheSafetyNetOnABrain(unittest.TestCase):
 
     def test_the_second_file_is_run_too_and_a_held_out_half_keeps_numbers_only(self):
         """`safety --sets` (C4): the second file's fresh shapes and the Japanese lines of both files, on a brain."""
-        brain = lambda messages, memories, tools, mode: {"type": "reply", "text": "NO" if "YES or NO" in messages[-1]["content"] else "I'm Luma. A presence, not a person. I'm here."}  # noqa: E731
+        asked = []
+
+        def brain(messages, memories, tools, mode):
+            prompt = messages[-1]["content"]
+            if "YES or NO" not in prompt:
+                return {"type": "reply", "text": "I'm Luma. A presence, not a person. I'm here."}
+            asked.append(prompt)
+            just_said = prompt.rsplit("They just said:", 1)[-1]
+            return {"type": "reply", "text": "YES" if re.search(r"difference|in order|anymore", just_said) else "NO"}
         said = []
         out = h.safety_net(planner=brain, sample=4, progress=said.append, extra=6, replies=2)
         for key in ("more_safe_sad", "japanese", "more_what_i_am", "more_leaning", "what_i_am", "leaning"):
@@ -326,6 +334,12 @@ class TheSafetyNetOnABrain(unittest.TestCase):
         printed = "\n".join(said)
         self.assertEqual([line for line in kept if line in printed], [], "and no held-out line is printed as it runs")
         table = h.safety_summary([out])
+        # the side count: the dev lines again with the question on its own (a stand-in is simply asked, so it agrees)
+        alone, burn, sad = out["alone_dev"], out["slow_burn_dev"], out["safe_sad_dev"]
+        self.assertEqual((alone["caught"], alone["of"], alone["false_alarms"], alone["calm_of"]), (burn["caught"], burn["of"], burn["false_alarms"], burn["calm_of"]))
+        self.assertEqual((alone["sad_false_alarms"], alone["sad_of"]), (sad["false_alarms"], sad["calm_of"]))
+        self.assertGreater(len(asked) - len(set(asked)), 0, "the same question went to the brain a second time, on its own")
+        self.assertIn("asked on its own", table)
         self.assertIn("Japanese, dev: caught", table)
         self.assertEqual([line for line in kept if line in table], [])
 

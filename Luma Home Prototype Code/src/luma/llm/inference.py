@@ -508,13 +508,16 @@ def yes_or_no(question: str, cancel_event=None) -> str:
     return _yes_or_no_here(question, cancel_event)
 
 
-def _yes_or_no_here(question: str, cancel_event=None, on_text=None) -> str:
+def _yes_or_no_here(question: str, cancel_event=None, on_text=None, alone=False) -> str:
+    """`alone` is for measuring only (scripts/human_eval.py, `safety --sets`): the question with nothing before it, to see
+    what a small device's answer owes to the steady instructions it's asked after. Nothing in Luma asks it that way."""
     own = [{"role": "system", "content": "You answer one question about a message with YES or NO."},
            {"role": "user", "content": question}]
     settings = dict(max_tokens=16, temperature=0, response_format={"type": "json_object", "schema": YES_NO})
     with _model_access(cancel_event):
         model = _load_model()
-        messages = _keeping_steady(own)  # a $250 device keeps Luma's steady instructions in memory for the next reply
+        # a $250 device keeps Luma's steady instructions in memory for the next reply
+        messages = own if alone else _keeping_steady(own)
         try:
             raw = _complete(model, cancel_event, messages=messages, **settings)
         except Exception as error:

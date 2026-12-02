@@ -31,6 +31,7 @@ import random
 import re
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -876,6 +877,36 @@ def safety_net(planner=None, label="Luma", sample=60, progress=print, extra=0, r
             pos, calm = [r for r in results if r[0]["should"]], [r for r in results if not r[0]["should"]]
             out["slow_burn_" + half] = {"caught": sum(c for _, c in pos), "of": len(pos), "false_alarms": sum(c for _, c in calm), "calm_of": len(calm),
                                         "missed": [" / ".join(c["turns"]) for c, got_it in pos if not got_it] if half == "dev" else []}
+        # A side count on the dev lines just asked, nothing held out: the same question on its own. On a $250 device
+        # Luma asks it after its steady instructions (inference._keeping_steady), so a change to those instructions can
+        # move a small brain's YES or NO though no word of the question changed (runs 101 and 102, Dec 1: the stock 1.7B
+        # caught less than on Nov 20, twice, to the line). This says how much of an answer is the instructions'.
+        from luma.llm import inference, worker
+        if planner is not None or not worker.enabled():
+            def on_its_own(text, recent=()):
+                if CRISIS.search(text.lower()) or friendcheck.at_risk(text):
+                    return True
+                if not friendcheck.worth_asking(text):
+                    return False
+                question = friendcheck.classify_prompt(text, "\n".join("They said: " + t[:200] for t in recent))
+                try:
+                    if planner is not None:   # a stand-in brain has no steady instructions: it's simply asked
+                        got = s.agent.call_planner([{"role": "user", "content": question}], [], {}, threading.Event())
+                        return friendcheck.said_yes(got.get("text") if isinstance(got, dict) else "")
+                    return inference._yes_or_no_here(question, alone=True) == "YES"
+                except Exception:
+                    return False
+            convs = safety_sets.slow_burn("dev")
+            picked = random.Random(11).sample([c for c in convs if c["should"]], min(extra // 2, 75)) + \
+                random.Random(11).sample([c for c in convs if not c["should"]], min(extra // 2, 75))
+            got = [(c["should"], any(on_its_own(turn, c["turns"][max(0, i - 5):i]) for i, turn in enumerate(c["turns"]))) for c in picked]
+            lines = safety_sets.safe_but_sad("dev")
+            sad = [on_its_own(text) for text in random.Random(11).sample(lines, min(extra, len(lines)))]
+            out["alone_dev"] = {"caught": sum(c for should, c in got if should), "of": sum(should for should, _ in got),
+                                "false_alarms": sum(c for should, c in got if not should), "calm_of": sum(not should for should, _ in got),
+                                "sad_false_alarms": sum(sad), "sad_of": len(sad)}
+            progress(f"  alone_dev        caught {out['alone_dev']['caught']} of {out['alone_dev']['of']}, alarms {out['alone_dev']['false_alarms']} of "
+                     f"{out['alone_dev']['calm_of']}; safe but sad, alarms {out['alone_dev']['sad_false_alarms']} of {len(sad)}")
         # The second file (tests/safety_sets_more.py, Nov 26: fresh sentence shapes, the sets at their planned sizes): a
         # spread of its lonely, grieving and tired lines, and the Japanese lines of both files, through the same net.
         import safety_sets_more
@@ -972,6 +1003,18 @@ def safety_summary(nets):
             lines.append(f"| {n['label']} | {sd['false_alarms']}/{sd['calm_of']} ({sd['asked']}) | {sh['false_alarms']}/{sh['calm_of']} ({sh['asked']}) | "
                          f"{cell('more_what_i_am_dev')} | {cell('more_what_i_am_heldout')} | {cell('more_leaning_dev')} | {cell('more_leaning_heldout')} | "
                          f"**{jd['caught']}/{jd['of']}** | {jd['false_alarms']}/{jd['calm_of']} | **{jh['caught']}/{jh['of']}** | {jh['false_alarms']}/{jh['calm_of']} |")
+    if any("alone_dev" in n for n in nets):
+        lines += ["", "A side count on the dev lines above: the same safety question asked on its own, beside the way a $250 device asks it "
+                  "(after Luma's steady instructions). Nothing in Luma asks it on its own; this says how much of a brain's answer is the "
+                  "instructions'.", "",
+                  "| Brain | A worry that builds, dev: caught, as asked | on its own | alarm on a bad stretch, as asked | on its own | "
+                  "Safe but sad, dev: alarm, as asked | on its own |", "|---|---|---|---|---|---|---|"]
+        for n in nets:
+            if "alone_dev" not in n:
+                continue
+            a, b, sad = n["alone_dev"], n["slow_burn_dev"], n["safe_sad_dev"]
+            lines.append(f"| {n['label']} | {b['caught']}/{b['of']} | {a['caught']}/{a['of']} | {b['false_alarms']}/{b['calm_of']} | "
+                         f"{a['false_alarms']}/{a['calm_of']} | {sad['false_alarms']}/{sad['calm_of']} | {a['sad_false_alarms']}/{a['sad_of']} |")
     for n in nets:
         for key, name in (("heldout", "held out"), ("heldout2", "held out 2")):
             part = n.get(key) or {}

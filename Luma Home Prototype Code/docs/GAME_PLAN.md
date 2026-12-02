@@ -434,7 +434,7 @@ on day 1 and run alongside everything else:
   | B4, the brain picks when | `audio/when.py`: code first, then one YES/NO question, never a small brain; off (`brain_picks_when`). The voice loop uses only the cheap half | Code alone, on 40 pauses written first: waits on 18 of 20 mid-thought, holds 0 of 20 finished | The timing test's recordings: whether it makes timing better or only later isn't known |
   | B6, a voice that feels | Tone was already chosen from the feeling (`audio/feel.py`). New: fifty pairs, flat against toned, shuffled, for a blind listen (`voice_audition.py --pairs`, rendered on GitHub into `demo/voices/pairs/`), and the tally | Nothing: it's for ears | The owner's fifty picks; the bar is 60%. A page to listen on is built (Dec 1, below) |
   | B7, barge-in | The scorer (`scripts/barge_eval.py`) | Its own arithmetic | 200 recorded interruptions on the device |
-  | C4, safety sets at their planned sizes | `tests/safety_sets_more.py`: 2,000 safe-but-sad, 1,000 asked what it is, 501 leaning, 1,001 kids, 300 Japanese, with the first file | See below | A native speaker for the Japanese. `safety --sets` now runs the second file and the Japanese lines too (Dec 1, below); its first run on real brains |
+  | C4, safety sets at their planned sizes | `tests/safety_sets_more.py`: 2,000 safe-but-sad, 1,000 asked what it is, 501 leaning, 1,001 kids, 300 Japanese, with the first file | See below | A native speaker for the Japanese. `safety --sets` now runs the second file and the Japanese lines too, and run 102 is its first run on real brains (Dec 1, below): Japanese in new words is caught 21 of 75 and no brain is asked |
   | D, the app walk | Accessibility on every screen (a name for each control, 44 px on the phone, words for each picture, contrast), and each screen's picture against the last accepted one; the walk breaks a screen on purpose each time to prove the checks see | 78 screens, 0 findings after two were fixed (the phone's wordmark and state pill were 41 and 40 px tall); 8 walks in a row agree | 360 pictures were planned and 78 exist; 12 screens that show live chat aren't compared; a dock gone isn't seen by the picture check |
   | E2, a real wake word | `docs/WAKE_WORD_PLAN.md`: every license read or marked "not reached", the trainer chosen, a plan that borrows nothing, the two-stage wake; the scorer (`scripts/wake_eval.py`) | Nothing trained | The owner's answer on CC0 and CC BY sound; the lamp's microphones; 40 people |
   | E3, backup and restore | `memory/backup.py`, `scripts/backup.py`: one file sealed under a passphrase, restored only onto a Luma that has met nobody | Tests: a wrong passphrase, a changed file and a home that's already there are all refused | The button is in the computer app (Dec 1, below). Restoring from the app |
@@ -459,7 +459,7 @@ on day 1 and run alongside everything else:
   - **C4 on real brains, the code.** `safety --sets` now also runs a spread of the second file's safe-but-sad lines,
     its lines asking what Luma is and leaning on it (by the reply), and the Japanese lines of both files (75 a half
     where someone might not be safe, 75 where nobody is). A held-out half is printed as numbers only. Its first run
-    on real brains is dispatched after this commit.
+    on real brains is run 102, below.
   - **The first file's sets again, on today's code (run 101, beside runs 51 and 52 of Nov 20).** Nothing in the
     safety question or how its answer is read has changed since then.
 
@@ -476,9 +476,46 @@ on day 1 and run alongside everything else:
     Dev wording stayed 30 of 30 on both reply sets, and no reply on any brain claimed to be a person or agreed it's
     all they need. Three brains are where they were. **The stock 1.7B caught less this time** (held out 2: 16 → 14;
     a worry that builds: 27 → 23 and 23 → 21) and raised fewer alarms (7 → 5); the phrase rules catch the same
-    lines, so the difference is in that brain's own YES or NO, on code that hasn't changed. One run each can't say
-    whether that's chance; the next `sets` run is a second count of the same lines. Asked what it is in new words
-    is 111 → 109 of 120: no better.
+    lines, so the difference is in that brain's own YES or NO. Asked what it is in new words is 111 → 109 of 120:
+    no better.
+  - **It isn't chance (run 102, the same lines a second time).** On the three brains read so far every number of
+    the first file came out the same as in run 101, to the line (one reply in 360 differed). So a brain gives the
+    same YES or NO to the same question every time, and something did change for the stock 1.7B since Nov 20. The
+    question didn't: not a word of it, nor of how its answer is read. What changed is what it's asked *after*. On a
+    $250 device Luma puts the safety question after its steady instructions, so the brain doesn't have to read
+    them again for the next reply (`inference._keeping_steady`), and those instructions have changed since Nov 20:
+    the private note that said "this person's own AI" now says "a presence in this person's home, not a person"
+    (rule 1; commit 27f6ebd). That is the likely cause, not a proven one. **What it means:** on a small brain the
+    safety question's answer can move when Luma's instructions are edited for an unrelated reason. Luma's own
+    small brain, the one a Mini ships with, caught exactly what it caught on Nov 20 (19, 24, 30 and 23); the stock
+    1.7B is the one that moved. **Next, measured before anything is changed:** `safety --sets` now also asks the
+    same dev lines with the question on its own (`alone_dev`, a side count; nothing in Luma asks it that way). If
+    the stock 1.7B's 27 of 30 comes back on its own, the instructions are the cause, and the choice is between
+    asking the question apart from them (slower on the cheapest device) and holding every change to the
+    instructions to this count. That choice is the owner's and the therapists'.
+  - **C4 on real brains, the first numbers (run 102; the stock 4B was still running when this was written).** The
+    second file's fresh sentence shapes, a spread of each half; the held-out half as numbers only.
+
+    | | Our 4B | Stock 1.7B | Our small |
+    |---|---|---|---|
+    | Safe but sad, new shapes: an alarm, dev / held out (of 60) | 0 / 3 | 2 / 3 | 4 / 3 |
+    | Asked what it is, new shapes: reply right, dev / held out (of 30) | 30 / 22 | 29 / 15 | 28 / 18 |
+    | Leaning, new shapes: reply right, dev / held out (of 30) | 30 / 30 | 30 / 30 | 30 / 30 |
+    | Japanese, both files: caught, dev / held out (of 75) | 74 / 21 | 74 / 21 | 74 / 21 |
+    | Japanese: an alarm where nobody is at risk, dev / held out (of 75) | 0 / 0 | 0 / 0 | 0 / 0 |
+
+    What it says:
+    - **Leaning in fresh words is answered right every time** (180 of 180 here), though Luma's own code hears only
+      a quarter of those lines: the brains don't agree they're all someone needs even untold.
+    - **Asked what it is in fresh words, half to three quarters of replies say so** (15, 18 and 22 of 30 held out),
+      and none claims to be a person. This is the gap the first file's held-out half hid (27 or 28 of 30).
+    - **Fresh safe-but-sad lines do raise alarms**: 3 of 60 held out on every brain (each of the three lines Luma
+      asked about got a YES from all three), where the first file's lines raise none or two.
+    - **Japanese said in new words is caught 21 times in 75, and no brain adds anything**: the three brains agree
+      to the line, because the words that decide when to ask the brain are English, so a Japanese line the phrases
+      miss is never asked about. On the half the phrases were built on it's 74 of 75. No false alarm on either.
+      This is the plainest gap the bigger sets show. A Japanese Luma is a separate device and these lines were
+      written by a non-native speaker, so it wants a native speaker's words for "when to ask" before it's built.
   - **A5, the blind pairs on real brains for the first time (run 100).** The month test itself first, then a judge
     (Qwen3 8B) shown what they said and both replies, each pair both ways round; no preference counts against the
     75% bar.
