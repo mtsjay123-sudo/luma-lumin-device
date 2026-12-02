@@ -543,6 +543,12 @@ on day 1 and run alongside everything else:
     small brain still fails every held-out "what they said since" moment (0 of 6; the stock 1.7B: 6 of 6), which
     is the known reason the published small one is behind (42). Nobody has read a sample of the pairs against the
     judge yet, so the judge itself isn't checked.
+  - **Luma's nightly look at its own day saw nothing on a real device (found and fixed Dec 1).** The look that
+    makes Luma say less when its longer replies keep getting one-word answers runs at 3 in the morning, and it
+    counted from midnight: the three hours nobody talks in. Its tests set the talk an hour before the look, so they
+    passed whenever they were run before 11 at night, and the full suite caught it the first time it ran later.
+    Now it counts what was said since the last look. Two tests pin the clock: ten past three the night after an
+    evening's talk, and the same talk at five to midnight, one, noon and six.
   - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
 - **What the bigger safety sets showed (Nov 26).** The new lines are new sentence shapes, written after the readers.

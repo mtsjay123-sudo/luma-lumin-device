@@ -157,11 +157,18 @@ def _words(text):
     return len(re.findall(r"[A-Za-z0-9']+", str(text or "")))
 
 
-def looked_at(agent, now=None):
-    """Luma's own count of the day: of its longer replies and its shorter ones, how many got a one-word answer."""
+LOOKS_BACK = 24 * 3600        # the first look, with no look before it: the day that just ended
+LOOKS_BACK_AT_MOST = 36 * 3600
+
+
+def looked_at(agent, now=None, since=None):
+    """Luma's own count of the day that just ended: of its longer replies and its shorter ones, how many got a one-word
+    answer. The look runs at 3 in the morning (or at the first quiet moment after), so "the day" is what was said since
+    the last look, a day and a half back at most. It used to count from midnight: at 3 that's the three hours nobody
+    talks in, so on a real device the look saw nothing (found Dec 1, when its tests failed after 11 at night)."""
     now = agent.clock() if now is None else now
-    start = datetime.fromtimestamp(now, agent.zone).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-    turns = [m for m in agent.transcripts.get("main", []) if (m.get("at") or 0) >= start and m.get("text")]
+    start = now - LOOKS_BACK if not since else max(float(since), now - LOOKS_BACK_AT_MOST)
+    turns = [m for m in agent.transcripts.get("main", []) if start <= (m.get("at") or 0) <= now and m.get("text")]
     counts = {"long": [0, 0], "short": [0, 0]}      # [curt answers, replies]
     for mine, theirs in zip(turns, turns[1:]):
         if mine.get("role") == "user" or theirs.get("role") != "user":
@@ -182,9 +189,9 @@ def night(agent, now=None):
     state = dict(agent.store.setting(KEY) or {})
     if state.get("night") == day:
         return None
-    agent.store.set_setting(KEY, {**state, "night": day})
+    agent.store.set_setting(KEY, {**state, "night": day, "looked": now})
     quieter = _night_speaks(agent, now)
-    counts = looked_at(agent, now)
+    counts = looked_at(agent, now, state.get("looked"))
     (curt_long, long_n), (curt_short, short_n) = counts["long"], counts["short"]
     if long_n < 4 or curt_long / long_n < 0.6:
         return quieter
@@ -192,7 +199,8 @@ def night(agent, now=None):
         return quieter   # they're short with everything today: that's a mood, not a verdict on long replies
     if any(row.get("undone") and row.get("how") == "noticed" and row.get("dial", "length") == "length" and now - (row.get("at") or 0) < 14 * 86400 for row in log(agent)):
         return quieter   # they undid this one lately: it isn't made again on a count alone
-    why = f"{curt_long} of my {long_n} longer replies today got a one-word answer" + (f", and {curt_short} of my {short_n} shorter ones." if short_n else ".")
+    # no "today": by the time the look runs it's the small hours of the next day
+    why = f"{curt_long} of my {long_n} longer replies got a one-word answer" + (f", and {curt_short} of my {short_n} shorter ones." if short_n else ".")
     return _change(agent, level(agent) - 1, why, "noticed") or quieter
 
 

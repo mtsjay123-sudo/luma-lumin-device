@@ -304,11 +304,40 @@ class NoticedOvernight(Luma):
                   ("short one", "oh nice, tell me about that"), ("another short one", "ha, yeah that happened to me too"), ("and one more", "ok")])
         change = tuning.night(self.agent)
         self.assertEqual((change["from"], change["to"], change["how"]), (0, -1, "noticed"))
-        self.assertEqual(change["why"], "4 of my 5 longer replies today got a one-word answer, and 1 of my 3 shorter ones.")
+        self.assertEqual(change["why"], "4 of my 5 longer replies got a one-word answer, and 1 of my 3 shorter ones.")
         row = next(r for r in learned.rows(self.agent) if r["key"].startswith("tuned:"))
         self.assertEqual(row["because"][0]["noticed"], change["why"])          # Luma's own count, never put in their mouth
         self.assertNotIn("said", row["because"][0])
         self.assertIsNone(tuning.night(self.agent))                            # once a night
+
+    def test_the_look_is_at_three_in_the_morning_and_it_sees_the_day_that_ended(self):
+        """The nightly look runs at 3 (Agent.SLEEP_HOUR). It used to count from midnight, which at 3 is the hours nobody
+        talks in, so on a real device it saw nothing; and these tests passed only when run before 11 at night."""
+        from datetime import datetime
+        evening = datetime.fromtimestamp(self.now[0], self.agent.zone).replace(hour=19, minute=30, second=0, microsecond=0)
+        self.now[0] = evening.timestamp()
+        self.day([(self.LONG, "ok"), (self.LONG, "k"), (self.LONG, "sure"), (self.LONG, "mhm"), ("short one", "oh nice, tell me about that")])
+        self.now[0] = evening.replace(hour=3, minute=10).timestamp() + 86400            # ten past three, the night after
+        self.assertEqual(tuning.looked_at(self.agent)["long"], [4, 4])
+        change = tuning.night(self.agent)
+        self.assertEqual((change["from"], change["to"], change["how"]), (0, -1, "noticed"))
+        self.assertNotIn("today", change["why"])
+        # the next night looks only at what was said since this look
+        self.now[0] += 86400
+        self.assertIsNone(tuning.night(self.agent))
+        self.assertEqual(tuning.level(self.agent), -1)
+
+    def test_whatever_the_hour_the_tests_run_at(self):
+        """The same day's talk, with the clock set to five to midnight, one in the morning, noon and six in the evening."""
+        from datetime import datetime
+        for hour, minute in ((23, 55), (1, 0), (12, 0), (18, 0)):
+            with self.subTest(hour=hour):
+                self.agent.store.set_setting(tuning.KEY, None)
+                self.now[0] = datetime.fromtimestamp(self.now[0], self.agent.zone).replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp() + 86400
+                self.day([(self.LONG, "ok"), (self.LONG, "k"), (self.LONG, "sure"), (self.LONG, "mhm"), ("short one", "oh nice, tell me about that")])
+                change = tuning.night(self.agent)
+                self.assertIsNotNone(change, f"at {hour}:{minute:02d} the look saw nothing")
+                self.assertEqual((change["to"], change["how"]), (-1, "noticed"))
 
     def test_short_with_everything_is_a_mood_not_a_verdict(self):
         self.day([(self.LONG, "ok"), (self.LONG, "k"), (self.LONG, "sure"), (self.LONG, "mhm"), ("short", "ok"), ("short", "k"), ("short", "yeah")])
