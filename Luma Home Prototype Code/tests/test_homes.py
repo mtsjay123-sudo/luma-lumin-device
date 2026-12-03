@@ -333,5 +333,78 @@ class AskedOutLoud(Two):
         self.assertEqual(sum(bool(homes.read(self.mine, s)) for s in said if s), 0)
 
 
+class FromTheApps(unittest.TestCase):
+    """The route the apps will call (/api/homes): two Lumas, each behind its own server, linked the way two owners would."""
+
+    def setUp(self):
+        import threading
+        from luma.control.server import make_server
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.homes = {}
+        for name in ("maya", "mom"):
+            root = Path(self.temp.name) / name
+            root.mkdir()
+            store = Store(root / "s.db", root / "k")
+            agent = Agent(store=store, use_model=False)
+            server = make_server(agent, 0)
+            ctx = server.control_context
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(lambda ctx=ctx, server=server, store=store: (ctx.stop.set(), server.shutdown(), server.server_close(), store.close()))
+            self.homes[name] = (agent, f"http://127.0.0.1:{server.server_port}", ctx)
+
+    def call(self, who, data=None, owner=True):
+        import urllib.error
+        import urllib.request
+        agent, base, ctx = self.homes[who]
+        headers = {"Content-Type": "application/json", "Origin": base}
+        if owner:
+            headers["Cookie"] = "luma_owner=" + ctx.owner_session
+        request = urllib.request.Request(base + "/api/homes", data=None if data is None else json.dumps(data).encode(), headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read() or b"{}")
+
+    def test_two_owners_link_from_their_apps_and_no_key_is_ever_sent_back(self):
+        self.assertEqual(self.call("maya")[1]["homes"]["on"], False)             # as Luma comes: off
+        status, body = self.call("maya", {"action": "invite", "name": "Maya's home"})
+        self.assertEqual((status, body["error"]), (400, homes.OFF))
+        seen = []
+        for who in ("maya", "mom"):
+            seen.append(self.call(who, {"action": "on"}))
+        status, body = self.call("maya", {"action": "invite", "name": "Maya's home"})
+        self.assertEqual(status, 200)
+        invite, code = body["made"]["invite"], body["made"]["code"]
+        status, wrong = self.call("mom", {"action": "accept", "invite": invite, "code": "1111 2222 3333", "name": "Mom's home"})
+        self.assertEqual(status, 400)
+        self.assertIn("doesn't match", wrong["error"])
+        status, got = self.call("mom", {"action": "accept", "invite": invite, "code": code, "name": "Mom's home"})
+        self.assertEqual(status, 200)
+        status, done = self.call("maya", {"action": "finish", "answer": got["made"]["answer"]})
+        self.assertEqual([h["name"] for h in done["homes"]["homes"]], ["Mom's home"])
+        mom_id = done["homes"]["homes"][0]["id"]
+        status, allowed = self.call("maya", {"action": "allow", "id": mom_id, "kind": "note"})
+        self.assertEqual(allowed["homes"]["homes"][0]["may_send"], ["note"])
+        seen += [(status, body), (status, got), (status, done), (status, allowed), self.call("maya"), self.call("mom")]
+        mine = self.homes["maya"][0].store.get("home", "self")
+        for _, sent_back in seen:                                                  # nothing private in any answer
+            text = json.dumps(sent_back)
+            for private in (mine["sign"], mine["box"]):
+                self.assertNotIn(private, text)
+        status, ended = self.call("maya", {"action": "unlink", "id": mom_id})
+        self.assertEqual(ended["homes"]["homes"], [])
+
+    def test_a_stranger_on_the_wifi_and_kids_mode_get_nothing(self):
+        status, _ = self.call("maya", {"action": "on"}, owner=False)
+        self.assertIn(status, (401, 403))
+        self.assertFalse(self.homes["maya"][0].store.setting(homes.SETTING, False))
+        self.call("maya", {"action": "on"})
+        self.homes["maya"][0].set_mode("kids")
+        self.assertEqual(self.call("maya")[1]["homes"], {"on": False, "homes": [], "waiting": [], "kinds": []})
+        self.assertIn(self.call("maya", {"action": "invite"})[0], (400, 403))
+
+
 if __name__ == "__main__":
     unittest.main()

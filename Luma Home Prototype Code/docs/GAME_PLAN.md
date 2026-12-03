@@ -570,8 +570,10 @@ on day 1 and run alongside everything else:
     to talk" goes on the ask itself; a note is said back first and goes on a yes; "anything from mom's home?" reads
     what's come, once. Only when a linked home is named with its place, so "tell my mom I love her" is still a text.
     Lines written first (`tests/home_lines.py`): 12 of 12 and 0 of 12 built on; 10 of 10 and 0 of 10 measured once
-    (same hand, same hour). **Not built:** a screen in the apps, so a link is made by code today. Nobody outside has
-    reviewed the design and no two people have used it.
+    (same hand, same hour). **The apps' route** (`/api/homes`) is built and tested with two
+    Lumas behind two servers; the "Homes" row itself isn't drawn in either app yet. Nobody outside has reviewed the
+    design and no two people have used it. The full suite on the spoken ask (7566181): 2,577 passed, the 14 known
+    failures.
   - **A person's voice, with their yes** (`src/luma/audio/donor.py`, `scripts/voice_donor.py`, `docs/VOICE_DONOR.md`).
     A recording is checked in plain words (long enough, not clipped, not too quiet, a quiet room), and the new voice
     learns from it only while a whole agreement sits beside it and is about that very recording. Swap the recording,

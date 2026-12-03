@@ -561,6 +561,10 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 from luma.agent import welcome
                 waiting=welcome.waiting(agent) if agent.mode!='kids' else None
                 return self.send({'welcome':{'waiting':waiting,'ask':welcome.ASK if waiting else None}})
+            if path=='/api/homes':
+                # Home to home (luma.agent.homes): whether it's on, the homes linked and what's waiting. Never a key.
+                from luma.agent import homes
+                return self.send({'homes':homes.view(agent) if agent.mode!='kids' else {'on':False,'homes':[],'waiting':[],'kinds':[]}})
             if path=='/api/yes':
                 # What Luma may do without asking, the sign-ins it holds (never a password), and what's waiting for a confirm.
                 from luma.agent import yeses
@@ -993,6 +997,25 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             elif act=='forget_signin': result={'yes':yeses.forget_signin(agent,str(data.get('id','')))}
                             else: raise ValueError('Choose what to change.')
                         except yeses.Refused as refused: return self.send({'error':str(refused)},400)
+                    elif path=='/api/homes':
+                        # Home to home (luma.agent.homes): switched on or off, a link made with the other owner's code, what
+                        # may leave this home, a link ended. A key is never sent back, and nothing here sends a note: that's
+                        # asked of Luma out loud.
+                        if agent.mode=='kids': return self.send({'error':'Change this on your Luma, in adult mode.'},403)
+                        from luma.agent import homes
+                        act=str(data.get('action',''))
+                        made=None
+                        try:
+                            if act in {'on','off'}: agent.store.set_setting(homes.SETTING,act=='on')
+                            elif act=='invite': made=homes.invite(agent,data.get('name') or '')
+                            elif act=='accept': made={'answer':homes.accept(agent,str(data.get('invite','')),str(data.get('code','')),data.get('name') or '')['answer']}
+                            elif act=='finish': homes.finish(agent,str(data.get('answer','')))
+                            elif act=='allow': homes.allow(agent,str(data.get('id','')),str(data.get('kind','')),bool(data.get('yes',True)))
+                            elif act=='unlink': homes.unlink(agent,str(data.get('id','')))
+                            elif act=='shown': homes.shown(agent,str(data.get('id','')))
+                            else: raise ValueError('Choose what to change.')
+                        except homes.Refused as refused: return self.send({'error':str(refused)},400)
+                        result={'homes':homes.view(agent),**({'made':made} if made else {})}
                     elif path=='/api/welcome':
                         # Day one already knows you (luma.agent.welcome): at pairing the app hands over what they answered
                         # when they ordered. Nothing is kept until their yes, said out loud or tapped here.

@@ -54,7 +54,7 @@ saw (three envelopes of the same size, each for a home; no sender, no words).
 
 ## What's proven, and how
 
-`tests/test_homes.py` (28 tests, one process, a stand-in carrier), `tests/test_homes_relay.py` (5, through the relay's
+`tests/test_homes.py` (30 tests, one process, a stand-in carrier), `tests/test_homes_relay.py` (5, through the relay's
 real code) and the relay's own `tests/luma-homes.test.mjs` (5):
 
 | Claim | Test |
@@ -84,8 +84,10 @@ real code) and the relay's own `tests/luma-homes.test.mjs` (5):
   code on one machine (`tests/test_homes_relay.py`, and the relay's own `tests/luma-homes.test.mjs`). What's left is
   the owner's: one table in the database (`supabase/migrations/20261203120000_luma_home_to_home.sql`) and a deploy.
   Until then no two lamps have exchanged a note.
-- **No screen.** The apps have no "Homes" row yet, so a link can only be made by code today (`homes.invite`,
-  `accept`, `finish`); `homes.view()` is ready for the apps.
+- **No screen.** The route the apps will call is built and tested with two Lumas behind two servers (`/api/homes`:
+  switch it on or off, make an invite, type the other owner's code, say what may leave, end a link; a key is never
+  sent back, and a stranger on the Wi-Fi or kids mode gets nothing). The "Homes" row itself, in the phone and the
+  computer app, isn't drawn yet.
 - **Nobody outside has read the design.** It uses the same primitives as the update signer (Ed25519, X25519,
   ChaCha20-Poly1305, scrypt, from the `cryptography` package, Apache-2.0/BSD). That isn't the same as a review. Known
   limits: a home that loses its store loses its links (by design); there's no forward secrecy beyond a fresh key for
