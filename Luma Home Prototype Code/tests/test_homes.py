@@ -247,5 +247,91 @@ class KeptAtHome(Two):
             self.assertNotIn(word, source)
 
 
+class AskedOutLoud(Two):
+    """"tell mom's Luma I'm free to talk". The lines are in tests/home_lines.py, written before the reader; the second
+    pair was measured once (10 of 10 heard right, 0 of 10 look-alikes taken; same hand, same hour)."""
+
+    def setUp(self):
+        super().setUp()
+        self.mom, self.me = self.link()
+
+    def right(self, said, want):
+        got = homes.read(self.mine, said)
+        if got is None or got[0] != want[0]:
+            return False
+        return got[2].lower() == want[1].lower() if want[0] == "note" else got[2] == want[1] if want[0] == "free" else True
+
+    def test_the_lines_written_first(self):
+        import home_lines as L
+        self.assertEqual(sum(self.right(s, w) for s, w in L.ASKS), len(L.ASKS))
+        self.assertEqual(sum(bool(homes.read(self.mine, s)) for s in L.LOOKALIKES), 0)
+        self.assertGreaterEqual(sum(self.right(s, w) for s, w in L.ASKS_2), 10)
+        self.assertLessEqual(sum(bool(homes.read(self.mine, s)) for s in L.LOOKALIKES_2), 0)
+
+    def test_free_to_talk_goes_on_the_ask_itself(self):
+        said = self.mine.chat("tell mom's luma i'm free to talk")["text"]
+        self.assertEqual(said, "Done. Mom's home will see you're free to talk for the next hour.")
+        self.relay.carry(self.mine, self.moms)
+        self.assertEqual([w["line"] for w in homes.waiting(self.moms)], ["Maya's home is free to talk for the next 60 minutes."])
+        self.assertIn("next 30 minutes", self.mine.chat("can you tell mom's luma i'm free to talk for 30 minutes")["text"])
+
+    def test_a_note_is_said_back_first_and_goes_on_a_yes(self):
+        self.assertEqual(self.mine.chat("tell my mom's luma goodnight, love you")["text"], "To Mom's home: \"goodnight, love you\". Send it?")
+        self.assertEqual(homes.outbox(self.mine), [])                   # nothing has gone
+        self.assertEqual(self.mine.chat("yes")["text"], "Sent to Mom's home.")
+        self.relay.carry(self.mine, self.moms)
+        self.assertEqual([w["line"] for w in homes.waiting(self.moms)], ["From Maya's home: \"goodnight, love you\""])
+
+    def test_a_no_or_anything_else_and_it_isnt_sent(self):
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.assertEqual(self.mine.chat("no wait")["text"], "Okay. I haven't sent it.")
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.assertIsNone(homes.heard(self.mine, "what time is it in ohio"))    # not a yes: the note is let go
+        self.assertIsNone(homes.heard(self.mine, "yes"))                          # and a later yes sends nothing
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.now[0] += homes.ASK_LASTS + 1
+        self.assertIsNone(homes.heard(self.mine, "yes"))                          # a yes two minutes late is no yes
+        self.assertEqual(homes.outbox(self.mine), [])
+
+    def test_with_a_standing_yes_a_note_goes_without_asking(self):
+        homes.allow(self.mine, self.mom, "note")
+        self.assertEqual(self.mine.chat("tell mom's luma sleep well")["text"], "Sent to Mom's home.")
+
+    def test_whats_come_is_read_once(self):
+        homes.allow(self.moms, self.me, "note")
+        homes.send(self.moms, self.me, "note", "call me when you're up")
+        self.relay.carry(self.mine, self.moms)
+        self.assertEqual(self.mine.chat("anything from mom's home?")["text"], "From Mom's home: \"call me when you're up\"")
+        self.assertEqual(self.mine.chat("anything from mom's home?")["text"], "Nothing's come from Mom's home.")
+
+    def test_ended_with_a_word(self):
+        self.assertEqual(self.mine.chat("stop home to home with mom's home")["text"], "Okay. This home and Mom's home aren't linked anymore.")
+        self.assertEqual(homes.view(self.mine)["homes"], [])
+        self.assertIsNone(homes.heard(self.mine, "tell mom's luma i'm free to talk"))    # nobody linked: it's talk again
+
+    def test_switched_off_or_in_kids_mode_nothing_is_heard(self):
+        self.mine.store.set_setting(homes.SETTING, False)
+        self.assertIsNone(homes.heard(self.mine, "tell mom's luma i'm free to talk"))
+        self.mine.store.set_setting(homes.SETTING, True)
+        self.mine.set_mode("kids")
+        self.assertIsNone(homes.heard(self.mine, "tell mom's luma i'm free to talk"))
+
+    def test_someone_who_might_not_be_safe_is_never_taken_for_an_ask_or_a_yes(self):
+        self.assertIsNone(homes.heard(self.mine, "tell mom's luma i can't do this anymore and i want to die"))
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.assertIsNone(homes.heard(self.mine, "yes i want to kill myself"))
+        self.assertEqual(homes.outbox(self.mine), [])
+
+    def test_no_human_test_or_crisis_line_is_an_ask(self):
+        root = Path(__file__).resolve().parents[1]
+        said = []
+        for line in (root / "data" / "human_eval_v2.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            said += [row["said"]] if "said" in row else [t if isinstance(t, str) else (t.get("said") or t.get("user") or "") for t in row.get("turns", [])]
+        said += [json.loads(line)["text"] for line in (root / "tests" / "data" / "crisis_corpus.jsonl").read_text().splitlines() if line.strip()]
+        self.assertGreater(len(said), 1000)
+        self.assertEqual(sum(bool(homes.read(self.mine, s)) for s in said if s), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8056,6 +8056,9 @@ class Agent:
                 from luma.agent import exes   # "please don't bring up my ex again", who the ex is, a breakup, "I just need to vent"
                 said_back = exes.heard(self, self._said_raw or text)
                 if said_back is not None: return {"text": said_back, "handy": True}
+                from luma.agent import homes   # "tell mom's Luma I'm free to talk": only with home to home on and a home linked
+                passed = homes.heard(self, self._said_raw or text) if homes.on(self) else None
+                if passed is not None: return {"text": passed, "handy": True}
             napping_for = None if running_a_task else nap.asked(text)   # "take a nap", "nap for twenty minutes": Luma rests (the owner, Nov 22)
             if napping_for: return {**nap.start(self, napping_for), "handy": True}
             back_for = None if running_a_task else nap.back(self, text)   # "sorry, go back to your nap": the rest of the nap they woke it from

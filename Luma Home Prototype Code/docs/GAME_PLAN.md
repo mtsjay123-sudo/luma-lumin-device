@@ -566,8 +566,12 @@ on day 1 and run alongside everything else:
     a box can fetch it. The device does a round once a minute when home to home is on and a home is linked; with it
     off or nobody linked the relay is never asked. Two Lumas in Python pass notes through the relay's real code
     (`tests/test_homes_relay.py`, 5; the relay's own tests, 5). **Left, and the owner's:** one table in the database
-    (the migration is written) and a deploy; until then no two lamps have exchanged a note. **Not built:** a screen,
-    a spoken ask. Nobody outside has reviewed the design and no two people have used it.
+    (the migration is written) and a deploy; until then no two lamps have exchanged a note. **Asked out loud, the same day:** "tell mom's Luma I'm free
+    to talk" goes on the ask itself; a note is said back first and goes on a yes; "anything from mom's home?" reads
+    what's come, once. Only when a linked home is named with its place, so "tell my mom I love her" is still a text.
+    Lines written first (`tests/home_lines.py`): 12 of 12 and 0 of 12 built on; 10 of 10 and 0 of 10 measured once
+    (same hand, same hour). **Not built:** a screen in the apps, so a link is made by code today. Nobody outside has
+    reviewed the design and no two people have used it.
   - **A person's voice, with their yes** (`src/luma/audio/donor.py`, `scripts/voice_donor.py`, `docs/VOICE_DONOR.md`).
     A recording is checked in plain words (long enough, not clipped, not too quiet, a quiet room), and the new voice
     learns from it only while a whole agreement sits beside it and is about that very recording. Swap the recording,

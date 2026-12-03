@@ -469,3 +469,133 @@ class Relay:
                 except Refused as why:
                     done.append({"refused": str(why)})
         return done
+
+
+# -- asked out loud ---------------------------------------------------------------------------------------------------
+# "tell mom's Luma I'm free to talk", "send a note to mom's home: landed safe", "anything from mom's home?". Heard only
+# when a home is linked and they name it with its place ("mom's luma", "mom's home", "mom's lamp"): "tell my mom I love
+# her" is still a text, and "mom's home is so cold in the winter" is still talk. The ask has to open what they said.
+import re  # noqa: E402
+
+_LEAD = r"^\W*(?:(?:hey |ok(?:ay)? |yo )?luma[, ]+)?(?:(?:can|could|would|will) you |please |go ahead and )?(?:please )?"
+_AMOUNT = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30,
+           "forty": 40, "forty-five": 45, "forty five": 45, "sixty": 60, "ninety": 90, "half an": 0.5}
+_FOR = re.compile(r"\bfor (?:the next |about |like )?(\d{1,3}|half an|forty[- ]five|[a-z]+)\s*(minutes?|mins?|hours?|hrs?)\b", re.I)
+_FREE = re.compile(r"^(?:that )?i(?:'?m| am) (?:free|around|here|up|available)\b|^(?:that )?i can talk\b|^(?:that )?i(?:'?m| am) free\b", re.I)
+_YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok|okay|please|please do|go ahead|do it|send it|that'?s (?:right|it|fine)|sounds good)\b[\s.!,]*(?:please|thanks|thank you)?[\s.!]*$", re.I)
+_NO = re.compile(r"^\W*(?:no|nope|nah|don'?t|please don'?t|never ?mind|cancel|wait|not that|leave it)\b", re.I)
+ASK_LASTS = 120          # seconds a "Send it?" waits for its yes
+
+
+def _spoken_of(agent, said):
+    """The linked home they named, with where its name sits in what they said. A home is named by the first word of the
+    name its owner gave it and a word for the place: "Mom's home" is "mom's luma", "my mom's home", "mom's lamp"."""
+    for row in _links(agent):
+        if row.get("ended"):
+            continue
+        key = re.sub(r"'?s$", "", (str(row.get("name") or "").split() or [""])[0].lower())
+        if len(key) < 2:
+            continue
+        found = re.search(rf"\b(?:my |our )?{re.escape(key)}(?:'s|’s|s)? (?:luma|home|lamp|place)\b", said, re.I)
+        if found:
+            return row, found
+    return None, None
+
+
+def _minutes(said):
+    found = _FOR.search(said)
+    if not found:
+        return 60 if re.search(r"\bfor (?:the next|an|about an) hour\b", said, re.I) else None
+    amount = found.group(1).lower()
+    number = float(amount) if amount.isdigit() else _AMOUNT.get(amount.replace("-", " "), _AMOUNT.get(amount))
+    if number is None:
+        return None
+    return number * (60 if found.group(2).lower().startswith("h") else 1)
+
+
+def read(agent, said):
+    """What they asked of home to home, if anything: ("free", home, minutes), ("note", home, words), ("read", home) or
+    ("end", home). None for talk, for a text to a person, and whenever no linked home is named."""
+    said = " ".join(str(said or "").split())
+    if not said or len(said) > 400 or not on(agent):
+        return None
+    row, at = _spoken_of(agent, said)
+    if not row:
+        return None
+    home = re.escape(said[at.start():at.end()])
+    if re.match(_LEAD + rf"(?:stop|end|turn off|unlink|cut)\b.{{0,40}}{home}[\s.!]*$", said, re.I) and re.search(r"\b(?:home to home|link|linked|unlink)\b", said, re.I):
+        return ("end", row["id"])
+    if re.match(_LEAD + rf"(?:(?:is|was) there |has there been )?anything (?:new )?from {home}[\s?.!]*$", said, re.I) \
+            or re.match(_LEAD + rf"(?:what did|did|has) {home} (?:send|sent|say|said)(?: me| us)?(?: anything| something)?[\s?.!]*$", said, re.I):
+        return ("read", row["id"])
+    words = None
+    told = re.match(_LEAD + rf"(?:tell|let) {home}(?: know)?[,:]?\s+(.+)$", said, re.I)
+    if told:
+        words = told.group(1)
+    else:
+        noted = re.match(_LEAD + rf"(?:send|pass|leave|give|drop)(?: along| on)? (?:a |the |this )?(?:note|message|word) (?:to|at|for|with) {home}[,:]?\s*(.+)$", said, re.I) \
+            or re.match(_LEAD + rf"(?:send|pass|leave|give) {home} (?:a |this )?(?:note|message)[,:]?\s*(.+)$", said, re.I)
+        if noted:
+            words = noted.group(1)
+    if not words:
+        return None
+    words = re.sub(r"^(?:that|saying|to say|i said|that i said|:)\s+", "", words.strip(), flags=re.I).strip(" \"'“”")
+    if not words or "?" in words:
+        return None
+    if _FREE.match(words) or re.match(r"i can talk\b", words, re.I):
+        return ("free", row["id"], _minutes(words))
+    return ("note", row["id"], words.rstrip("."))
+
+
+def heard(agent, said):
+    """What Luma says when they ask it to pass something to a linked home, or answer a "Send it?". None when this wasn't
+    that. Asking out loud, naming the home, is their yes for that one thing; a note is said back first unless they've
+    said notes to that home never need asking (`allow`). Anything the safety readers read is never taken for an ask."""
+    said = " ".join(str(said or "").split())
+    if not on(agent):
+        return None
+    from luma.agent import friendcheck
+    held = getattr(agent, "_home_note", None)
+    if held:
+        agent._home_note = None
+        if agent.clock() - held["at"] <= ASK_LASTS and not (friendcheck.at_risk(said) or friendcheck.worth_asking(said)):
+            if _YES.match(said):
+                return _send_now(agent, held["home"], "note", held["text"])
+            if _NO.match(said) and len(said.split()) <= 6:
+                return "Okay. I haven't sent it."
+    asked = read(agent, said)
+    if not asked or friendcheck.at_risk(said) or friendcheck.worth_asking(said):
+        return None
+    row = agent.store.get("home", asked[1])
+    name = row.get("name") or "that home"
+    if asked[0] == "end":
+        unlink(agent, row["id"])
+        return f"Okay. This home and {name} aren't linked anymore."
+    if asked[0] == "read":
+        mine = [item for item in waiting(agent) if item["from"] == row["id"]]
+        for item in mine:
+            shown(agent, item["id"])
+        return " ".join(item["line"] for item in mine) if mine else f"Nothing's come from {name}."
+    if asked[0] == "free":
+        return _send_now(agent, row["id"], "free", minutes=asked[2] or 60)
+    if len(asked[2]) > NOTE_LONGEST:
+        return "That's long for a note. Can you say it shorter?"
+    if "note" in row["may_send"]:
+        return _send_now(agent, row["id"], "note", asked[2])
+    agent._home_note = {"home": row["id"], "text": asked[2], "at": agent.clock()}
+    return f"To {name}: \"{asked[2]}\". Send it?"
+
+
+def _send_now(agent, home_id, kind, text="", minutes=60):
+    row = agent.store.get("home", home_id)
+    if not row or row.get("ended"):
+        return "That home isn't linked with this one anymore."
+    name = row.get("name") or "that home"
+    body = {"kind": "note", "text": " ".join(str(text).split())[:NOTE_LONGEST]} if kind == "note" else \
+        {"kind": "free", "until": agent.clock() + int(max(5, min(float(minutes or 60), FREE_LONGEST / 60)) * 60)}
+    _queue(agent, row, body)   # they asked for this one out loud, naming the home: that's the yes for it
+    if kind == "note":
+        return f"Sent to {name}."
+    mins = int(round((body["until"] - agent.clock()) / 60))
+    span = "the next hour" if mins == 60 else f"the next {mins // 60} hours" if mins % 60 == 0 and mins > 60 else f"the next {mins} minutes"
+    return f"Done. {name} will see you're free to talk for {span}."

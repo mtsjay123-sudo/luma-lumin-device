@@ -27,6 +27,24 @@ A private line between two homes that carries almost nothing, on purpose.
 Off until the owner switches it on (`home_to_home`). Never in kids mode. Rule 3 holds: Luma never brings anyone up;
 this is for when they ask.
 
+## Said out loud
+
+With a home linked, Luma hears it when they name that home with its place ("mom's luma", "mom's home", "mom's lamp"):
+
+- "tell mom's Luma I'm free to talk" (or "... for 30 minutes"): sent on the ask itself. "Done. Mom's home will see
+  you're free to talk for the next hour."
+- "tell mom's Luma goodnight, love you", "send a note to mom's home: landed safe": said back first ("To Mom's home:
+  "landed safe". Send it?") and sent on a yes within two minutes. With a standing yes for notes to that home it goes
+  without asking.
+- "anything from mom's home?": what's come, read once.
+- "stop home to home with mom's home": ended.
+
+"Tell my mom I love her" is still a text, and "mom's home is so cold in the winter" is still talk. Anything the
+safety readers read is never taken for an ask or for a yes. Lines written before the reader (`tests/home_lines.py`):
+12 of 12 asks heard right and 0 of 12 look-alikes taken on the pair it was built on; 10 of 10 and 0 of 10 on a second
+pair measured once (same hand, same hour, so these are easy shapes). No line of Human Test v2 or the crisis corpus
+is taken for an ask.
+
 ## See it
 
     PYTHONPATH=src python3 scripts/home_to_home.py
@@ -36,7 +54,7 @@ saw (three envelopes of the same size, each for a home; no sender, no words).
 
 ## What's proven, and how
 
-`tests/test_homes.py` (18 tests, one process, a stand-in carrier), `tests/test_homes_relay.py` (5, through the relay's
+`tests/test_homes.py` (28 tests, one process, a stand-in carrier), `tests/test_homes_relay.py` (5, through the relay's
 real code) and the relay's own `tests/luma-homes.test.mjs` (5):
 
 | Claim | Test |
@@ -66,8 +84,8 @@ real code) and the relay's own `tests/luma-homes.test.mjs` (5):
   code on one machine (`tests/test_homes_relay.py`, and the relay's own `tests/luma-homes.test.mjs`). What's left is
   the owner's: one table in the database (`supabase/migrations/20261203120000_luma_home_to_home.sql`) and a deploy.
   Until then no two lamps have exchanged a note.
-- **No screen and no spoken ask.** The apps have no "Homes" row, and "tell mom's Luma I'm free to talk" isn't heard by
-  the chat path yet. `homes.view()` is ready for the apps.
+- **No screen.** The apps have no "Homes" row yet, so a link can only be made by code today (`homes.invite`,
+  `accept`, `finish`); `homes.view()` is ready for the apps.
 - **Nobody outside has read the design.** It uses the same primitives as the update signer (Ed25519, X25519,
   ChaCha20-Poly1305, scrypt, from the `cryptography` package, Apache-2.0/BSD). That isn't the same as a review. Known
   limits: a home that loses its store loses its links (by design); there's no forward secrecy beyond a fresh key for
