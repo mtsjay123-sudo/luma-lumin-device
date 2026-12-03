@@ -56,6 +56,13 @@ OWN_VOICE = {"expressive"}
 
 def learns_the_classic_voice(engine):
     return engine not in OWN_VOICE or os.environ.get("LUMA_VOICE_REFERENCE", "").strip().lower() == "classic"
+
+
+def learns_a_voice(engine):
+    """Whether this engine is handed a recording to learn from: the classic voice, or a person's own once it's been
+    brought in with their agreement (luma.audio.donor). With a person's voice, every engine learns it."""
+    from luma.audio import donor
+    return learns_the_classic_voice(engine) or donor.reference() is not None
 # Smaller (quantized) builds of each model: a little less detail, a lot faster. Tried when the full one can't keep up.
 FASTER = {"expressive": ["mlx-community/chatterbox-turbo-8bit", "mlx-community/chatterbox-turbo-4bit"],
           "studio": ["mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"],
@@ -212,7 +219,12 @@ class NaturalVoice:
 
     # -- getting ready -------------------------------------------------------------
     def reference(self, voice="luma"):
-        """About ten seconds of Luma's classic voice, for the new model to learn Luma's voice from."""
+        """What the new model learns Luma's voice from: a person's recording when one has been brought in with their
+        agreement (luma.audio.donor), otherwise about ten seconds of Luma's classic voice."""
+        from luma.audio import donor
+        given = donor.reference()
+        if given:
+            return given
         home = _home()
         home.mkdir(parents=True, exist_ok=True)
         path = home / f"luma-ref-2-{voice}.wav"
@@ -273,7 +285,7 @@ class NaturalVoice:
             best = None
             for repos in [None] + ([FASTER[candidate]] if FASTER.get(candidate) else []):  # the full model, then its smaller builds
                 try:
-                    copy = ref if learns_the_classic_voice(candidate) else None
+                    copy = ref if learns_a_voice(candidate) else None
                     result = self._call("load", timeout, engine=candidate, ref=str(copy) if copy else None, ref_text=REF_TEXT if copy else None,
                                         **({"repos": repos} if repos else {}))
                     self._call("say", 300, text="Okay, I'm here.")  # the first sentence warms it up

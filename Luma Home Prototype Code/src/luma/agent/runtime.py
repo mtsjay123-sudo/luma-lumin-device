@@ -7913,9 +7913,10 @@ class Agent:
             if self.store.setting(key) is not None:
                 self.store.set_setting(key, None)
         self.last_noticed, self.last_planned, self.asked_about = [], [], None
-        from luma.agent import faces, yeses
+        from luma.agent import faces, homes, yeses
         yeses.forget_all(self)   # every sign-in and every standing yes
         faces.forget(self)       # and anyone Luma knows by sight
+        homes.forget_all(self)   # and every link to another home
         self.history.clear()   # this conversation too
         try: storage.tidy(self)
         except Exception: pass

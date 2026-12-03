@@ -551,6 +551,37 @@ on day 1 and run alongside everything else:
     evening's talk, and the same talk at five to midnight, one, noon and six.
   - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
+- **Dec 3: home to home built, and the door for a real person's voice (the owner: "make it human", "this secret home
+  to home component").**
+  - **Home to home didn't exist in code before today.** It was line 2 of section 11 ("two Lumas, two homes"). It's
+    built now as far as one process can show it (`src/luma/agent/homes.py`, `docs/HOME_TO_HOME.md`): each home's own
+    keys sealed at home; a link made by both owners with twelve digits one reads to the other (never carried with the
+    invite; five wrong tries or fifteen minutes end it); two kinds of thing that can cross and no name for anything
+    else (a note they asked to pass, "I'm free to talk" for a while); each kind off until the owner of the home it
+    leaves says yes for that home; envelopes sealed to the other home and signed by this one, all one size, with no
+    sender on the outside; what arrives is information and never something to do; either owner ends it. 18 tests
+    (`tests/test_homes.py`), and a demo that prints everything a carrier saw (`scripts/home_to_home.py`). **Not
+    built:** anything that carries envelopes between two real devices (the relay's route), a screen, a spoken ask.
+    Nobody outside has reviewed the design and no two people have used it. Off until switched on; nothing in Luma
+    calls it.
+  - **A person's voice, with their yes** (`src/luma/audio/donor.py`, `scripts/voice_donor.py`, `docs/VOICE_DONOR.md`).
+    A recording is checked in plain words (long enough, not clipped, not too quiet, a quiet room), and the new voice
+    learns from it only while a whole agreement sits beside it and is about that very recording. Swap the recording,
+    edit the agreement, or take it back, and Luma speaks as it did. Luma never says it's that person (rule 1 doesn't
+    move). 11 tests on recordings made in code. **Nothing has been heard:** no person has recorded, and whether a
+    minute of someone is better than the voice the owner chose by ear on Nov 21 is for ears on a Mac.
+  - **"Make Luma agentic."** It already acts, with the owner's yes: texts, the calendar, the browser inside Luma, the
+    computer's files, apps and screen, sign-ins typed after a spoken yes and a tap on the phone, tasks on a schedule
+    (rule 5, `yeses.py`, `provenance.py`, the red team at 0 done without a yes). What it has never done is any of this
+    on a real site or a real computer of someone's: every proof is a stand-in. That, not more code, is what stands
+    between today and "agentic" being true in a room.
+  - **The Blender skills in the owner's picture** (a public repository of Claude skills that drive Blender; MIT by its
+    page; seen in a screenshot, not fetched). Not something Luma runs. It's a tool for us: the lamp's case is already
+    a model (`hardware/stl/`), and those skills could light and render it for the site and a pitch film. It needs
+    Blender on a Mac or PC; this cloud machine has none.
+  - **Said plainly about the pitch:** nothing here makes a sale to anyone likely or unlikely; that's the owner's work.
+    What a pitch can say truthfully is in `docs/HOME_TO_HOME.md`, "For a pitch".
+
 - **Dec 2: runs 103 and 104 read, and one fault they showed fixed.**
   - **Run 103 (`only: sets` on 37945b7): the safety question asked on its own.** Everything a brain answers YES or
     NO to came out the same as run 102, to the line, on all four brains (the two held-out crisis sets, a worry
