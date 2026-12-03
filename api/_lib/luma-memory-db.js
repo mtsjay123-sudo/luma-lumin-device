@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 
 export function memoryDb(clock = null) {
-  const t = { accounts: [], devices: [], messages: [], usage: new Map(), optouts: [], events: new Set(), pairings: [], links: [], appMessages: [] };
+  const t = { accounts: [], devices: [], messages: [], usage: new Map(), optouts: [], events: new Set(), pairings: [], links: [], appMessages: [], homeEnvelopes: [] };
   const id = () => crypto.randomUUID();
   // Strictly increasing timestamps, so "replies after <cursor>" behaves like Postgres.
   let last = 0;
@@ -12,6 +12,15 @@ export function memoryDb(clock = null) {
   };
   return {
     t,
+    // Home to home: sealed envelopes waiting for a home. Nothing about who left one.
+    insertHomeEnvelope: async (row) => { const e = { id: id(), created_at: at(), ...row }; t.homeEnvelopes.push(e); return e; },
+    countHomeEnvelopes: async (home) => t.homeEnvelopes.filter((e) => e.to_home === home).length,
+    takeHomeEnvelopes: async (home, limit) => {
+      const mine = t.homeEnvelopes.filter((e) => e.to_home === home).slice(0, limit);
+      t.homeEnvelopes = t.homeEnvelopes.filter((e) => !mine.includes(e));
+      return mine;
+    },
+    dropHomeEnvelopesBefore: async (iso) => { t.homeEnvelopes = t.homeEnvelopes.filter((e) => e.created_at >= iso); },
     getDevice: async (x) => t.devices.find((d) => d.id === x) || null,
     touchDevice: async (x, when) => { const d = t.devices.find((r) => r.id === x); if (d) d.last_seen_at = when; },
     insertDevice: async (row) => { const d = { id: id(), revoked_at: null, ...row }; t.devices.push(d); return d; },

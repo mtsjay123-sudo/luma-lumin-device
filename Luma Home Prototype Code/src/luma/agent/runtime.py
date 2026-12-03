@@ -4894,6 +4894,20 @@ class Agent:
         self.store.put("sms_receipt", {**status, "action_id": action_id, "checked": self.clock()}, "sms_receipt:" + action_id)
         return status
 
+    def _homes_round(self):
+        """Home to home (luma.agent.homes): once a minute, hand the relay the sealed envelopes the owner already asked to
+        send and fetch this home's own. Only with home to home switched on, a home linked, and this Luma signed in to the
+        relay; as Luma comes, none of those is true and nothing is asked of anyone."""
+        from luma.agent import homes
+        if not homes.on(self) or self.clock() - getattr(self, "_homes_at", 0.0) < 60:
+            return
+        self._homes_at = self.clock()
+        try:
+            if self.cloud.connected():
+                homes.sync(self, self.cloud)
+        except Exception:
+            pass   # the relay being away is never a turn that fails; the envelopes wait
+
     def tick(self):
         """What Luma starts on its own. While the room is locked (luma.agent.who) a timer and an alarm still ring; what a
         reminder or a text says waits for its person."""
@@ -4907,6 +4921,7 @@ class Agent:
         It delivers text even with the microphone muted; caller gates audio.
         """
         self._poll_replies()
+        self._homes_round()
         from luma.agent import nap
         nap.napping(self)   # a nap that has run its time is over, and goes into Luma's record
         self._prune_diary()

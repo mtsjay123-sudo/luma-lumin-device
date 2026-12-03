@@ -560,10 +560,14 @@ on day 1 and run alongside everything else:
     else (a note they asked to pass, "I'm free to talk" for a while); each kind off until the owner of the home it
     leaves says yes for that home; envelopes sealed to the other home and signed by this one, all one size, with no
     sender on the outside; what arrives is information and never something to do; either owner ends it. 18 tests
-    (`tests/test_homes.py`), and a demo that prints everything a carrier saw (`scripts/home_to_home.py`). **Not
-    built:** anything that carries envelopes between two real devices (the relay's route), a screen, a spoken ask.
-    Nobody outside has reviewed the design and no two people have used it. Off until switched on; nothing in Luma
-    calls it.
+    (`tests/test_homes.py`), and a demo that prints everything a carrier saw (`scripts/home_to_home.py`). **The
+    relay's part, the same day:** a box of sealed envelopes for each home (`api/_lib/luma-homes.js`): it can't open
+    one, keeps nothing about who left it, deletes on fetch and after seven days, and only the home that can sign for
+    a box can fetch it. The device does a round once a minute when home to home is on and a home is linked; with it
+    off or nobody linked the relay is never asked. Two Lumas in Python pass notes through the relay's real code
+    (`tests/test_homes_relay.py`, 5; the relay's own tests, 5). **Left, and the owner's:** one table in the database
+    (the migration is written) and a deploy; until then no two lamps have exchanged a note. **Not built:** a screen,
+    a spoken ask. Nobody outside has reviewed the design and no two people have used it.
   - **A person's voice, with their yes** (`src/luma/audio/donor.py`, `scripts/voice_donor.py`, `docs/VOICE_DONOR.md`).
     A recording is checked in plain words (long enough, not clipped, not too quiet, a quiet room), and the new voice
     learns from it only while a whole agreement sits beside it and is about that very recording. Swap the recording,

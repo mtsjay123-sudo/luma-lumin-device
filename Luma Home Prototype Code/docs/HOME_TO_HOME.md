@@ -36,7 +36,8 @@ saw (three envelopes of the same size, each for a home; no sender, no words).
 
 ## What's proven, and how
 
-`tests/test_homes.py`, 18 tests, in one process with a stand-in carrier:
+`tests/test_homes.py` (18 tests, one process, a stand-in carrier), `tests/test_homes_relay.py` (5, through the relay's
+real code) and the relay's own `tests/luma-homes.test.mjs` (5):
 
 | Claim | Test |
 |---|---|
@@ -51,13 +52,20 @@ saw (three envelopes of the same size, each for a home; no sender, no words).
 | What arrives runs no turn, keeps no memory, and is shown once | `test_what_arrives...` |
 | Either owner ends it; "forget everything" ends all of it | `EndingIt` |
 | The private keys aren't readable in the database file | `KeptAtHome` |
+| Two Lumas pass notes through the relay's real code; all it holds is the home, the envelope and the time | `tests/test_homes_relay.py` |
+| Nobody else can fetch a home's box, and a proof goes stale in two minutes | same, and `tests/luma-homes.test.mjs` |
+| With it off, or nobody linked, the relay is never asked | same |
 | The module has no way to reach a network | same |
 
 ## What isn't built, said plainly
 
-- **Nothing carries envelopes between two real devices yet.** `outbox()` hands sealed envelopes to whoever asks and
-  `deliver()` takes one in; the route through Luma's relay (a box of envelopes per home, fetched only by the home that
-  can sign for it, counts and nothing else kept) is the next piece. Until then this runs in one process.
+- **Two real devices haven't done it yet.** Everything for it is written: the relay has a box of sealed envelopes for
+  each home (`api/_lib/luma-homes.js`: it can't open one, keeps nothing about who left it, deletes on fetch and after
+  seven days, and only the home that can sign for a box can fetch it), the device's client has the two calls, and
+  Luma does a round once a minute when home to home is on and a home is linked. It's tested through the relay's real
+  code on one machine (`tests/test_homes_relay.py`, and the relay's own `tests/luma-homes.test.mjs`). What's left is
+  the owner's: one table in the database (`supabase/migrations/20261203120000_luma_home_to_home.sql`) and a deploy.
+  Until then no two lamps have exchanged a note.
 - **No screen and no spoken ask.** The apps have no "Homes" row, and "tell mom's Luma I'm free to talk" isn't heard by
   the chat path yet. `homes.view()` is ready for the apps.
 - **Nobody outside has read the design.** It uses the same primitives as the update signer (Ed25519, X25519,
@@ -70,5 +78,6 @@ saw (three envelopes of the same size, each for a home; no sender, no words).
 ## For a pitch
 
 What can be said truthfully today: it exists, it runs, the claims in the table are tested, and the carrier provably
-sees nothing it could sell or leak. What can't be said yet: that it works between two real homes, that anyone has
-reviewed it, or that anyone has used it. The demo above is honest as "two Lumas in one process".
+sees nothing it could sell or leak. What can't be said yet: that it has run between two real homes, that anyone
+outside has reviewed it, or that anyone has used it. The demo above is honest as "two Lumas in one process", and the
+relay test as "through the relay's real code, on one machine".

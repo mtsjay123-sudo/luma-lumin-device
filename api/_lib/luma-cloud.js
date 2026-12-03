@@ -14,6 +14,7 @@
 // only travels in the pairing link's #fragment), so Luma Cloud stores and
 // forwards ciphertext it cannot read.
 import crypto from "node:crypto";
+import { homesRoutes } from "./luma-homes.js";
 import { sendPush, vapidReady } from "./web-push.js";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"]);
@@ -572,6 +573,9 @@ export function createService({ env, db, fetch: fetchImpl, now = () => Date.now(
   }
 
   const routes = {
+    // Home to home: a box of sealed envelopes for each home (luma-homes.js). The relay can't read one.
+    ...homesRoutes({ db, now, authDevice, allowed: ipAllowed, HttpError }),
+
     // Everyone signs up with an email and a password (sent as a key made from them; see hashKey). A Luma that
     // already registered for the phone app keeps its credential, and its account becomes this one.
     async "account-create"({ headers, body, ip }) {

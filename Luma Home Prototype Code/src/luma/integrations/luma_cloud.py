@@ -111,6 +111,16 @@ class LumaCloud:
             raise CloudError(body.get("message") or "Luma Cloud couldn't do that right now.", body.get("error", ""), status)
         return status, body
 
+    # -- home to home: a box of sealed envelopes for each home (luma.agent.homes.sync hands this object over) ------
+    # The relay can't open an envelope and isn't told who left it. These two are the only calls, and nothing makes
+    # them unless the owner switched home to home on and linked a home.
+    def drop(self, to, envelope):
+        self._call("POST", "/api/luma/homes-drop", {"to": to, "envelope": envelope}, quota=False)
+
+    def take(self, proof):
+        _, body = self._call("POST", "/api/luma/homes-take", proof, quota=False)
+        return [e for e in (body.get("envelopes") or []) if isinstance(e, str)]
+
     # -- the Luma account: everyone has one, an email and a password -------------------------
     # The password never leaves this computer and is never kept: what's sent (and, while Luma Cloud can't be
     # reached, kept in the encrypted store) is a key made from it and the email, which Luma Cloud hashes again.

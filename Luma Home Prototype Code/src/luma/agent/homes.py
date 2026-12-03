@@ -18,8 +18,9 @@ What it is, in order:
 6. Either owner ends it with a word. "Forget everything" ends every link.
 
 Off until the owner switches it on (`home_to_home`), never in kids mode, and as Luma comes nothing calls a network
-here at all: `outbox` hands sealed envelopes to whoever asks, `deliver` takes one in. The route through Luma's relay
-isn't built."""
+here by itself: `outbox` hands sealed envelopes to whoever asks, `deliver` takes one in, and `sync` does one round with
+a carrier it's handed. Luma's relay has the box (api/_lib/luma-homes.js) and the device's client has the two calls
+(`LumaCloud.drop`, `take`); nothing runs `sync` on its own yet."""
 from __future__ import annotations
 
 import base64
@@ -397,6 +398,43 @@ def waiting(agent) -> list:
 def shown(agent, item_id) -> bool:
     """They've seen it; it isn't said twice."""
     return bool(agent.store.delete("home_in", item_id))
+
+
+# -- handing envelopes to a carrier, and fetching this home's own -----------------------------------------------------------
+def take_proof(agent) -> dict:
+    """What this home shows a carrier to fetch its own box: its name, its public signing key, the time, and its
+    signature over all three. A home's name is the fingerprint of that key, so nobody can ask for another home's."""
+    me = _self(agent)
+    public = _bytes(me["sign_public"])
+    home, at = _id(public), int(agent.clock() * 1000)
+    signed = Ed25519PrivateKey.from_private_bytes(_bytes(me["sign"])).sign(f"luma home take|{home}|{at}".encode())
+    return {"home": home, "key": _b64(public), "at": at, "sig": _b64(signed)}
+
+
+def sync(agent, carrier) -> dict:
+    """One round with a carrier (Luma's relay, or anything with `drop(to, envelope)` and `take(proof)`): hand over what's
+    waiting to go, fetch what's waiting to come. Only when home to home is on and there's a link; otherwise nothing is
+    asked of the carrier at all. An envelope the carrier wouldn't take stays here for the next round."""
+    if not on(agent) or not _links(agent):
+        return {"sent": 0, "arrived": 0, "refused": 0}
+    sent = arrived = refused = 0
+    for item in outbox(agent):
+        try:
+            carrier.drop(item["to"], item["envelope"])
+            sent += 1
+        except Exception:
+            agent.store.put("home_out", {"to": item["to"], "envelope": item["envelope"]})
+    try:
+        envelopes = carrier.take(take_proof(agent))
+    except Exception:
+        envelopes = []
+    for envelope in envelopes:
+        try:
+            deliver(agent, envelope)
+            arrived += 1
+        except Refused:
+            refused += 1
+    return {"sent": sent, "arrived": arrived, "refused": refused}
 
 
 # -- a stand-in for whatever carries envelopes -----------------------------------------------------------------------------

@@ -31,6 +31,15 @@ export function makeSupabaseDb(env, fetchImpl) {
   const update = async (table, filter, patch) => (await request("PATCH", `${table}?${filter}`, patch, "return=representation"))[0] || null;
 
   return {
+    // Home to home: sealed envelopes waiting for a home (table luma_home_envelopes). Nothing about who left one.
+    insertHomeEnvelope: (row) => insert("luma_home_envelopes", row),
+    countHomeEnvelopes: async (home) => (await request("GET", `luma_home_envelopes?to_home=eq.${enc(home)}&select=id&limit=101`)).length,
+    takeHomeEnvelopes: async (home, limit) => {
+      const rows = await request("GET", `luma_home_envelopes?to_home=eq.${enc(home)}&select=id,envelope&order=created_at.asc&limit=${Number(limit) || 50}`);
+      if (rows.length) await request("DELETE", `luma_home_envelopes?id=in.(${rows.map((row) => enc(row.id)).join(",")})`);
+      return rows;
+    },
+    dropHomeEnvelopesBefore: (iso) => request("DELETE", `luma_home_envelopes?created_at=lt.${enc(iso)}`),
     getDevice: (id) => one(`luma_devices?id=eq.${enc(id)}&select=*`),
     touchDevice: (id, at) => request("PATCH", `luma_devices?id=eq.${enc(id)}`, { last_seen_at: at }),
     insertDevice: (row) => insert("luma_devices", row),
