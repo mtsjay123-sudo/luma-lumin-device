@@ -20,6 +20,56 @@ VOICE_PROFILES = {
 }
 
 
+# A voice made in code (the owner, Dec 4: "create your own voice ... just off code"). The classic voice's model holds a
+# few dozen voices as rows of numbers, and a weighted mix of rows is a voice that belongs to none of them and to no
+# person. These are candidates for the owner's ear, nothing more: Luma speaks as it did unless LUMA_VOICE_MIX names one
+# (or spells a recipe, "af_heart=0.6,af_bella=0.4"). Only the classic voice can be mixed; the new voice (Chatterbox)
+# learns from a recording instead (luma.audio.donor).
+MIXES = {
+    "ember": {"af_heart": 0.6, "af_bella": 0.4},
+    "tide": {"af_heart": 0.5, "af_nicole": 0.3, "af_aoede": 0.2},
+    "hearth": {"af_heart": 0.55, "af_sarah": 0.25, "bf_emma": 0.2},
+    "dusk": {"af_heart": 0.6, "am_fenrir": 0.4},
+}
+_mixed = {}
+
+
+def recipe(named):
+    """A mix by its name, or spelled out ("af_heart=0.6,af_bella=0.4"). None for nothing; ValueError for nonsense."""
+    named = str(named or "").strip()
+    if not named:
+        return None
+    if named in MIXES:
+        return dict(MIXES[named])
+    parts = {}
+    for piece in named.split(","):
+        name, _, weight = piece.partition("=")
+        try:
+            parts[name.strip()] = float(weight)
+        except ValueError:
+            raise ValueError("A voice mix is one of " + ", ".join(sorted(MIXES)) + ", or voices and weights like af_heart=0.6,af_bella=0.4.")
+    if not parts or any(not n or not math.isfinite(w) or w <= 0 for n, w in parts.items()) or len(parts) > 6:
+        raise ValueError("A voice mix needs one to six voices, each with a weight above zero.")
+    return parts
+
+
+def blended(engine, parts):
+    """The mixed voice as the engine takes it: each voice's row times its share, added up. The shares are made to sum to
+    one, so a mix is never louder or stranger than the voices in it."""
+    key = tuple(sorted(parts.items()))
+    if key not in _mixed:
+        total = sum(parts.values())
+        try:
+            known = set(engine.get_voices())
+        except Exception:
+            known = None
+        missing = sorted(n for n in parts if known is not None and n not in known)
+        if missing:
+            raise ValueError("This voice file has no voice called " + ", ".join(missing) + ".")
+        _mixed[key] = sum(np.asarray(engine.get_voice_style(name), dtype=np.float32) * (weight / total) for name, weight in parts.items())
+    return _mixed[key]
+
+
 def validate_preferences(value):
     if not isinstance(value, dict) or set(value) != {"voice", "speed"}:
         raise ValueError("Choose a voice and speaking pace.")
@@ -206,6 +256,8 @@ def _samples(text, voice, should_stop, speed=None):
         style, lang = VOICE_PROFILES.get(voice, {}).get("voice", voice), "en-us"
         if code != "en":
             style, lang = language.voice(code)  # Kokoro's own voice for that language
+        elif voice == DEFAULT_VOICE and os.environ.get("LUMA_VOICE_MIX", "").strip():
+            style = blended(engine, recipe(os.environ["LUMA_VOICE_MIX"]))  # a voice made in code, when the owner has picked one
         samples, rate = engine.create(text, voice=style, speed=speed, lang=lang)
     finally:
         _lock.release()

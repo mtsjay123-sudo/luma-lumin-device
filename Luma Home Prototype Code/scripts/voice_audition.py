@@ -2,6 +2,7 @@
 """The same eight lines in every voice that can be tried, so they can be judged by ear.
 
     python scripts/voice_audition.py --engine kokoro --out out/voices            # Luma's classic voice
+    python scripts/voice_audition.py --engine mix-ember --out out/voices         # a voice mixed in code from the classic voice's own (also mix-tide, mix-hearth, mix-dusk)
     python scripts/voice_audition.py --engine chatterbox --out out/voices        # Chatterbox (Resemble AI, MIT), on the CPU
     python scripts/voice_audition.py --engine chatterbox-turbo --out out/voices  # Chatterbox-Turbo (MIT): it can laugh and sigh
 
@@ -53,13 +54,16 @@ def resample(samples, rate, target=RATE):
     return np.interp(np.linspace(0, len(samples) - 1, n), np.arange(len(samples)), samples).astype(np.float32)
 
 
-def kokoro():
+def kokoro(mix=None):
+    """The classic voice, or one of the voices mixed in code from its own (luma.audio.tts.MIXES): a candidate for the
+    owner's ear, belonging to no person."""
     from luma.audio import tts
     from luma.config import VOICE_SPEED
     engine = tts._get_kokoro()
+    voice = tts.blended(engine, tts.recipe(mix)) if mix else "af_heart"
 
     def say(words, pace=1.0):
-        samples, rate = engine.create(words, voice="af_heart", speed=VOICE_SPEED * pace, lang="en-us")
+        samples, rate = engine.create(words, voice=voice, speed=VOICE_SPEED * pace, lang="en-us")
         return resample(np.asarray(samples, dtype=np.float32), rate)
     return say, False
 
@@ -80,7 +84,9 @@ def chatterbox(turbo=False):
     return say, turbo
 
 
-ENGINES = {"kokoro": kokoro, "chatterbox": chatterbox, "chatterbox-turbo": lambda: chatterbox(turbo=True)}
+MIXED = ("dusk", "ember", "hearth", "tide")   # luma.audio.tts.MIXES, by name (a test keeps the two the same)
+ENGINES = {"kokoro": kokoro, "chatterbox": chatterbox, "chatterbox-turbo": lambda: chatterbox(turbo=True),
+           **{f"mix-{name}": (lambda name=name: kokoro(name)) for name in MIXED}}
 
 
 def write(path, samples):

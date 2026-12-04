@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [kokoro, chatterbox, chatterbox-turbo]
+        # mix-*: voices mixed in code from the classic voice's own (luma.audio.tts.MIXES), for the owner's ear
+        engine: [kokoro, chatterbox, chatterbox-turbo, mix-ember, mix-tide, mix-hearth, mix-dusk]
     defaults:
       run:
         working-directory: "Luma Home Prototype Code"
@@ -45,7 +46,7 @@ jobs:
           python -m pip install --prefer-binary "cryptography>=44" python-dotenv tzdata
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng >/dev/null
       - name: The classic voice (Kokoro, Apache-2.0)
-        if: matrix.engine == 'kokoro'
+        if: matrix.engine == 'kokoro' || startsWith(matrix.engine, 'mix-')
         run: |
           python -m pip install --prefer-binary "kokoro-onnx>=0.4,<1"
           mkdir -p models/kokoro-82m
@@ -53,7 +54,7 @@ jobs:
           curl -fsSL --retry 3 -o models/kokoro-82m/kokoro-v1.0.int8.onnx "$K/kokoro-v1.0.int8.onnx"
           curl -fsSL --retry 3 -o models/kokoro-82m/voices-v1.0.bin "$K/voices-v1.0.bin"
       - name: Chatterbox (Resemble AI, MIT), on the CPU
-        if: matrix.engine != 'kokoro'
+        if: startsWith(matrix.engine, 'chatterbox')
         run: |
           python -m pip install --prefer-binary torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --prefer-binary chatterbox-tts

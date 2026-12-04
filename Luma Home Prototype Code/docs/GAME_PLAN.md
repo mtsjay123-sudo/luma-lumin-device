@@ -576,6 +576,14 @@ on day 1 and run alongside everything else:
     somebody said they would, was told to, or meant to do. The numbers above hold on the narrow guard, and with no
     brain running no turn of Human Test v2 is answered differently by Luma's own code. Run 106 (the whole test on
     real brains) was started on the commit with the wide guard.
+  - **A voice made in code (the owner: "create your own voice ... just off code").** A voice can't be made from
+    nothing, but the classic voice's model keeps each of its voices as rows of numbers, and a weighted mix of rows
+    is a voice that belongs to none of them and to no person (`tts.MIXES`, `blended`, `recipe`). Four candidates:
+    ember, tide, hearth, dusk. Luma speaks as it did unless `LUMA_VOICE_MIX` names one. The audition renders the
+    same eight lines in each (`voice_audition.py --engine mix-ember`), and the workflow commits them to
+    `demo/voices/`. **Nothing has been heard:** tested with a stand-in engine only, and which one, if any, is
+    better than today's voice is for the owner's ear. The new voice (Chatterbox-Turbo, the one chosen on Nov 21)
+    can't be mixed this way; it learns from a recording (`docs/VOICE_DONOR.md`).
   - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
     it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
     built (never tried on a real mailbox from a real home). A calendar: Luma can read it; putting an appointment
