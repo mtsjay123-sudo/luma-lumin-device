@@ -1803,6 +1803,22 @@ class Agent:
         return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "kind": spec["format"], "title": spec["title"], "outline": outline},
                 "summary": f"Your {what} is ready: {spec['title']}, {len(spec['sections'])} section{'s' if len(spec['sections']) != 1 else ''}. Open it below, or ask me to change anything."}
 
+    def _make_invite(self, event):
+        """An appointment they said yes to (luma.agent.appointments): a calendar invite in their files. Their own calendar
+        adds it when they open it; Luma holds no sign-in to anyone's calendar and sends this nowhere."""
+        from luma.agent import appointments
+        from luma.skills import documents
+        self._room_to_make()
+        ident = secrets.token_hex(6)
+        name = documents.safe_filename(event["title"], "ics")
+        path = self.files_dir / f"{ident}-{name}"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(appointments.ics(event, uid=ident, stamp=self.clock()), newline="")
+        said = appointments.said_back(event, self.zone)
+        row = self.store.put("file", {"name": name, "path": str(path), "kind": "invite", "title": said, "created": self.clock()}, ident)
+        return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "kind": "invite", "title": said},
+                "text": f"Made it: {said}. Open it below on your phone or computer and your calendar adds it."}
+
     def _create_app(self, args):
         """A small app (tracker, checklist, flashcards, countdown) as one page that works offline."""
         self._room_to_make()
@@ -8099,6 +8115,9 @@ class Agent:
                 from luma.agent import exes   # "please don't bring up my ex again", who the ex is, a breakup, "I just need to vent"
                 said_back = exes.heard(self, self._said_raw or text)
                 if said_back is not None: return {"text": said_back, "handy": True}
+                from luma.agent import appointments   # "put dentist on my calendar for friday at 3pm": said back, then made on their yes
+                booked = appointments.heard(self, self._said_raw or text)
+                if booked is not None: return {**booked, "handy": True}
                 from luma.agent import homes   # "tell mom's Luma I'm free to talk": only with home to home on and a home linked
                 passed = homes.heard(self, self._said_raw or text) if homes.on(self) else None
                 if passed is not None: return {"text": passed, "handy": True}
