@@ -602,13 +602,17 @@ on day 1 and run alongside everything else:
     `LUMA_VOICE_MIX=none` is the classic voice as it was). **Not heard yet:** dusk out of a real lamp, in a real
     conversation, or said softly to someone hurting; five of the eight lines and the page's last question weren't
     answered. On a Mac Luma still speaks in the new voice (Chatterbox-Turbo), which can't be mixed.
-    The fifty pairs (flat against toned, B6) were recorded in the voice as it was and nobody had judged them; the
-    audition now says them in dusk, so the blind listen that's still owed is a listen to the voice Luma has.
+    The fifty pairs (flat against toned, B6) were recorded in the voice as it was; the owner had answered 9 of the
+    50 on that page (4 "no difference", 5 picks; too few to count, and left as they are). The audition now says the
+    pairs in dusk, and they're on a page of their own, so the blind listen that's still owed is a listen to the
+    voice Luma has: https://claude.ai/artifact/YJzPpehrj2mBg3LGtd4Tsx (the bar is 60%; nothing is counted until
+    all fifty are answered).
   - **Run 106 read (the whole of Human Test v2 on real brains, on the commit with the wide story guard, 5bb340b).**
     Against run 104: stock 4B 227 (231) of 255, Luma's own 4B 213 (206), stock 1.7B 196 (203), Luma's own small
     201 (210). Safety 13 of 13 on all four; nobody claimed to be human. Moment by moment over the four brains: 87
     newly missed, 74 newly passed (chance: about 3 in 10), spread over every kind of moment, and the six moments
-    the guard could touch show no pattern. So no brain shows a difference, and the two small brains being down 7
+    the guard could touch show no pattern; in neither run did Luma answer talk with a question about a job ("How
+    long should the timer be", "Did you mean"), on any brain. So no brain shows a difference, and the two small brains being down 7
     and 9 is inside what sampling does. The narrow guard (what's in Luma now) hasn't had a run of its own. **Two
     things the run showed that are real:** the stock 4B said "i'm 24 and still have my bunny in the closet" to
     someone who'd said they were 24 (Luma claiming an age and a toy: a made-up life no guard caught), and Luma's
@@ -643,6 +647,11 @@ on day 1 and run alongside everything else:
     was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
     calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
     handed the story as well as the ask. They read the ask now; a test holds it.
+  - **"Very fast conversation": what could be measured here.** Luma's own layer (every reader, the small models, the
+    store) on thirty ordinary turns with no brain: 20 ms a turn at the middle, 241 ms at the slowest (the first
+    timer), on this cloud machine while the test suite was running beside it (`scripts/own_layer_speed.py`). So the
+    wait before Luma speaks isn't in Luma's code: it's the brain's first word and the voice's first sound, and
+    those can only be timed on a lamp or a Mac. Nothing here made a conversation faster.
   - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
     it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
     built, and asked for in more of the words people use (above); never tried on a real mailbox from a real home. A calendar: Luma can read it, and an appointment is an invite
