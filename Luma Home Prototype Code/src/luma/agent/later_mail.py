@@ -99,29 +99,67 @@ TIME_SAID = re.compile(rf"\b(?:today|tonight|tomorrow|later(?: today| on)?|next 
                        r"noon|midnight|in\s+(?:\d{1,3}|an?|one|two|three|five|ten|fifteen|twenty|thirty|few|couple(?: of)?|half an?)\s*(?:min(?:ute)?s?|h(?:ou)?rs?|hours?|days?|weeks?))\b", re.I)
 
 
+# "an hour and a half", "two and a half hours": the half was left in what it's about and the time came out short.
+_AMOUNT = r"(?P<n>\d{1,3}|an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty five|few|couple(?: of)?|half an?)"
+IN_A_WHILE = re.compile(rf"\bin\s+{_AMOUNT}(?P<half1>\s+and\s+a\s+half)?\s*(?P<unit>min(?:ute)?s?|h(?:ou)?rs?|hours?|days?|weeks?)\b(?P<half2>\s+and\s+a\s+half\b)?")
+_CLOCK = re.compile(r"\b(?:at|@|around|by)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?(?![\d:])|\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b(?:noon|midnight)\b")
+# Days counted from another day: "the day after tomorrow", "a week from today", "two weeks from friday".
+DAY_AFTER = re.compile(r"\b(?:the\s+)?day\s+after\s+tomorrow\b")
+WEEKS_FROM = re.compile(rf"\b(?P<wn>a|one|two|three|four|\d)\s+weeks?\s+from\s+(?P<base>today|now|tomorrow|{DAY})\b")
+# A time said the long way, or with no colon: "half past 5", "quarter to 9", "530pm".
+FRACTION = re.compile(r"\b(?:(?:at|around|by)\s+)?(?:a\s+)?(?P<frac>half past|quarter past|quarter after|quarter to|quarter of|quarter till)\s+(?:(?P<fh>\d{1,2})\b\s*(?P<fap>am|pm|a\.m\.|p\.m\.)?|(?P<fw>noon|midnight)\b)")
+RUN_TOGETHER = re.compile(r"\b(?:(?:at|around|by)\s+)?(?P<h3>\d{1,2})(?P<m3>[0-5]\d)\s*(?P<ap3>am|pm|a\.m\.|p\.m\.)(?![\w:])")
+FIRST_THING = re.compile(r"\bfirst thing(?=\s+(?:tomorrow|in the morning|(?:on\s+|next\s+)?" + DAY + r"\b))")
+
+
+def _blank(text, span):
+    return text[:span[0]] + " " * (span[1] - span[0]) + text[span[1]:]
+
+
 def when(text, now, zone):
     """When it should go out, as a timestamp, plus the words that said so. (None, []) when they didn't say."""
     text = fix_typos(text).lower()
-    m = re.search(r"\bin\s+(?P<n>\d{1,3}|an?|one|two|three|four|five|six|ten|fifteen|twenty|thirty|forty five|few|couple(?: of)?|half an?)\s*"
-                  r"(?P<unit>min(?:ute)?s?|h(?:ou)?rs?|hours?|days?|weeks?)\b", text)
+    local = datetime.fromtimestamp(now, zone)
+    counted, where = None, []          # a day counted from another: it's the day, and its words aren't read twice
+    m = IN_A_WHILE.search(text)
     if m:
         n = float(m["n"]) if m["n"].isdigit() else NUMBER_WORDS.get(m["n"], 1)
+        n += 0.5 if (m["half1"] or m["half2"]) else 0
         unit = m["unit"]
         seconds = 60 if unit.startswith("m") else 86400 if unit.startswith("d") else 7 * 86400 if unit.startswith("w") else 3600
-        return now + n * seconds, [m.span()]
-    local = datetime.fromtimestamp(now, zone)
-    date, part, spans = local.date(), None, []
+        if seconds >= 86400 and n == int(n) and _CLOCK.search(_blank(text, m.span())):
+            # "in 3 days at 2pm": that day, at that time. (It was set for three days from this minute, and "2pm" was left
+            # in what it's about.)
+            counted, where = local.date() + timedelta(days=int(n) * (7 if unit.startswith("w") else 1)), [m.span()]
+        else:
+            return now + n * seconds, [m.span()]
+    after, weeks = DAY_AFTER.search(text), WEEKS_FROM.search(text)
+    if not counted and after:
+        counted, where = local.date() + timedelta(days=2), [after.span()]
+    elif not counted and weeks:
+        base = weeks["base"]
+        ahead = 0 if base in ("today", "now") else 1 if base == "tomorrow" else (next(i for i, name in enumerate(WEEKDAYS) if name.startswith(base[:3])) - local.weekday()) % 7
+        count = int(weeks["wn"]) if weeks["wn"].isdigit() else NUMBER_WORDS.get(weeks["wn"], 1)
+        counted, where = local.date() + timedelta(days=ahead + 7 * int(count)), [weeks.span()]
+    for span in where:
+        text = _blank(text, span)
+    date, part, spans = local.date(), None, list(where)
     roll = timedelta(days=1)  # a time that already passed today means tomorrow
     # A day said as a date ("on december 12", "the 14th", "12/18"). Until Dec 4 none was read, so the day came out as today
     # or tomorrow: "remind me on december 12 at 3pm to call the vet" rang today at 3 PM.
     from luma.agent import dates
-    named, where = dates.named(text, now, zone)
+    named, said_at = (counted, None) if counted else dates.named(text, now, zone)
     if named is False:
         return None, []       # a day that isn't on any calendar ("february 30"): never set for a day they didn't say
     if named:
-        spans.append(where)
-        text = text[:where[0]] + " " * (where[1] - where[0]) + text[where[1]:]   # its weekday and its numbers aren't read twice
+        if said_at:
+            spans.append(said_at)
+            text = _blank(text, said_at)   # its weekday and its numbers aren't read twice
         date, roll = named, timedelta(0)
+    first = FIRST_THING.search(text)       # "first thing tomorrow": the morning, and not part of what it's about
+    if first:
+        spans.append(first.span())
+        text = _blank(text, first.span())
     d = re.search(rf"\b(?:(?P<rel>today|tonight|tomorrow)(?:\s+(?P<part1>morning|afternoon|evening|night))?|(?P<later>later(?: today| on)?)|(?P<nextweek>next week)|"
                   rf"this (?P<part2>morning|afternoon|evening|weekend)|in the (?P<part3>morning|afternoon|evening)|"
                   rf"(?:(?P<which>on|this|next)\s+)?(?P<day>{DAY})(?:\s+(?P<part4>morning|afternoon|evening|night))?)\b", text)
@@ -147,9 +185,29 @@ def when(text, now, zone):
             if ahead == 0 and d["which"] == "next": ahead = 7
             date, roll = date + timedelta(days=ahead), timedelta(days=7)
         part = part or d["part1"] or d["part2"] or d["part3"] or d["part4"]
+    long_way = FRACTION.search(text) or RUN_TOGETHER.search(text)   # "half past 5", "quarter to 9", "530pm"
+    if long_way:
+        text = _blank(text, long_way.span())
     t = re.search(r"\b(?:at|@|around|by)\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?(?![\d:])"
                   r"|\b(?P<h2>\d{1,2})(?::(?P<m2>\d{2}))?\s*(?P<ap2>am|pm|a\.m\.|p\.m\.)|\b(?:(?:at|@|around|by)\s+)?(?P<word>noon|midnight)\b", text)   # with its "at": "... at noon" used to leave "at" in what it's about
-    if t:
+    if long_way:
+        spans.append(long_way.span())
+        got = long_way.groupdict()
+        if got.get("fw"):                  # "quarter to noon", "half past midnight": a time of its own, no guessing the half of the day
+            total = (PART[got["fw"]] * 60 + {"half past": 30, "quarter past": 15, "quarter after": 15}.get(got["frac"], -15)) % 1440
+            hour, minute, evening_guess = total // 60, total % 60, False
+        else:
+            if got.get("frac"):
+                hour, minute = int(got["fh"]), {"half past": 30, "quarter past": 15, "quarter after": 15}.get(got["frac"], 45)
+                hour = (hour - 1 or 12) if minute == 45 else hour
+                meridiem = got["fap"]
+            else:
+                hour, minute, meridiem = int(got["h3"]), int(got["m3"]), got["ap3"]
+            if not 1 <= hour <= 12:
+                return None, []
+            hour, minute = _hour(hour, minute, meridiem, part)
+            evening_guess = not meridiem and not part and hour < 12
+    elif t:
         spans.append(t.span())
         if t["word"]:
             hour, minute = PART[t["word"]], 0
@@ -160,12 +218,12 @@ def when(text, now, zone):
         evening_guess = not t["word"] and not (t["ap"] or t["ap2"]) and not part and hour < 12
     elif part:
         hour, minute, evening_guess = PART[part], 0, False
-    elif d or named:
+    elif d or named or first:
         hour, minute, evening_guess = 9, 0, False
     else:
         return None, []
     at = datetime(date.year, date.month, date.day, hour, minute, tzinfo=zone)
-    if t and evening_guess and at.timestamp() <= now < (at + timedelta(hours=12)).timestamp():
+    if (t or long_way) and evening_guess and at.timestamp() <= now < (at + timedelta(hours=12)).timestamp():
         at += timedelta(hours=12)  # "at 8" said at 3pm means tonight at 8
     if at.timestamp() <= now and roll:
         at += roll

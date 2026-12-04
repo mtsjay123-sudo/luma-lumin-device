@@ -6499,7 +6499,14 @@ class Agent:
         if len(parts) > 1:
             return None if self.use_model else self.run_steps(parts[:6], cancel_event)  # several things in one breath
         from luma.agent.later_mail import when, _strip, fix_typos
-        rest = re.sub(r"[\w/']+", lambda w: understanding.SLANG.get(w.group(0).lower(), w.group(0)) if w.group(0).lower() not in {"id", "r", "k", "cause"} else w.group(0), m["rest"])
+        def in_full(w):
+            word = w.group(0).lower()
+            if word in {"id", "r", "k", "cause"}:
+                return w.group(0)
+            if word in {"hr", "hrs"} and not re.search(r"(?:\d|\b(?:an?|one|two|three|few|half|couple of))\s*$", w.string[:w.start()], re.I):
+                return w.group(0)   # "email hr" is the department; "in 1 hr" is an hour. (It was kept as "email Hour".)
+            return understanding.SLANG.get(word, w.group(0))
+        rest = re.sub(r"[\w/']+", in_full, m["rest"])
         rest = fix_typos(rest)
         bare = re.fullmatch(r"\s*(?:for|at)?\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\W*", rest, re.I)
         if bare: rest = " at " + bare[1]  # "set a reminder for 5"
@@ -6524,6 +6531,9 @@ class Agent:
         if not what:
             self.unfinished = {"prefix": "remind me to ", "suffix": (" " + said_when) if said_when else "", "at": now}
             return {"text": "Sure. What should I remind you about?" if due else "Remind you to what?", "asked": True}
+        if what.lower() in self.NEEDS_SOMEONE:   # "remind me at 5 to tell": tell who? (It was set, as a reminder to "tell".)
+            self.unfinished = {"prefix": f"remind me to {what} ", "suffix": (" " + said_when) if said_when else "", "at": now}
+            return {"text": f"Remind you to {what.lower()} who?", "asked": True}
         what = proper_names(what)  # "text sam" -> "text Sam"
         yours = re.sub(r"\bmy\b", "your", re.sub(r"\bi\b", "you", what, flags=re.I), flags=re.I)
         joiner = "to" if what.split()[0].lower() in self.TASK_VERBS else "about"
@@ -6553,8 +6563,22 @@ class Agent:
         finally:
             self._rerouting = was
 
+    # A reminder that says what to do is whole, whoever the thing to do is about: "remind me tomorrow at 9 to email the
+    # landlord" got "You got cut off after 'to email the landlord'. What should I tell them?" and nothing was set (Dec 4).
+    WHOLE_REMINDER = re.compile(r"\b(?:to|about)\s+[\w'’]+(?:\s+[\w'’.-]+)*\s+(?P<last>[\w'’]+)\W*$", re.I)
+    HANGS = {"the", "a", "an", "my", "your", "his", "her", "their", "our", "and", "or", "but", "to", "about", "for", "with", "at", "on", "in",
+             "of", "that", "um", "uh", "like", "so"}
+    NEEDS_SOMEONE = {"tell", "text", "email", "e-mail", "message", "msg", "send", "ask", "give", "call"}
+
+    def _whole_reminder(self, text):
+        asked = self.REMIND_ASK.match(str(text or "").strip())
+        found = self.WHOLE_REMINDER.search(asked["rest"]) if asked else None
+        return bool(found) and found["last"].lower() not in self.HANGS
+
     def _stopped_short(self, text):
         if getattr(self, "_rerouting", False) or self.pending_mail or self.awaiting:
+            return None
+        if self._whole_reminder(text):
             return None
         ask = understanding.cut_off(text)
         if not ask:

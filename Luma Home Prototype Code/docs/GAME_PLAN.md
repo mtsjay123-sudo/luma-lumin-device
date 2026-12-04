@@ -663,6 +663,26 @@ on day 1 and run alongside everything else:
     fixed with it); a second pair measured once: 10 of 10 and 8 of 8 (same hand, same hour: an easy number). A day
     that doesn't exist ("february 30") sets nothing and Luma says so. Next year's is said with its year. No
     human-test or crisis line is read as a date. Not built: a date in a task that repeats ("every 15th").
+  - **More ways of saying when, set for the wrong time with a "Got it".** The same reader, tried on other ordinary
+    ways of saying when: "the day after tomorrow at 9am" was set for tomorrow, "a week from today at noon" for
+    today, "in an hour and a half" for one hour, "in 3 days at 2pm" for 10 AM (the 2pm ignored), and "half past
+    5", "quarter to 9" and "530pm" weren't read at all. All read now. Lines written first
+    (`tests/reminder_when_lines.py`): 0 → 12 of 12 right, the 8 that were right before still right. A second pair
+    measured once: 10 of 12 and 8 of 8; both misses were real and were fixed afterwards ("quarter to noon" was
+    set for noon; the other is the next line). Same hand, same hour.
+  - **A whole reminder was taken for a sentence cut off.** "remind me tomorrow at 9 to email the landlord" got
+    "You got cut off after 'to email the landlord'. What should I tell them?" and nothing was set: with the time
+    said first, a reminder to email, text or tell somebody read as the start of an email. A reminder that says
+    what to do is whole now. And "remind me at 5 to tell" had been set, as a reminder to "tell"; it's asked "Remind
+    you to tell who?" and the answer finishes it. Lines written first (`tests/reminder_whole_lines.py`): whole
+    reminders set 2 → 8 of 8, cut-off ones asked about 6 → 8 of 8; a second pair measured once: 7 of 8 and 6 of 6
+    (the miss: "email hr" kept as "email Hour", fixed afterwards; "in 1 hr" is still an hour).
+  - **Run 108: the made-up-life fix on real brains.** The stuffed-animal moment 20 times on the code before
+    (49ce08a) and after, on each brain. A made-up life went out 20 times in 80 before and 0 in 80 after. Stock 4B
+    18 → 19 of 20 ("i'm 24" twice before), stock 1.7B 2 → 20 ("my dog" 14 times, "I'm 24" 3, "when I was 17" once),
+    Luma's own small 13 → 15, Luma's own 4B 10 → 7 (no made-up life on either side: its misses are replies that
+    gave no opinion, which this doesn't touch, so sampling). On the stock 1.7B a turn went from 30.6 s to 7.2 s,
+    because the made-up sentence is cut by code and no second try is needed.
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a
