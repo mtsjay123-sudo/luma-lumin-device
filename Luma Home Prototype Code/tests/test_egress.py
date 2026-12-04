@@ -93,6 +93,16 @@ class WhatTheAppSchedules(unittest.TestCase):
             self.read_ahead(s)
             self.assertEqual(watch.take(), [])
 
+    def test_what_luma_says_about_it_is_true_either_way(self):
+        """The phone's make-room sheet said "I read them again on my own every 15 minutes" of a Luma that no longer does."""
+        from luma.agent import memory_folder
+        s = self.luma()
+        s.agent.store.set_setting("news", {"fetched": s.agent.clock(), "items": [{"title": "A made-up headline", "source": "Nowhere", "url": "https://example.com"}], "failed": []})
+        said = lambda: next(o["detail"] for o in memory_folder.space(s.agent)["options"] if o["key"] == "news")
+        self.assertEqual(said(), "I read them again when you ask for the news.")
+        s.agent.store.set_setting("news_ahead", True)
+        self.assertEqual(said(), "I read them again on my own every 15 minutes.")
+
     def test_switched_on_it_reads_and_only_the_news(self):
         with egress_check.Watch() as watch:
             s = self.luma()

@@ -99,7 +99,9 @@ def space(agent):
     from luma.memory import timeline
     moments, sizes = timeline.stats(agent.store)["moments"], agent.store.sizes()   # every moment kept, when the diary keeps it all
     options = [
-        {"key": "news", "label": "News and posts I've read", "detail": "I read them again on my own every 15 minutes.", "bytes": _bytes(news) if news.get("items") else 0},
+        # Only true when the owner has switched reading ahead on (helpers.reads_ahead): as Luma comes it reads the news when asked.
+        {"key": "news", "label": "News and posts I've read", "detail": "I read them again on my own every 15 minutes." if agent.helpers.reads_ahead() else "I read them again when you ask for the news.",
+         "bytes": _bytes(news) if news.get("items") else 0},
         {"key": "old_chats", "label": "Chats older than 30 days", "detail": f"{len(chats)} chat{'s' if len(chats) != 1 else ''}. What I learned about you stays in memory.",
          "bytes": sum(_bytes(c) for c in chats)},
         {"key": "old_files", "label": "Files I made over 30 days ago", "detail": f"{len(files)} file{'s' if len(files) != 1 else ''}: decks, documents and small apps.",
