@@ -565,6 +565,12 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 # Home to home (luma.agent.homes): whether it's on, the homes linked and what's waiting. Never a key.
                 from luma.agent import homes
                 return self.send({'homes':homes.view(agent) if agent.mode!='kids' else {'on':False,'homes':[],'waiting':[],'kinds':[]}})
+            if path=='/api/vault':
+                # The memory vault (luma.memory.vault): the yes screen's words, whether the yes is on record, and counts.
+                # Never a key, a record's name or anything that was said.
+                from luma.memory import vault
+                if agent.mode=='kids': return self.send({'vault':{'on':False,'words':vault.WORDS,'records':0,'keeping':0,'keeping_all':False,'emptying':False,'pushed_at':None}})
+                return self.send({'vault':vault.view(agent)})
             if path=='/api/yes':
                 # What Luma may do without asking, the sign-ins it holds (never a password), and what's waiting for a confirm.
                 from luma.agent import yeses
@@ -1016,6 +1022,25 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             else: raise ValueError('Choose what to change.')
                         except homes.Refused as refused: return self.send({'error':str(refused)},400)
                         result={'homes':homes.view(agent),**({'made':made} if made else {})}
+                    elif path=='/api/vault':
+                        # The memory vault's yes (luma.memory.vault): said on the screen that shows its words, by the owner's
+                        # computer or their paired phone, and it carries the version of the words it showed. Taken back the
+                        # same way: nothing is sent from that moment and the box is emptied, now if the relay answers and on
+                        # the next round if it doesn't.
+                        if agent.mode=='kids': return self.send({'error':'Change this on your Luma, in adult mode.'},403)
+                        from luma.memory import vault
+                        act=str(data.get('action',''))
+                        if act=='yes':
+                            if type(data.get('version')) is not int: raise ValueError('Read the words first.')
+                            vault.say_yes(agent,data['version'])
+                        elif act=='no':
+                            carrier=None
+                            try:
+                                if agent.cloud.connected(): carrier=agent.cloud.vault()
+                            except Exception: carrier=None
+                            vault.take_back(agent,carrier)
+                        else: raise ValueError('Choose what to change.')
+                        result={'vault':vault.view(agent)}
                     elif path=='/api/welcome':
                         # Day one already knows you (luma.agent.welcome): at pairing the app hands over what they answered
                         # when they ordered. Nothing is kept until their yes, said out loud or tapped here.

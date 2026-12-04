@@ -33,6 +33,7 @@ from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from luma.memory import timeline
 
 KEY = "memory_vault"          # the setting that holds the yes
+EMPTY = KEY + ":empty"        # the yes was taken back and the box hasn't been emptied yet
 KINDS = (timeline.SEGMENT, timeline.INDEX)
 PAD = 2048                    # a sealed record's size is a multiple of this, so its size says less about the day
 # What the yes screen says. Change a word and raise the number, so everyone is asked again (rule 6).
@@ -107,31 +108,58 @@ def on(agent):
     return yes.get("version") == WORDS["version"] and agent.mode != "kids"
 
 
-def say_yes(agent):
-    """The person's yes to the words on the screen, as they stand today."""
+def say_yes(agent, version=None):
+    """The person's yes to the words on the screen, as they stand today. A screen that showed older words can't say
+    yes to these: it hands back the version it showed, and a yes to another version is no yes."""
     if agent.mode == "kids":
         raise ValueError("Change this in adult mode.")
+    if version is not None and version != WORDS["version"]:
+        raise ValueError("Those words have changed. Read them again first.")
     agent.store.set_setting(KEY, {"version": WORDS["version"], "at": agent.clock()})
+    agent.store.set_setting(EMPTY, None)   # a round with the yes on makes the box match the home anyway
     return view(agent)
 
 
 def take_back(agent, carrier=None):
-    """The yes taken back: the box is emptied (when a carrier is given), and nothing is sent again. What's at home stays."""
-    emptied = 0
-    if carrier is not None:
+    """The yes taken back: nothing is sent again from this moment, and the box is emptied. When the database can't be
+    reached right now (no carrier, or it fails), the emptying is owed and `finish` does it on the next round that can.
+    What's at home stays."""
+    was_on = bool(agent.store.setting(KEY))
+    agent.store.set_setting(KEY, None)
+    agent.store.set_setting(KEY + ":pushed", None)
+    if was_on or agent.store.setting(EMPTY):
+        agent.store.set_setting(EMPTY, {"at": agent.clock()})
+    emptied = finish(agent, carrier) if carrier is not None else 0
+    return {"emptied": emptied, "owed": bool(agent.store.setting(EMPTY))}
+
+
+def finish(agent, carrier):
+    """An emptying that's owed, done: every record in this home's box is deleted. Nothing is asked of the carrier when
+    nothing is owed. Still owed if the carrier fails; the next round tries again."""
+    if not agent.store.setting(EMPTY) or on(agent):
+        return 0
+    try:
         names = carrier.names(proof(agent.store, agent.clock()))
         if names:
             carrier.delete(proof(agent.store, agent.clock()), sorted(names))
-            emptied = len(names)
-    agent.store.set_setting(KEY, None)
-    agent.store.set_setting(KEY + ":pushed", None)
-    return {"emptied": emptied}
+        if carrier.names(proof(agent.store, agent.clock())):
+            return 0
+    except Exception:
+        return 0
+    agent.store.set_setting(EMPTY, None)
+    return len(names)
+
+
+def owed(agent):
+    return bool(agent.store.setting(EMPTY))
 
 
 def view(agent):
     """For the apps: the words, whether the yes is on record, and counts. Never a key, a name or a day."""
+    from luma.agent import runtime
     return {"on": on(agent), "words": WORDS, "pushed_at": agent.store.setting(KEY + ":pushed"),
-            "records": len(agent.store.names(KINDS)), "keeping": timeline.stats(agent.store)["moments"]}
+            "records": len(agent.store.names(KINDS)), "keeping": timeline.stats(agent.store)["moments"],
+            "keeping_all": agent.store.setting("diary_days", 0) == runtime.FOREVER, "emptying": owed(agent)}
 
 
 def push(agent, carrier, most=200):

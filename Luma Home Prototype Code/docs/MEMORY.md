@@ -80,7 +80,7 @@ It's built the way `docs/STORAGE.md` already said the cloud's one job has to be 
 - **Only that home can reach its box.** Every call is signed with a key made from the home's key, and the box's name
   is that key's fingerprint.
 - **Forget means forget.** Each round deletes from the box whatever the home no longer holds. Taking the yes back
-  empties the box.
+  stops sending at once and empties the box: right then if the database answers, on the next round if it doesn't.
 - **What the database can still see:** how many records a home has, about how big each is, and when each was written.
   That's the limit of this design, and it's the same limit the published designs report (section 5).
 
@@ -89,7 +89,7 @@ account). The device's round runs once an hour, only with the yes on record and 
 `scripts/egress_check.py` stays at 0 hosts as Luma comes.
 
 **Not done:** the table isn't made in the real database and nothing is deployed (the owner's, like home to home). The
-yes screen isn't drawn in the apps. No two machines have exchanged a record over a network. Nothing has been priced.
+yes screen isn't drawn in the apps (the route it will call is built: `/api/vault`). No two machines have exchanged a record over a network. Nothing has been priced.
 
 ## 5. What the research says about making it faster and better
 

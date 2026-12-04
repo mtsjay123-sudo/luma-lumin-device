@@ -137,14 +137,15 @@ rows of that table:
 - Only the home can reach its box: every call is signed with a key made from the home's key, and the box's name is that
   key's fingerprint.
 - Each round (once an hour, only with the yes, only signed in) deletes from the box what the home no longer holds, so
-  forgetting at home forgets there. Taking the yes back empties the box.
+  forgetting at home forgets there. Taking the yes back stops sending at once and empties the box, on the next round
+  if the relay can't be reached right then.
 - A Luma restored from the owner's backup holds the same key, so it can open the box and take its days back
   (`vault.pull`, only onto a Luma that holds no days).
 
 What the relay can still see: how many records a home has, about how big each is, and when each was written.
 
 Not done: the table isn't made in the real database and nothing is deployed (the owner's); the yes screen isn't drawn
-in either app; no record has crossed a real network; nothing is priced, and `storage.more()` still says there's nothing
+in either app (its route, `/api/vault`, is built); no record has crossed a real network; nothing is priced, and `storage.more()` still says there's nothing
 to buy. Tests: `tests/test_vault.py`, `tests/luma-vault.test.mjs` (from the top of the repo).
 
 ## Not done

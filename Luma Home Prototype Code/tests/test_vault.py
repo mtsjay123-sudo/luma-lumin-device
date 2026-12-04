@@ -89,7 +89,7 @@ class Home(unittest.TestCase):
         self.say("a day worth keeping")
         vault.say_yes(self.agent)
         vault.push(self.agent, self.box)
-        self.assertEqual(vault.take_back(self.agent, self.box), {"emptied": 2})
+        self.assertEqual(vault.take_back(self.agent, self.box), {"emptied": 2, "owed": False})
         self.assertEqual(self.box.boxes[vault.box(self.store)], {})
         self.say("and another")
         self.assertEqual(vault.push(self.agent, self.box)["sent"], 0)
@@ -177,6 +177,126 @@ class Home(unittest.TestCase):
         told = json.dumps(shown)
         self.assertNotIn(vault.box(self.store), told)                      # never a key, a box or a name
         self.assertIn("can't open them", told)
+
+    def test_taken_back_while_the_database_cant_be_reached_the_emptying_is_owed_and_then_done(self):
+        """Found while building the route: with nobody to ask, taking the yes back switched sending off and left every
+        locked day in the box for good. "Taking it back: every locked day is deleted" has to hold on a bad night too."""
+        asked = []
+
+        class Cloud:
+            up = False
+
+            def connected(self_inner):
+                return self_inner.up
+
+            def vault(self_inner):
+                asked.append("vault")
+                return self.box
+        self.agent.cloud = Cloud()
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say("a day worth keeping")
+        vault.say_yes(self.agent)
+        vault.push(self.agent, self.box)
+        self.assertEqual(len(self.box.boxes[vault.box(self.store)]), 2)
+        self.assertEqual(vault.take_back(self.agent), {"emptied": 0, "owed": True})     # the relay is away
+        self.assertTrue(vault.view(self.agent)["emptying"])
+        self.assertFalse(vault.on(self.agent))
+        self.say("and another")
+        self.assertEqual(vault.push(self.agent, self.box)["sent"], 0)                   # nothing goes from that moment
+        self.agent._vault_round()
+        self.assertEqual(len(self.box.boxes[vault.box(self.store)]), 2)                 # still away: still owed
+        self.agent.cloud.up = True
+        self.now[0] += 3601
+        self.agent._vault_round()
+        self.assertEqual(self.box.boxes[vault.box(self.store)], {})                     # back: emptied
+        self.assertFalse(vault.view(self.agent)["emptying"])
+        self.now[0] += 3601
+        before = len(asked)
+        self.agent._vault_round()
+        self.assertEqual(len(asked), before)                                            # and then nobody is asked again
+
+    def test_a_carrier_that_fails_leaves_the_emptying_owed(self):
+        class Broken(vault.Vault):
+            def delete(self, shown, names):
+                raise OSError("away")
+        box = Broken()
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say("a day worth keeping")
+        vault.say_yes(self.agent)
+        vault.push(self.agent, box)
+        self.assertEqual(vault.take_back(self.agent, box), {"emptied": 0, "owed": True})
+        self.assertEqual(len(box.boxes[vault.box(self.store)]), 2)
+        self.assertEqual(vault.finish(self.agent, self.box), 0)                         # another box: nothing of theirs there
+        self.assertFalse(vault.owed(self.agent))
+
+    def test_taking_back_a_yes_that_was_never_said_owes_nothing(self):
+        self.assertEqual(vault.take_back(self.agent), {"emptied": 0, "owed": False})
+        self.assertEqual(self.box.boxes, {})
+
+    def test_a_yes_to_older_words_is_no_yes(self):
+        with self.assertRaises(ValueError):
+            vault.say_yes(self.agent, vault.WORDS["version"] - 1)
+        self.assertFalse(vault.on(self.agent))
+        vault.say_yes(self.agent, vault.WORDS["version"])
+        self.assertTrue(vault.on(self.agent))
+
+
+class FromTheApps(unittest.TestCase):
+    """The route the apps call (/api/vault): the yes screen's words, the yes, and the yes taken back."""
+
+    def setUp(self):
+        import threading
+        from luma.control.server import make_server
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.store = Store(root / "s.db", root / "k")
+        self.agent = Agent(store=self.store, use_model=False)
+        server = make_server(self.agent, 0)
+        self.ctx = server.control_context
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (self.ctx.stop.set(), server.shutdown(), server.server_close(), self.store.close()))
+        self.base = f"http://127.0.0.1:{server.server_port}"
+
+    def call(self, data=None, owner=True):
+        import urllib.error
+        import urllib.request
+        headers = {"Content-Type": "application/json", "Origin": self.base}
+        if owner:
+            headers["Cookie"] = "luma_owner=" + self.ctx.owner_session
+        request = urllib.request.Request(self.base + "/api/vault", data=None if data is None else json.dumps(data).encode(), headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read() or b"{}")
+
+    def test_the_screen_is_shown_its_words_and_a_yes_carries_the_version_it_showed(self):
+        status, shown = self.call()
+        self.assertEqual(status, 200)
+        self.assertEqual((shown["vault"]["on"], shown["vault"]["emptying"]), (False, False))     # as Luma comes
+        self.assertEqual(shown["vault"]["words"], vault.WORDS)
+        self.assertNotIn(vault.box(self.store), json.dumps(shown))
+        self.assertNotEqual(self.call({"action": "yes"})[0], 200)                                # a yes that read nothing
+        self.assertNotEqual(self.call({"action": "yes", "version": 0})[0], 200)                  # a yes to older words
+        self.assertFalse(vault.on(self.agent))
+        status, shown = self.call({"action": "yes", "version": shown["vault"]["words"]["version"]})
+        self.assertEqual((status, shown["vault"]["on"]), (200, True))
+        status, shown = self.call({"action": "no"})
+        self.assertEqual((status, shown["vault"]["on"]), (200, False))
+        self.assertTrue(shown["vault"]["emptying"])            # not signed in to the relay here: the emptying is owed
+        self.assertNotEqual(self.call({"action": "anything else"})[0], 200)
+
+    def test_a_stranger_and_kids_mode_get_nothing(self):
+        self.assertNotEqual(self.call(owner=False)[0], 200)
+        self.assertNotEqual(self.call({"action": "yes", "version": vault.WORDS["version"]}, owner=False)[0], 200)
+        self.assertFalse(vault.on(self.agent))
+        self.agent.set_mode("kids")
+        self.assertIn(self.call({"action": "yes", "version": vault.WORDS["version"]})[0], (400, 403))
+        status, shown = self.call()
+        self.assertEqual((shown["vault"]["on"], shown["vault"]["keeping"]), (False, 0))
+        self.agent.set_mode("friend")
+        self.assertFalse(vault.on(self.agent))                 # and no yes was left behind for later
 
 
 if __name__ == "__main__":

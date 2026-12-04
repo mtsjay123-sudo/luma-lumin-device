@@ -4992,12 +4992,14 @@ class Agent:
         locked, and what was forgotten at home is deleted there. Only with the person's yes on record, the timeline being
         kept, and this Luma signed in to the relay; as Luma comes, none of those is true and nothing is asked of anyone."""
         from luma.memory import vault
-        if not vault.on(self) or self.clock() - getattr(self, "_vault_at", 0.0) < 3600:
+        on, owed = vault.on(self), vault.owed(self)
+        if not (on or owed) or self.clock() - getattr(self, "_vault_at", 0.0) < 3600:
             return
         self._vault_at = self.clock()
         try:
             if self.cloud.connected():
-                vault.push(self, self.cloud.vault())
+                if on: vault.push(self, self.cloud.vault())
+                else: vault.finish(self, self.cloud.vault())   # the yes was taken back while the relay was away
         except Exception:
             pass   # the relay being away is never a turn that fails; the days go next time
 

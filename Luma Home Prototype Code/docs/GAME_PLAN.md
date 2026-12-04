@@ -569,7 +569,10 @@ on day 1 and run alongside everything else:
     relay holds bytes it can't open, under names it can't read, with no device and no account beside them. Off
     until the yes on its own screen (`vault.WORDS`); forgetting at home deletes the copy; taking the yes back
     empties the box. Once an hour, only with the yes and only signed in; `scripts/egress_check.py` is still 0 hosts
-    as Luma comes. Tests: `tests/test_timeline.py` (18), `tests/test_vault.py` (10), `tests/luma-vault.test.mjs`.
+    as Luma comes. Tests: `tests/test_timeline.py` (18), `tests/test_vault.py` (16), `tests/luma-vault.test.mjs`.
+    The apps' route is built (`/api/vault`: the words, a yes that carries the version it read, the yes taken back).
+    Building it showed a hole: a yes taken back while the relay was away left every locked day in the box. Now the
+    emptying is owed and done on the next round that can.
   - **Not done:** the table isn't made in the real database and nothing is deployed (the owner's); the yes screen
     isn't in the apps; no record has crossed a network; the nightly tidy doesn't read the timeline yet; a question
     in other words than the moment's isn't found (that needs a meaning for each day).
