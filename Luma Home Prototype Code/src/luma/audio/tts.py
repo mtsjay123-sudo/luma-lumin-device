@@ -169,10 +169,50 @@ def speech_chunks(text, max_chars=240):
     return chunks
 
 
-def speech_plan(text, expressive=False, natural=True):
+CUES = ("[laugh]", "[sigh]")
+_ENDS = re.compile(r"[.!?…][\"')\]]*$")
+_HANGS = re.compile(r"[,;:][\"')\]]*$")
+_THINKING = re.compile(r"(?i)^(?:h+m+|u+m+|u+h+|m+h*m+|oh|ah)\W*$")
+
+
+def told_how_it_ends(plan, whole=False):
+    """For a voice that makes its own melody (an expressive one). Luma hands it a reply a piece at a time, and a piece
+    cut out of the middle of a sentence came with nothing to say the sentence goes on: "It's more than most people
+    manage on a Sunday" (then, after a breath, "because you care how it lands.") was said as if it were over, and a
+    last piece that had lost its full stop ("That one's actually really good", before a laugh) as if it weren't (the
+    owner, Dec 4: "the ends need better tones so they know how to end pitch wise"). A piece that goes on is given a
+    comma and a piece that ends a sentence a full stop. whole: the pieces of one sentence are said as one, so the
+    voice hears the sentence it's ending; it takes longer to start. A laugh, a sigh and a thinking sound stay as
+    they are."""
+    out = []
+    for words, pause in plan:
+        aside = words in CUES or bool(_THINKING.match(words))
+        before = out[-1][0] if out else None
+        goes_on = before is not None and before not in CUES and not _THINKING.match(before) and not _ENDS.search(before)
+        if goes_on and not aside:
+            if not _HANGS.search(before):
+                before += "..." if whole and out[-1][1] >= 450 else ","   # a real breath was taken there: said whole, it's a trailing-off
+            if whole:
+                out[-1] = (before + " " + words, pause)
+                continue
+            out[-1] = (before, out[-1][1])
+        out.append((words, pause))
+    done = []
+    for i, (words, pause) in enumerate(out):
+        aside = words in CUES or bool(_THINKING.match(words))
+        ended = i == len(out) - 1 or out[i + 1][0] in CUES
+        if not aside and ended and not _ENDS.search(words):
+            words = re.sub(r"[,;:]+$", "", words) + "."
+        done.append((words, pause))
+    return done
+
+
+def speech_plan(text, expressive=False, natural=True, ends=None):
     """A whole reply as [(words to say, pause after it in ms)]: shorthand said in full, laughs and sighs
     (real ones in an expressive voice, a beat in the plain one), a person's pauses between phrases, and now and
-    then a thinking sound ("hmm...", "um") where a person would weigh something (natural=False leaves those out)."""
+    then a thinking sound ("hmm...", "um") where a person would weigh something (natural=False leaves those out).
+    ends: for an expressive voice, "told" or "whole" (told_how_it_ends); as it was unless LUMA_VOICE_ENDS says so,
+    until the owner has heard them."""
     from luma.audio import speakable
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Speech text cannot be empty.")
@@ -208,6 +248,9 @@ def speech_plan(text, expressive=False, natural=True):
                 plan.append((chunk, speakable.pause_ms(chunk, kind if c == len(chunks) - 1 else None)))
     if not plan:
         raise ValueError("Speech text cannot be empty.")
+    ends = (os.environ.get("LUMA_VOICE_ENDS", "") if ends is None else ends).strip().lower()
+    if expressive and ends in ("told", "whole"):
+        plan = told_how_it_ends(plan, whole=ends == "whole")
     from luma.audio import feel
     return [(words, feel.pause(ms)) for words, ms in plan]  # gentler pauses when they're hurting, quicker when it's all jokes
 

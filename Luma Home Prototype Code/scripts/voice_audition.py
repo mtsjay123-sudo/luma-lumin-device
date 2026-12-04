@@ -17,6 +17,7 @@ Each engine uses its own stock voice: nobody's recording is cloned here. Only MI
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import wave
 from pathlib import Path
@@ -37,6 +38,20 @@ LINES = [
     ("rough_day", "venting", "Oof. In front of everyone? That would sting for anybody. What did they go after?"),
     ("what_are_you", "neutral", "I'm Luma. A presence, not a person. I live in the lamp, and I'm here with you."),
 ]
+# Eight lines Luma cuts into pieces before it says them (an opener, a breath before "because", a trailing-off, a dash,
+# a laugh): where a piece ends is where the pitch has to know whether the sentence goes on (the owner, Dec 4). Said
+# three ways by the newer voice: as it was, each piece told how it ends, and each sentence said whole.
+ENDS_LINES = [
+    ("album", "playful", "ngl that album is kinda mid, but the second track? That one's actually really good lol."),
+    ("sunday", "neutral", "It's more than most people manage on a Sunday, because you care how it lands."),
+    ("handled", "neutral", "honestly, I think you handled that better than most people would have."),
+    ("plan", "neutral", "okay so the plan is simple... you call her first, then you eat something."),
+    ("finished", "playful", "wait, you actually finished the whole thing in one night?"),
+    ("stayed", "neutral", "That was a lot to sit through — and you stayed anyway."),
+    ("green", "playful", "I'd wear the green one, but only if the shoes are staying home lol"),
+    ("second", "neutral", "look, nobody gets this right the first time — you're allowed a second try."),
+]
+
 RATE = 24000
 
 
@@ -68,14 +83,39 @@ def kokoro(mix=None):
     return say, False
 
 
-def chatterbox(turbo=False):
+# A male version of the voice the owner picked (Dec 4: "make a male version of this same voice"). That voice has one
+# stock speaker, and learns another from ten seconds of sound; with no person recorded, the sound is made in code by
+# the classic voice's own male voices. Candidates for the owner's ear, nothing more.
+MALE = {"a": "am_michael=1", "b": "am_fenrir=0.5,am_michael=0.5", "c": "am_puck=1"}
+
+
+def male_reference(which, folder):
+    """About fifteen seconds of a male voice made in code, for the newer voice to learn from."""
+    from luma.audio import donor, tts
+    from luma.config import VOICE_SPEED
+    engine = tts._get_kokoro()
+    voice = tts.blended(engine, tts.recipe(MALE[which]))
+    said = []
+    for line in donor.SCRIPT[:5]:
+        samples, rate = engine.create(line, voice=voice, speed=VOICE_SPEED, lang="en-us")
+        said += [resample(np.asarray(samples, dtype=np.float32), rate), np.zeros(int(0.35 * RATE), dtype=np.float32)]
+    path = Path(folder) / f"male-{which}-reference.wav"
+    write(path, np.concatenate(said))
+    return path
+
+
+def chatterbox(turbo=False, ends="", male=None):
     import torch
     torch.set_num_threads(max(1, torch.get_num_threads()))
+    os.environ["LUMA_VOICE_ENDS"] = ends          # how a piece is told it ends (luma.audio.tts.told_how_it_ends); "" is as it was
     if turbo:
         from chatterbox.tts_turbo import ChatterboxTurboTTS as Model
     else:
         from chatterbox.tts import ChatterboxTTS as Model
     model = Model.from_pretrained(device="cpu")
+    if male:
+        import tempfile
+        model.prepare_conditionals(str(male_reference(male, tempfile.mkdtemp(prefix="luma-male-"))))   # it speaks as that voice from here on
 
     def say(words):
         with torch.inference_mode():
@@ -86,7 +126,12 @@ def chatterbox(turbo=False):
 
 MIXED = ("dusk", "ember", "hearth", "tide")   # luma.audio.tts.MIXES, by name (a test keeps the two the same)
 ENGINES = {"kokoro": kokoro, "chatterbox": chatterbox, "chatterbox-turbo": lambda: chatterbox(turbo=True),
+           "chatterbox-turbo-cut": lambda: chatterbox(turbo=True), "chatterbox-turbo-ends": lambda: chatterbox(turbo=True, ends="told"),
+           "chatterbox-turbo-whole": lambda: chatterbox(turbo=True, ends="whole"),
+           **{f"chatterbox-turbo-male-{which}": (lambda which=which: chatterbox(turbo=True, male=which)) for which in MALE},
            **{f"mix-{name}": (lambda name=name: kokoro(name)) for name in MIXED}}
+
+LINES_FOR = {name: ENDS_LINES for name in ("chatterbox-turbo-cut", "chatterbox-turbo-ends", "chatterbox-turbo-whole")}   # everything else says LINES
 
 
 def write(path, samples):
@@ -237,7 +282,7 @@ def main():
         return
     gap = np.zeros(int(0.8 * RATE), dtype=np.float32)
     whole, notes = [], [f"# {args.engine}: the same eight lines", ""]
-    for name, mood, text in LINES:
+    for name, mood, text in LINES_FOR.get(args.engine, LINES):
         pieces = []
         for words, pause in plan(text, mood, expressive):
             if words.strip(" .,!?"):
