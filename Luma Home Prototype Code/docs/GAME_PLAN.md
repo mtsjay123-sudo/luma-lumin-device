@@ -584,10 +584,19 @@ on day 1 and run alongside everything else:
     `demo/voices/`. **Nothing has been heard:** tested with a stand-in engine only, and which one, if any, is
     better than today's voice is for the owner's ear. The new voice (Chatterbox-Turbo, the one chosen on Nov 21)
     can't be mixed this way; it learns from a recording (`docs/VOICE_DONOR.md`).
+  - **An appointment on their own calendar (the owner: "setup an appointment for this").** Luma reads a calendar
+    from a feed, which can't be written to, and holds no sign-in to anyone's calendar. So it makes what every
+    calendar takes from outside: an invite file. "put dentist on my calendar for friday at 3pm" is said back
+    ("Dentist, Friday, December 4 at 3 PM. Put it on your calendar?") and on a yes the invite is made in their
+    files; they open it on their phone or computer and their own calendar adds it. Nothing is sent and no
+    calendar is touched without them. Lines written first (`tests/appointment_lines.py`): 12 of 12 asks read
+    right and 0 of 12 lines of talk taken on the pair it was built on; 10 of 10 and 0 of 10 measured once (same
+    hand, same hour: easy shapes). **Not tried:** nobody has opened one of these on a real phone, and an ask
+    with no clock time ("friday afternoon") isn't taken yet.
   - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
     it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
-    built (never tried on a real mailbox from a real home). A calendar: Luma can read it; putting an appointment
-    on it isn't built. Blender or any other program on their computer: Luma can open it and, with a yes, run a
+    built (never tried on a real mailbox from a real home). A calendar: Luma can read it, and an appointment is an invite
+    they open to add (above); writing straight into their calendar isn't built. Blender or any other program on their computer: Luma can open it and, with a yes, run a
     command there; writing a film's worth of Blender script from a sentence is beyond the brain a lamp holds.
 
 - **Dec 3: home to home built, and the door for a real person's voice (the owner: "make it human", "this secret home
