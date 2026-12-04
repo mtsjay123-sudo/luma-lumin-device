@@ -573,6 +573,13 @@ on day 1 and run alongside everything else:
     The apps' route is built (`/api/vault`: the words, a yes that carries the version it read, the yes taken back).
     Building it showed a hole: a yes taken back while the relay was away left every locked day in the box. Now the
     emptying is owed and done on the next round that can.
+  - **Found while checking the vault left "0 hosts" true: it wasn't true of a real Luma.** The app gives a Luma a
+    reader that fetched the news every fifteen minutes with nobody asking: 17 hosts, in kids mode and with the web
+    switch off too. The check of what leaves a home said 0 because its Luma was never given the helpers the app
+    starts. Now it is (`egress_check.run`), a day of background work that isn't 0 fails the script, and reading the
+    news ahead is off until the owner switches it on (`news_ahead`), never with the web switch off or in kids mode.
+    Asked for the news, Luma reads it then. Lost with it off: headlines ready for ordinary talk, and the morning's
+    news card. Whether that's worth the 17 hosts is the owner's: it's one setting.
   - **Not done:** the table isn't made in the real database and nothing is deployed (the owner's); the yes screen
     isn't in the apps; no record has crossed a network; the nightly tidy doesn't read the timeline yet; a question
     in other words than the moment's isn't found (that needs a meaning for each day).

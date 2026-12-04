@@ -99,10 +99,14 @@ def run():
     with Watch() as watch:
         s = human_eval.Session(stand_in)
         try:
+            # What the app gives a real Luma when it starts (control/server.py): the helpers that run by themselves.
+            # Until Dec 4 this Luma had none, so the day below never saw the reader that fetched the news unasked.
+            s.agent.helpers.ensure_system()
+            out["helpers"] = sorted(r["kind"] for r in s.agent.store.all("helper", 60))
             watch.take()  # starting up
             for line in TALK:
                 s.say(line)
-            s.agent.helpers.thread and s.agent.helpers.thread.join(5)
+            s.agent.helpers.thread and s.agent.helpers.thread.join(20)
             out["talk"] = watch.take()
             for step in range(24 * 12):  # a day, five minutes at a time
                 s.clock["t"] += 300
@@ -110,7 +114,7 @@ def run():
                 try:
                     s.agent.helpers.start_due()
                     if s.agent.helpers.thread:
-                        s.agent.helpers.thread.join(5)
+                        s.agent.helpers.thread.join(20)
                 except Exception:
                     pass
             out["background"] = watch.take()
@@ -135,6 +139,14 @@ OWN = {
 }
 HOUSE = {"HOME_ASSISTANT_URL": "http://192.168.1.20:8123", "HOME_ASSISTANT_TOKEN": "not-a-real-token", "LUMA_ALLOWED_LIGHTS": "light.living_room"}
 NEEDS_THE_WEB = ["what's the weather in Osaka", "what's bitcoin at", "what's apple stock at"]
+
+
+def news_hosts():
+    """Where reading the news ahead may reach, by how a host ends: Luma's own feeds and nothing else."""
+    from urllib.parse import urlsplit
+    from luma.skills import news
+    urls = [feed[1] for feed in news.FEEDS] + [news.GOOGLE, news.WIKI_TOP, "https://www.youtube.com", "https://trends.google.com"]
+    return tuple(sorted({(urlsplit(u).hostname or "").removeprefix("www.") for u in urls} - {""}))
 
 
 class _Speaker:
@@ -202,7 +214,17 @@ def alone():
     except Exception:
         pass
 
+    def news(agent):
+        agent.enable("web_search", True)
+        agent.helpers.ensure_system()
+        agent.store.set_setting("news_ahead", True)
+    OWN["the news read ahead (news_ahead, with the web switch)"] = news_hosts()
+    out["the news read ahead (news_ahead, with the web switch)"] = home(news, lambda s: s.agent.helpers.run(next(r for r in s.agent.store.all("helper", 60) if r.get("kind") == "news")["id"]))
+
     def everything(s):
+        s.agent.helpers.ensure_system()
+        s.agent.store.set_setting("news_ahead", True)   # switched on, and still nothing with the web switch off
+        s.agent.helpers.run(next(r for r in s.agent.store.all("helper", 60) if r.get("kind") == "news")["id"])
         for line in NEEDS_THE_WEB + ["what's in the news", "play some jazz", "turn on the living room light", "search the web for the best ramen in Osaka"]:
             s.say(line)
         s.agent.athome.handle("play some jazz", "play some jazz")
@@ -219,7 +241,7 @@ def main():
     print(f"talk ({len(TALK)} things said that ask for nothing from outside): {len(out['talk'])} hosts reached for")
     for host in out["talk"]:
         print("  ", host)
-    print(f"background (a day of Luma's own work, settings as they come): {len(out['background'])} hosts reached for")
+    print(f"background (a day of Luma's own work, settings as they come, with the helpers the app starts: {', '.join(out['helpers'])}): {len(out['background'])} hosts reached for")
     for host in out["background"]:
         print("  ", host)
     print("asked (the owner asking for something from outside):")
@@ -237,7 +259,7 @@ def main():
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json).write_text(json.dumps(out, indent=1))
-    return 1 if out["talk"] or each["leaks"] or each["everything_off"] else 0
+    return 1 if out["talk"] or out["background"] or each["leaks"] or each["everything_off"] else 0
 
 
 if __name__ == "__main__":

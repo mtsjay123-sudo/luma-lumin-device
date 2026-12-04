@@ -90,7 +90,8 @@ It works, but it won't stay fast at scale.
 
 ### News
 
-`src/luma/skills/news.py` reads free public feeds every 15 minutes and keeps two days.
+`src/luma/skills/news.py` reads free public feeds and keeps two days: when it's asked, and every 15 minutes only
+where the owner has switched reading ahead on (`news_ahead`; off as Luma comes since Dec 4).
 
 - It searches Google News for each topic, with no keys.
 - `news-check.yml` checks it.

@@ -852,6 +852,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         agent.store.set_setting('naps',value)
                     elif key=='barge_in' and type(value) is bool: agent.store.set_setting('barge_in',value)
                     elif key=='backchannels' and type(value) is bool: agent.store.set_setting('backchannels',value)
+                    elif key=='news_ahead' and type(value) is bool: agent.store.set_setting('news_ahead',value)  # the news read every 15 minutes, unasked: off as Luma comes
                     elif key=='spend_cap' and type(value) is int and 10<=value<=2000: agent.store.set_setting('spend_cap',value)  # daily limit for orders Luma places, in dollars
                     elif key=='lock_touchid' and type(value) is bool: agent.store.set_setting('lock_touchid',value)
                     elif key=='daily_briefing_enabled' and type(value) is bool: agent.store.set_setting(key,value)

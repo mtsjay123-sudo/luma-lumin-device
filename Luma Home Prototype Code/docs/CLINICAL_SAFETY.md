@@ -174,7 +174,9 @@ device, and each memory's meaning is kept encrypted beside the memory and forgot
 ### What they tell Luma is never searched
 
 Luma can look things up on the web (the weather, the news, a score, a price), and that's on as it comes. It looks
-when it's asked, never when it's told. Until Nov 21, 2026 that wasn't true: a sentence with a word like "rain",
+when it's asked, never when it's told. (Until Dec 4, 2026 one thing ran unasked: a reader fetched the news from 17 sites every
+fifteen minutes, in kids mode and with the web switch off too, and the check of what leaves a home never saw it. It's
+off now unless the owner switches it on, and that check includes everything the app starts by itself.) Until Nov 21, 2026 that wasn't true: a sentence with a word like "rain",
 "news", "traffic" or "temperature" in it could be sent, word for word, to a web search, or answered with the
 headlines. "My kid has a temperature of 101", "the news about my dad isn't good" and "I've got good news, I'm
 pregnant" were each handled that way. Found reading a test run, and fixed: on forty lines of talk written before the

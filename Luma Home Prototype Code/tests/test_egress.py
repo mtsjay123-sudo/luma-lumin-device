@@ -62,5 +62,65 @@ class EachSwitchAlone(unittest.TestCase):
         self.assertEqual(self.out["everything_off"], [])
 
 
+class WhatTheAppSchedules(unittest.TestCase):
+    """Found on Dec 4, while checking that the memory vault left the count at 0: the count was 0 because the check's Luma
+    was never given what the app gives a real one when it starts (helpers.ensure_system, in control/server.py). One of
+    those is a reader that fetched the news every fifteen minutes, with nobody asking and no switch that stopped it, the
+    web switch included. Given it, a day of background work reached for 17 hosts. Reading ahead is now off until the
+    owner switches it on (news_ahead), and never with the web switch off; asked for the news, Luma still reads it then."""
+
+    def luma(self):
+        import human_eval
+        s = human_eval.Session(lambda *a, **k: {"type": "reply", "text": "Okay."})
+        self.addCleanup(s.close)
+        s.agent.helpers.ensure_system()
+        return s
+
+    def read_ahead(self, s):
+        reader = next(r for r in s.agent.store.all("helper", 60) if r.get("kind") == "news")
+        s.agent.helpers.run(reader["id"])
+
+    def test_the_days_background_work_is_the_apps_own(self):
+        out = egress_check.run()
+        self.assertIn("news", out["helpers"])                      # the check's Luma has what the app schedules
+        self.assertEqual(out["background"], [])
+        self.assertEqual(out["talk"], [])
+
+    def test_as_luma_comes_the_news_isnt_read_ahead(self):
+        with egress_check.Watch() as watch:
+            s = self.luma()
+            watch.take()
+            self.read_ahead(s)
+            self.assertEqual(watch.take(), [])
+
+    def test_switched_on_it_reads_and_only_the_news(self):
+        with egress_check.Watch() as watch:
+            s = self.luma()
+            s.agent.store.set_setting("news_ahead", True)
+            watch.take()
+            self.read_ahead(s)
+            reached = {h.split(":")[0] for h in watch.take()}
+        self.assertTrue(reached)                                   # it really did try
+        self.assertEqual(sorted(h for h in reached if not h.endswith(egress_check.news_hosts())), [])
+
+    def test_with_the_web_switch_off_nothing_is_read_ahead_even_switched_on(self):
+        with egress_check.Watch() as watch:
+            s = self.luma()
+            s.agent.store.set_setting("news_ahead", True)
+            s.agent.enable("web_search", False)
+            watch.take()
+            self.read_ahead(s)
+            self.assertEqual(watch.take(), [])
+
+    def test_never_in_kids_mode(self):
+        with egress_check.Watch() as watch:
+            s = self.luma()
+            s.agent.store.set_setting("news_ahead", True)
+            s.agent.set_mode("kids")
+            watch.take()
+            self.read_ahead(s)
+            self.assertEqual(watch.take(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -167,7 +167,8 @@ class Helpers:
         """The daily ideas pass, so the Ideas tab has fresh things to suggest."""
         if not any(r.get("kind") == "ideas" for r in self.store.all("helper", 60)):
             self.create("ideas", every="daily", at="07:20", system=True, run_now=False)
-        # Read the news and the culture every 15 minutes, so Luma knows what happened after its training (and re-reads on the spot when asked).
+        # Read the news and the culture every 15 minutes, so Luma knows what happened after its training: only when the owner has
+        # switched reading ahead on (reads_ahead). Asked, it re-reads on the spot either way.
         reader = next((r for r in self.store.all("helper", 60) if r.get("kind") == "news"), None)
         if not reader:
             self.create("news", every="every_15m", system=True, run_now=True)
@@ -347,8 +348,17 @@ class Helpers:
             card["action"] = result.get("action")
         return {"card": card, "notify": text[:240]}
 
+    def reads_ahead(self):
+        """Whether the news is read every quarter of an hour with nobody asking. It reaches a dozen and a half news sites
+        from the home each time, so it's off until the owner switches it on ("news_ahead": rule 6), never with the web
+        switch off and never in kids mode. Asked for the news, Luma reads it then, switch or no switch."""
+        agent = self.agent
+        return agent.store.setting("news_ahead", False) is True and agent.mode != "kids" and agent.integration_on("web_search")
+
     def _run_news(self, row):
         from luma.skills import news
+        if not self.reads_ahead():
+            return {}
         result = self.agent.read_news(force=True)
         today = datetime.fromtimestamp(self.agent.clock(), self.agent.zone).date().isoformat()
         if not result.get("items") or row.get("carded") == today:
