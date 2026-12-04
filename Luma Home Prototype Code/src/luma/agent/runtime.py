@@ -1834,7 +1834,7 @@ class Agent:
         path = self.files_dir / f"{ident}-{name}"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(appointments.ics(event, uid=ident, stamp=self.clock()), newline="")
-        said = appointments.said_back(event, self.zone)
+        said = appointments.said_back(event, self.zone, self.clock())
         row = self.store.put("file", {"name": name, "path": str(path), "kind": "invite", "title": said, "created": self.clock()}, ident)
         return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "kind": "invite", "title": said},
                 "text": f"Made it: {said}. Open it below on your phone or computer and your calendar adds it."}

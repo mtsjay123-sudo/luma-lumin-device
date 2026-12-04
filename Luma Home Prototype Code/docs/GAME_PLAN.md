@@ -642,6 +642,17 @@ on day 1 and run alongside everything else:
     pair measured once: 7 of 8 cut, 0 of 8 changed (same hand, same hour). The eighth, "I burned my hand on the
     stove last week", isn't read as a made-up life by this reader. A joke they asked for is left as it was. Not
     fixed: a second try cut down to "Same here." still goes out, to someone whose mom never listens.
+  - **An appointment asked for by its date was put on the wrong day.** "put dentist on my calendar for december 12
+    at 3pm" was said back as "Dentist for december 12, Friday, December 4 at 3 PM": a date wasn't read at all, so
+    the day came out as today or tomorrow and the date stayed in what it's called. The say-back showed it, but a
+    quick yes would have made it. A date is read now ("december 12", "dec 20", "the 14th", "12/18", "the 22nd of
+    december", "the first of january"), one that's gone by this year is next year's and said with its year, a day
+    that doesn't exist makes nothing and Luma says why, and with no time Luma asks "What time on December 12?".
+    A month or a number that's part of what it's called isn't a date. Lines written first
+    (`tests/appointment_date_lines.py`, as if said on Friday, December 4): 0 → 12 of 12 asks right, 0 → 4 of 4
+    with no time, 0 → 3 of 3 impossible days made nothing, 8 of 8 look-alikes still right; a second set measured
+    once: 10 of 10, 4 of 4, 2 of 2, 8 of 8 (same hand, same hour, close in shape: an easy number). Not built: a
+    date in a reminder or in when an email goes out, which have their own readers.
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a

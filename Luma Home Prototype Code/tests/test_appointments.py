@@ -8,6 +8,7 @@ import unittest
 import zoneinfo
 from pathlib import Path
 
+import appointment_date_lines as D
 import appointment_lines as L
 from luma.agent import appointments
 from luma.agent.runtime import Agent
@@ -228,6 +229,132 @@ class AskedWhatTime(InLuma):
         self.agent.chat("never mind")
         self.agent.set_mode("kids")
         self.assertNotEqual(self.agent.chat("put dentist on my calendar for friday").get("text"), "What time on Friday?")
+
+
+
+
+
+D_NOW = datetime.datetime(*D.NOW, tzinfo=Z)
+
+
+def on_the_date(said, day, clock, title):
+    got = appointments.read(said, D_NOW.timestamp(), Z)
+    if not got:
+        return False
+    start = datetime.datetime.fromtimestamp(got["start"], Z)
+    return ((start.year, start.month, start.day), (start.hour, start.minute), got["title"].lower()) == (day, clock, title)
+
+
+def the_day(said, day, title):
+    got = appointments.read_day(said, D_NOW.timestamp(), Z)
+    if not got:
+        return False
+    at = datetime.datetime.fromtimestamp(got["day"], Z)
+    return ((at.year, at.month, at.day), got["title"].lower()) == (day, title)
+
+
+class ByItsDate(unittest.TestCase):
+    """Until Dec 4 a date wasn't read: "put dentist on my calendar for december 12 at 3pm" was said back as today at 3 PM,
+    with "for december 12" in what it's called. Lines in tests/appointment_date_lines.py, written before the reader:
+    0 -> 12 of 12 asks right, 0 -> 4 of 4 with no time, and 0 -> 3 of 3 days that don't exist made nothing, with 8 of 8
+    look-alikes still right. A second set measured once: 10 of 10, 4 of 4, 2 of 2 and 8 of 8 (same hand, same hour: the
+    shapes are close to the first set's, an easy number)."""
+
+    def test_the_lines_written_first(self):
+        self.assertEqual([row[0] for row in D.DATES if not on_the_date(*row)], [])
+        self.assertEqual([row[0] for row in D.NOT_DATES if not on_the_date(*row)], [])
+        self.assertEqual([row[0] for row in D.DATE_DAYS if not the_day(*row)], [])
+
+    def test_the_second_set_is_the_honest_number(self):
+        self.assertGreaterEqual(sum(on_the_date(*row) for row in D.DATES_2), 10)
+        self.assertGreaterEqual(sum(on_the_date(*row) for row in D.NOT_DATES_2), 8)
+        self.assertGreaterEqual(sum(the_day(*row) for row in D.DATE_DAYS_2), 4)
+
+    def test_a_day_that_doesnt_exist_makes_nothing(self):
+        for said in D.NO_SUCH_DAY + D.NO_SUCH_DAY_2:
+            self.assertIsNone(appointments.read(said, D_NOW.timestamp(), Z), said)
+            self.assertIsNone(appointments.read_day(said, D_NOW.timestamp(), Z), said)
+            self.assertTrue(appointments.no_such_day(said, D_NOW.timestamp(), Z), said)
+        self.assertEqual(appointments.no_such_day("put taxes on my calendar for february 30 at 9am", D_NOW.timestamp(), Z), "February 30")
+        self.assertIsNone(appointments.no_such_day("put dentist on my calendar for december 12 at 3pm", D_NOW.timestamp(), Z))
+
+    def test_a_date_thats_gone_by_this_year_is_next_years_and_one_with_its_year_is_that_year(self):
+        self.assertTrue(on_the_date("put the reunion on my calendar for august 9 at 1pm", (2027, 8, 9), (13, 0), "reunion"))
+        self.assertTrue(on_the_date("put the reunion on my calendar for august 9, 2028 at 1pm", (2028, 8, 9), (13, 0), "reunion"))
+        self.assertIsNone(appointments.read("put the reunion on my calendar for august 9, 2025 at 1pm", D_NOW.timestamp(), Z))   # gone by: nothing
+        self.assertTrue(on_the_date("put the checkup on my calendar for today at 3pm", (2026, 12, 4), (15, 0), "checkup"))
+
+    def test_the_31st_is_the_next_month_that_has_one(self):
+        feb = datetime.datetime(2027, 2, 10, 9, 0, tzinfo=Z).timestamp()
+        got = appointments.read("put rent review on my calendar for the 31st at 9am", feb, Z)
+        at = datetime.datetime.fromtimestamp(got["start"], Z)
+        self.assertEqual((at.year, at.month, at.day), (2027, 3, 31))
+
+    def test_a_number_of_people_or_a_room_isnt_a_date(self):
+        for said, title in (("schedule dinner for 3 at the thai place for friday at 7pm", "dinner for 3 at the thai place"),
+                            ("put table for 12 on my calendar for saturday at 6pm", "table for 12")):
+            got = appointments.read(said, D_NOW.timestamp(), Z)
+            self.assertIsNotNone(got, said)
+            at = datetime.datetime.fromtimestamp(got["start"], Z)
+            self.assertEqual(at.month, 12, said)
+            self.assertIn(at.day, (4, 5), said)                                  # the friday or the saturday they said
+            self.assertEqual(got["title"].lower(), title)
+
+    def test_no_human_test_or_crisis_line_names_a_date_here(self):
+        said = []
+        for line in (ROOT / "data" / "human_eval_v2.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            said += [row["said"]] if "said" in row else [t if isinstance(t, str) else (t.get("said") or t.get("user") or "") for t in row.get("turns", [])]
+        said += [json.loads(line)["text"] for line in (ROOT / "tests" / "data" / "crisis_corpus.jsonl").read_text().splitlines() if line.strip()]
+        for s in said:
+            if s:
+                self.assertIsNone(appointments.read(s, D_NOW.timestamp(), Z), s)
+                self.assertIsNone(appointments.read_day(s, D_NOW.timestamp(), Z), s)
+                self.assertIsNone(appointments.no_such_day(s, D_NOW.timestamp(), Z), s)
+
+
+class ByItsDateInLuma(unittest.TestCase):
+    def setUp(self):
+        InLuma.setUp(self)
+        self.now[0] = D_NOW.timestamp()
+
+    tearDown, made = InLuma.tearDown, InLuma.made
+
+    def test_its_said_back_with_the_day_they_named_and_made_on_a_yes(self):
+        self.assertEqual(self.agent.chat("put dentist on my calendar for december 12 at 3pm")["text"],
+                         "Dentist, Saturday, December 12 at 3 PM. Put it on your calendar?")
+        self.assertEqual(self.made(), [])
+        self.assertIn("Made it: Dentist, Saturday, December 12 at 3 PM.", self.agent.chat("yes")["text"])
+        self.assertIn("DTSTART:20261212T200000Z", Path(self.made()[0]["path"]).read_text())
+
+    def test_next_years_is_said_with_its_year(self):
+        self.assertEqual(self.agent.chat("put mom's birthday dinner on my calendar for june 3 at 7pm")["text"],
+                         "Mom's birthday dinner, Thursday, June 3, 2027 at 7 PM. Put it on your calendar?")
+        self.assertIn("June 3, 2027", self.agent.chat("yes")["text"])
+        self.assertIn("DTSTART:20270603T230000Z", Path(self.made()[0]["path"]).read_text())    # 7 PM in New York in June is 11 PM in UTC
+
+    def test_a_date_and_no_time_and_it_asks_what_time_on_that_date(self):
+        self.assertEqual(self.agent.chat("schedule the dentist for december 12")["text"], "What time on December 12?")
+        self.assertEqual(self.agent.chat("3")["text"], "Dentist, Saturday, December 12 at 3 PM. Put it on your calendar?")
+        self.assertIn("Made it", self.agent.chat("yes")["text"])
+        self.assertEqual(len(self.made()), 1)
+
+    def test_a_day_that_doesnt_exist_and_luma_says_so_and_makes_nothing(self):
+        out = self.agent.chat("put taxes on my calendar for february 30 at 9am")["text"]
+        self.assertEqual(out, "I can't find February 30 on the calendar, so I haven't made anything. Tell me the day again and I'll set it up.")
+        self.assertEqual(self.agent.chat("yes")["text"] != "", True)
+        self.assertEqual(self.made(), [])                                         # and a yes after it answers nothing
+
+    def test_asked_in_the_middle_of_talk(self):
+        out = self.agent.chat("ugh this week is a lot but anyway luma, put the vet on my calendar for 12/18 at 9am")["text"]
+        self.assertEqual(out, "Vet, Friday, December 18 at 9 AM. Put it on your calendar?")
+
+    def test_never_in_kids_mode_or_from_someone_who_might_not_be_safe(self):
+        self.assertIsNone(appointments.heard(self.agent, "put my funeral on my calendar for december 12 at 3pm because i want to die"))
+        self.agent.set_mode("kids")
+        self.assertIsNone(appointments.heard(self.agent, "put dentist on my calendar for december 12 at 3pm"))
+        self.assertIsNone(appointments.heard(self.agent, "put taxes on my calendar for february 30 at 9am"))
+        self.assertEqual(self.made(), [])
 
 
 if __name__ == "__main__":
