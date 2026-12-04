@@ -718,6 +718,11 @@ on day 1 and run alongside everything else:
     One recording job on GitHub loads the real model through this path and times it (`chatterbox-turbo-luma`); a
     GitHub machine is a processor with no graphics chip, so that number says the path works and how slow a processor
     alone is, nothing about a lamp. **Not proven: a real lamp.** Its 8 GB also has to hold the brain.
+    **It ran (Dec 4, run 47275001653):** the real model loaded through Luma's own voice process on Linux and said
+    all eight lines, with the ends told the way the owner picked. 142 s to make 39 s of speech: 3.69 s for each
+    second said, on four processors. Luma's bar is 0.9, so there it would rightly stay in the classic voice. A
+    lamp's graphics chip has to be about four times as fast as those four processors, with the brain loaded
+    beside it; only a lamp can say. The recording: `demo/voices/chatterbox-turbo-luma.mp3`.
     A commit can now ask the audition for only some voices ("[only: name]", `scripts/which_voices.py`), so the
     recordings the owner picked from aren't made again; every voice's notes say how long it took to make.
   - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
