@@ -91,6 +91,12 @@ class ACommandWordInAStory(unittest.TestCase):
         self.assertEqual(lost, [])
         self.assertEqual(sum(map(narrated, L.STILL_ASKS)), 0)
 
+    def test_an_ask_said_as_a_statement_isnt_a_story(self):
+        """The guard as first written took these for stories, and the full suite caught it (Dec 4)."""
+        for line in ("I was wondering if you could text grandma saying call me when you can", "so i lost my badge", "oh i lost my purse for real",
+                     "and i cant find my keys", "ill show you real quick", "oh i was wondering if you could add my email"):
+            self.assertFalse(narrated(line), line)
+
     def test_a_question_is_never_a_story(self):
         self.assertFalse(narrated("did i set a timer?"))
         self.assertFalse(narrated("i set a timer, how long is left?"))

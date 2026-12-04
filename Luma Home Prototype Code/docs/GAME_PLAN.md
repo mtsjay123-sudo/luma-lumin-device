@@ -569,9 +569,13 @@ on day 1 and run alongside everything else:
     and of course he didn't?". A story is their own past or what somebody said or did, with nothing asked; a story
     and then an ask ("i forgot the eggs, add eggs to my grocery list") is still an ask. On a set written after the
     guard and measured once: stories acted on 5 → 0 of 12; one real ask of twelve was lost that first time, which
-    was the guard's fault and is fixed (so that set isn't unseen any more). With no brain running, twelve turns
-    of Human Test v2 that Luma's own code used to answer as jobs ("Anyway, I've got to go make dinner." got "What
-    should I remind you about, and when?") are talk now. On real brains: run 106.
+    was the guard's fault and is fixed (so that set isn't unseen any more). **The full suite then found the guard too wide:** as first
+    written it took any plain telling for a story, and real asks said as statements fell through ("I was wondering
+    if you could text grandma", "i lost my purse": 11 of 120 generated asks, and a test that holds that share
+    under 12% failed at 16%). It's narrowed to what it was for: a command word that is the story's own verb, or one
+    somebody said they would, was told to, or meant to do. The numbers above hold on the narrow guard, and with no
+    brain running no turn of Human Test v2 is answered differently by Luma's own code. Run 106 (the whole test on
+    real brains) was started on the commit with the wide guard.
   - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
     it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
     built (never tried on a real mailbox from a real home). A calendar: Luma can read it; putting an appointment

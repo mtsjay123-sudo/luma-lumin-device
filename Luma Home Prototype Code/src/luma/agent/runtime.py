@@ -634,10 +634,17 @@ _TOLD = (r"(?:(?:said|promised|swore|thought|figured|knew) (?:he|she|they|i|we)(
          r"(?:he|she|they|i|we)'d|(?:told|asked|begged|wanted|needed|reminded|got) (?:me|us|him|her|them|you|(?:my|the|our) \w+) to|"
          r"(?:was|were|am|is|are) (?:going|supposed|about|gonna)(?: to)?|(?:forgot|tried|meant|had|used|wanted|needed|remembered|went) to)")
 
+# They did it themselves, or somebody did: the command word is the story's own verb, in the past.
+_DID = re.compile(r"^(?:i|we|he|she|they|(?:my|our|his|her|their|the) \w+|\w+ and i) (?:(?:just|already|even|still|never|finally|almost|totally|literally)\s+)*"
+                  r"(?:set|added|texted|called|emailed|played|sent|turned|put|started|reminded|messaged|opened|checked|wrote|made|booked|scheduled)\b", re.I)
+
 
 def narrated(text):
-    """What happened, told. False for anything with an ask in it: a question, "can you", or a story and then an ask ("i
-    forgot the eggs, add eggs to my grocery list"; "i forgot to call mom remind me tomorrow")."""
+    """What happened, told, with a command word in it: somebody said they would, somebody was told to, or they did it
+    themselves ("we set a timer for the kids and they ignored it"). False for anything with an ask in it: a question,
+    "can you", "i was wondering if you could", or a story and then an ask ("i forgot the eggs, add eggs to my grocery
+    list"; "i forgot to call mom remind me tomorrow"). A plain statement that is itself the ask ("i lost my purse") isn't
+    a story about a command, and is left to the readers it always had."""
     from luma.agent.scenarios import IMPERATIVE
     said = str(text or "")
     plain = LEAD_INS.sub("", CHATTER.sub("", understanding.normalize(said)))
@@ -645,12 +652,12 @@ def narrated(text):
         return False
     verbs = IMPERATIVE.pattern[4:-3]
     if re.search(r"[,.;!]\s*(?:(?:so|and|but|please|can you|could you)\s+)*(?:" + verbs + r")\b", said.lower()) \
-            or re.search(r"\b(?:can|could|would|will) you\b|\bplease\b|\bi (?:want|need|would like|'?d like)\b", plain):
+            or re.search(r"\b(?:can|could|would|will) you\b|\byou (?:can|could|would|might)\b|\bplease\b|\bi (?:want|need|would like|'?d like)\b", plain):
         return False
     rest = re.sub(r"\b" + _TOLD + r"\s+(?:(?:just|even|still|ever|always|never)\s+)?(?:" + verbs + r")\b(?:\s+(?:me|us|him|her|them))?", " ", plain, flags=re.I)
     if rest != plain:
         return not REQUEST.search(rest)   # with the story's own verb set aside, nothing is asked
-    return just_telling(plain)
+    return bool(_DID.match(plain)) and just_telling(plain)
 
 
 # Their own plan, said out loud ("gonna text my ex at 3am", "i'm about to quit"): a friend weighs in, and Luma doesn't take the
