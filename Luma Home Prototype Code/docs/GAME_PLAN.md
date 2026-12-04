@@ -710,6 +710,13 @@ on day 1 and run alongside everything else:
     that repeat became a task that repeats 4 → 8 of 8, ways it can't repeat set nothing 4 → 6 of 6, one-time
     reminders with "every" in them unchanged 4 of 4; second sets measured once: 6 of 6, 5 of 5, 4 of 4 (same
     hand, same hour: an easy number). Not built: repeating every other day, by the month, or every N weeks.
+  - **With no brain, bad news said with a laugh got a laugh back.** "lol my landlord is evicting me next week"
+    got "😂 Okay, keep going.": with the brain down, anything said with a laugh was asked for the rest of the
+    story. The words alone already say when it's bad news (`humor.laughed_off`, built for the brain's note), so
+    with no brain Luma now says a gentle line of its own. On the twenty saved lines of bad news said with a laugh,
+    a laugh or "keep going" came back for 17 before and 2 after; the twenty funny ones still get it (19 of 20).
+    Found by answering every human-test turn with no brain to check today's changes moved none of them: they
+    didn't (every difference was one stock line swapped for another picked at random).
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a

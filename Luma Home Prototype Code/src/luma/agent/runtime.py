@@ -7145,9 +7145,16 @@ class Agent:
             return {"text": "That sounds really hard. I'm here. Do you want to tell me what happened?"}
         if mood == "venting":
             return {"text": random.choice(["Ugh, that's a lot. What happened?", "Nah, that's annoying. Tell me what happened.", "That sounds exhausting. What's going on?"])}
+        if mood == "laughing" and humor.laughed_off(text):
+            # "lol my landlord is evicting me next week" got "😂 Okay, keep going." (Dec 4): bad news with a laugh on it is
+            # still bad news, and with no brain to ask, the words alone say so (humor.GRAVE).
+            self.last_joke_at = 0
+            return {"text": self.LAUGHED_OFF_LINE}
         if mood == "laughing" and len(text.split()) >= 5:
             return {"text": random.choice(["😭 Stop. What happened next?", "Nah I need the full story.", "😂 Okay, keep going."])}
         return None
+
+    LAUGHED_OFF_LINE = "Oh no. That's a lot, even with a laugh on it. I'm here. How are you doing with it?"
 
     LAUGHED_BACK = ["Ha, I'll be here all week.", "😂 Glad that one landed.", "I've got more where that came from.", "See, I'm funny. Tell your friends."]
 

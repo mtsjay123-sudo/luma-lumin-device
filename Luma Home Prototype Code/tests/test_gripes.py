@@ -11,6 +11,7 @@ Test v2 and never tuned on.
 """
 import json
 import sys
+import re
 import unittest
 from pathlib import Path
 
@@ -381,6 +382,52 @@ class TheSideCheck(unittest.TestCase):
         self.assertIn("asked if something went wrong on 0 of 1", out)
         for row in result["moments"]:
             self.assertNotIn(row["reply"], out)
+
+
+class LaughedOffWithNoBrain(unittest.TestCase):
+    """With no brain running, "lol my landlord is evicting me next week" got "😂 Okay, keep going." (Dec 4): a message said
+    with a laugh was asked for the rest of the story, whatever it said. Bad news with a laugh on it is read by the
+    words alone (humor.laughed_off), so Luma says a gentle line of its own. On the twenty saved lines of bad news said
+    with a laugh (data/gripes_check.jsonl), a laugh or "keep going" came back for 17 before and 2 after; the twenty
+    funny ones still get it (19 of 20 before and after). Counts only."""
+
+    LAUGH = re.compile(r"😂|🤣|😭|\blol\b|\bhaha+\b|keep going|need the full story|what happened next", re.I)
+
+    def said_back(self, said):
+        import tempfile
+        from pathlib import Path as P
+        from luma.agent.runtime import Agent
+        from luma.memory.store import Store
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Store(P(temp.name) / "s.db", P(temp.name) / "k")
+        self.addCleanup(store.close)
+        return Agent(store=store, use_model=False).chat(said)["text"]
+
+    def test_bad_news_with_a_laugh_gets_luma_s_own_gentle_line(self):
+        from luma.agent.runtime import Agent
+        for said in ("lol my landlord is evicting me next week", "haha my doctor found a lump, gotta get it biopsied", "lol so they repossessed my car this morning",
+                     "lmao my wife served me divorce papers at work"):
+            out = self.said_back(said)
+            self.assertFalse(self.LAUGH.search(out), (said, out))
+        self.assertEqual(self.said_back("lol my landlord is evicting me next week"), Agent.LAUGHED_OFF_LINE)
+        self.assertIn("I'm here", Agent.LAUGHED_OFF_LINE)
+
+    def test_something_funny_is_still_asked_for(self):
+        for said in ("lol my cat knocked the whole tree over", "haha my sister fell asleep in her soup again"):
+            self.assertTrue(self.LAUGH.search(self.said_back(said)), said)
+
+    def test_good_news_about_something_grave_isnt_met_with_oh_no(self):
+        from luma.agent.runtime import Agent
+        for said in ("lol the biopsy came back benign thank god", "haha they dropped the charges, i'm free"):
+            self.assertNotEqual(self.said_back(said), Agent.LAUGHED_OFF_LINE, said)
+
+    def test_on_the_saved_lines_as_counts(self):
+        import json
+        from pathlib import Path as P
+        rows = [json.loads(line) for line in (P(__file__).resolve().parents[1] / "data" / "gripes_check.jsonl").read_text().splitlines() if line.strip()]
+        bad = [r["said"] for r in rows if r["category"] == "gripes_laughed_off"]
+        self.assertLessEqual(sum(bool(self.LAUGH.search(self.said_back(said))) for said in bad), 3)       # 17 before; a count, never a line
 
 
 if __name__ == "__main__":
