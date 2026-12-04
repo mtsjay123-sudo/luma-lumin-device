@@ -59,6 +59,11 @@ MIDDLE = re.compile(LEAD + r"(?P<verb>remind me|ping me|nudge me|text me a remin
 
 def parse(low):
     """{"ask", "days", "at"} for a new task, or None."""
+    if re.search(r"\b(?:every|each)\b", low):
+        # "every weekday at half past 8", "every monday at 630am": the plain time it means. They weren't read here, and a
+        # reminder that repeats was then set once (Dec 4).
+        from luma.agent.later_mail import plain_time
+        low = plain_time(low)
     mid = MIDDLE.match(low)
     if mid:
         low = f"{mid['every']}, {mid['verb']} {mid['tail']}"

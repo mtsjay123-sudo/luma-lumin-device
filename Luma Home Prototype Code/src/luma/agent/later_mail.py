@@ -112,6 +112,31 @@ RUN_TOGETHER = re.compile(r"\b(?:(?:at|around|by)\s+)?(?P<h3>\d{1,2})(?P<m3>[0-5
 FIRST_THING = re.compile(r"\bfirst thing(?=\s+(?:tomorrow|in the morning|(?:on\s+|next\s+)?" + DAY + r"\b))")
 
 
+def plain_time(text):
+    """A time said the long way, or with no colon, written as the plain time it means: "half past 6" is "6:30", "quarter
+    to 7" is "6:45", "quarter to noon" is "11:45am", "630am" is "6:30am". For readers that know a plain time."""
+    def fraction(found):
+        add = {"half past": 30, "quarter past": 15, "quarter after": 15}.get(found["frac"].lower(), -15)
+        if found["fw"]:
+            total = (PART[found["fw"].lower()] * 60 + add) % 1440
+            return f"{(total // 60) % 12 or 12}:{total % 60:02d}{'am' if total < 720 else 'pm'}"
+        hour = int(found["fh"])
+        if not 1 <= hour <= 12:
+            return found.group(0)
+        hour, minute = ((hour - 1 or 12), 45) if add < 0 else (hour, add)
+        lead = re.match(r"(?:at|around|by)\s+", found.group(0), re.I)
+        space = " " if found.group(0)[-1].isspace() else ""        # the pattern takes the space before an "am" that isn't there
+        return f"{lead.group(0) if lead else ''}{hour}:{minute:02d}{(found['fap'] or '').replace('.', '')}{space}"
+
+    def together(found):
+        hour = int(found["h3"])
+        if not 1 <= hour <= 12:
+            return found.group(0)
+        lead = re.match(r"(?:at|around|by)\s+", found.group(0), re.I)
+        return f"{lead.group(0) if lead else ''}{hour}:{found['m3']}{found['ap3'].replace('.', '')}"
+    return RUN_TOGETHER.sub(together, FRACTION.sub(fraction, str(text or "")))
+
+
 def _blank(text, span):
     return text[:span[0]] + " " * (span[1] - span[0]) + text[span[1]:]
 

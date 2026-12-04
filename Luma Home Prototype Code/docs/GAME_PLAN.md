@@ -683,6 +683,33 @@ on day 1 and run alongside everything else:
     Luma's own small 13 → 15, Luma's own 4B 10 → 7 (no made-up life on either side: its misses are replies that
     gave no opinion, which this doesn't touch, so sampling). On the stock 1.7B a turn went from 30.6 s to 7.2 s,
     because the made-up sentence is cut by code and no second try is needed.
+  - **A timer asked for the way people ask.** With no brain, "set a timer for half an hour", "can you set a timer
+    for 45 minutes", "set a timer for ten minutes" and "set a 20 minute timer for the pasta" all got "How long
+    should the timer be?": the code that starts a timer read a whole number and a unit, in two word orders, and
+    nothing else. Nothing wrong was set, but a timer is the first thing anyone asks a speaker for, and it's one
+    of the things Luma says still work when its brain is down. A reader of its own now (`agent/timers.py`): a
+    length said any ordinary way ("half an hour", "an hour and a half", "two and a half minutes", "1 hour and 15
+    minutes", "1.5 hours"), the name before or after ("a pasta timer", "for the pasta"). Only an ask: a story with
+    a timer in it starts nothing. Lines written first (`tests/timer_lines.py`), through a whole Luma with no
+    brain: timers started right 1 → 16 of 16, 10 of 10 look-alikes start nothing; a second pair measured once:
+    12 of 12 and 8 of 8 (same hand, same hour: an easy number).
+  - **An alarm with the time said the long way.** "wake me up at half past 6", "set an alarm for quarter to 7"
+    and "set an alarm for 630am" got "What should I remind you about, and when?". Each is written as the plain
+    time it means before the alarm reader reads it. Lines written first (`tests/alarm_time_lines.py`): the long
+    way sets the same alarm as the plain way 0 → 8 of 8, 4 of 4 lines of talk set nothing; measured once on a
+    second pair: 8 of 8 and 4 of 4. Seen on the way and left as it is, for the owner: "wake me up at 6:30" said
+    at ten in the morning is set for 6:30 that evening (the next 6:30), and said back that way.
+  - **A reminder that repeats was quietly set once.** "every other day at 9am remind me to water the plants"
+    answered "Got it. I'll remind you about every other day to water the plants tomorrow at 9 AM" and set one
+    reminder. And reading times said the long way made one of these worse the same day: "remind me every day at
+    quarter to 9 to take my meds" went from being asked when to one reminder that night. Trying it an hour later
+    found it, before the full suite or anyone else did. Two fixes: the reader of tasks that repeat reads a time
+    said the long way too ("every weekday at half past 8", "every monday at 630am"), and an ask that repeats in a
+    way Luma can't do yet ("every other day", "the first of every month", "every two weeks") is never set once:
+    Luma says what it can repeat and that nothing is set. Lines written first (`tests/repeat_lines.py`): asks
+    that repeat became a task that repeats 4 → 8 of 8, ways it can't repeat set nothing 4 → 6 of 6, one-time
+    reminders with "every" in them unchanged 4 of 4; second sets measured once: 6 of 6, 5 of 5, 4 of 4 (same
+    hand, same hour: an easy number). Not built: repeating every other day, by the month, or every N weeks.
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a

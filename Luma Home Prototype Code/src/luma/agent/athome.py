@@ -501,6 +501,11 @@ class AtHome:
         return min(candidates)
 
     def _alarm_cmd(self, text, low):
+        if re.search(r"\b(?:alarm|wake me|get me up)\b", low):
+            # "wake me up at half past 6", "an alarm for quarter to 7", "630am": the plain time it means. (They got "What
+            # should I remind you about, and when?")
+            from luma.agent.later_mail import plain_time
+            low = plain_time(low)
         m = ALARM_SET.match(low) or ALARM_SET2.match(low) or ALARM_SET3.match(low) or ALARM_SET4.match(low)
         if m:
             try:

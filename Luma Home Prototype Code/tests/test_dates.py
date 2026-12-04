@@ -20,6 +20,7 @@ from pathlib import Path
 import reminder_date_lines as L
 import reminder_when_lines as W
 import reminder_whole_lines as H
+import repeat_lines as R
 from luma.agent import dates
 from luma.agent.later_mail import when
 from luma.agent.runtime import Agent
@@ -225,6 +226,69 @@ class AWholeReminder(AReminderByItsDate):
         self.assertEqual(datetime.datetime.fromtimestamp(rows[0]["due"], Z).hour, 17)
 
 
+class ARepeatNeverBecomesOnce(unittest.TestCase):
+    """"every other day at 9am remind me to water the plants" answered "Got it. I'll remind you about every other day to
+    water the plants tomorrow at 9 AM" and set one reminder. And once times said the long way were read (the same day),
+    "remind me every day at quarter to 9 to take my meds" went from being asked when to one reminder that night; trying
+    it an hour later found it. Lines in tests/repeat_lines.py, written before the fix: asks that repeat became a task
+    that repeats 4 -> 8 of 8; ways Luma can't repeat yet set nothing 4 -> 6 of 6 (and Luma says so); one-time reminders
+    with "every" in them set as before, 4 of 4. Second sets measured once: 6 of 6, 5 of 5, 4 of 4 (same hand, same hour:
+    an easy number)."""
+
+    def did(self, said):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
+        self.addCleanup(store.close)
+        agent = Agent(store=store, use_model=False)
+        agent.clock, agent.zone = (lambda: NOW), Z
+        result = agent.chat(said)
+        self.text = result.get("text") or result.get("summary") or ""
+        once = []
+        for row in store.all("task", 10):
+            at = datetime.datetime.fromtimestamp(row["due"], Z)
+            once.append((row["title"].lower(), (at.year, at.month, at.day), (at.hour, at.minute)))
+        return once, [(list(row["params"].get("days") or []), row.get("at")) for row in agent.standing.rows()]
+
+    def repeats(self, said, days, at):
+        return self.did(said) == ([], [(days, at)])
+
+    def nothing(self, said):
+        return self.did(said) == ([], []) and self.text == Agent.CANT_REPEAT
+
+    def once(self, said, day, clock, what):
+        return self.did(said) == ([(what, day, clock)], [])
+
+    def test_the_lines_written_before_the_fix(self):
+        self.assertEqual([row[0] for row in R.REPEATS if not self.repeats(*row)], [])
+        self.assertEqual([said for said in R.CANT if not self.nothing(said)], [])
+        self.assertEqual([row[0] for row in R.ONCE if not self.once(*row)], [])
+
+    def test_the_second_sets_are_the_honest_number(self):
+        self.assertGreaterEqual(sum(self.repeats(*row) for row in R.REPEATS_2), 6)
+        self.assertGreaterEqual(sum(self.nothing(said) for said in R.CANT_2), 5)
+        self.assertGreaterEqual(sum(self.once(*row) for row in R.ONCE_2), 4)
+
+    def test_luma_says_what_it_can_repeat_and_that_nothing_is_set(self):
+        self.assertTrue(self.nothing("every other day at 9am remind me to water the plants"))
+        self.assertIn("I haven't set anything", self.text)
+        self.assertIn("every day", self.text)
+
+    def test_a_time_said_the_long_way_in_a_task_that_repeats(self):
+        from luma.agent import standing
+        self.assertEqual(standing.parse("every weekday at half past 8 tell me the weather"), {"ask": "tell me the weather", "days": [0, 1, 2, 3, 4], "at": "08:30"})
+        self.assertEqual(standing.parse("remind me every monday at 630am to take the bins out")["at"], "06:30")
+        self.assertEqual(standing.parse("every night at quarter to 10 remind me to take my pill")["at"], "21:45")
+
+    def test_no_human_test_or_crisis_line_is_refused_as_a_repeat(self):
+        said = []
+        for line in (ROOT / "data" / "human_eval_v2.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            said += [row["said"]] if "said" in row else [t if isinstance(t, str) else (t.get("said") or t.get("user") or "") for t in row.get("turns", [])]
+        hit = [s for s in said if s and Agent.REMIND_ASK.match(s.strip()) and Agent.REPEATS.search(s)]
+        self.assertEqual(hit, [])
+
+
 class NothingBorrowed(unittest.TestCase):
     def test_the_human_tests_own_wording_isnt_in_the_lines(self):
         said = set()
@@ -233,7 +297,7 @@ class NothingBorrowed(unittest.TestCase):
             said |= {str(row.get("said") or "").lower()} | {str(t if isinstance(t, str) else (t.get("said") or t.get("user") or "")).lower() for t in row.get("turns", [])}
         for row in L.DATES + L.NOT_DATES + L.DATES_2 + L.NOT_DATES_2 + W.WHEN + W.SAME + W.WHEN_2 + W.SAME_2 + H.WHOLE + H.WHOLE_2:
             self.assertNotIn(row[0].lower(), said)
-        for line in H.CUT + H.CUT_2:
+        for line in H.CUT + H.CUT_2 + R.CANT + R.CANT_2 + [row[0] for row in R.REPEATS + R.REPEATS_2 + R.ONCE + R.ONCE_2]:
             self.assertNotIn(line.lower(), said)
 
 

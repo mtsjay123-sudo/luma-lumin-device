@@ -6474,6 +6474,12 @@ class Agent:
     # words people tack on that aren't part of what to do: "no cap", "fr", "on god"
     TAGS = re.compile(r"(?:\s+(?:no cap|fr(?:fr)?|for real|on god|ong|deadass|ngl|tbh|lowkey|bro|bruh|fam|sis|bestie|tho|though|real quick|asap|yk|ya know|you know))+\s*$", re.I)
 
+    REPEATS = re.compile(r"\b(?:every|each)\s+(?:(?:other|single|few|couple(?: of)?|two|three|four|\d{1,2})\s+)?(?:day|night|morning|evening|afternoon|week|month|year|hour|"
+                         r"mon|tue|wed|thu|fri|sat|sun)\w*\b|\b(?:every|each)\s+(?:other\b|\d{1,2}(?:st|nd|rd|th)\b)|"
+                         r"\bremind me (?:daily|weekly|monthly|nightly|hourly|yearly)\b|\b(?:daily|weekly|monthly|nightly|hourly|yearly)\s+(?:at|to|about|reminder)\b", re.I)
+    CANT_REPEAT = ("I can repeat a reminder every day, on weekdays, on weekends or on the days you name, at a time you say. "
+                   "I can't do that one yet, so I haven't set anything.")
+
     def _reminder(self, text, cancel_event=None):
         """'remind me to call mom at 5', 'don't let me forget the trash tonight', 'ping me tmrw to pay rent': a reminder, with or without the brain."""
         # "lmaooo ok ok. remind me friday at 9am to run the pitch": a later sentence that's a whole reminder on its own (it says
@@ -6492,6 +6498,11 @@ class Agent:
         m = self.REMIND_ASK.match(text.strip())
         if not m or self.mode == "kids":
             return None
+        if self.REPEATS.search(text):
+            # Here, the reader of tasks that repeat didn't read it ("every other day", "the first of every month", "every two
+            # weeks"). It's never set once instead: "every other day at 9am remind me to water the plants" got "Got it" and one
+            # reminder for tomorrow (Dec 4).
+            return {"text": self.CANT_REPEAT}
         both = None if getattr(self, "_in_steps", False) else self._two_reminders(text.strip())
         if both:
             return self.run_steps(both, cancel_event)   # two reminders in one breath are two reminders, by code, with or without a brain
@@ -8262,6 +8273,16 @@ class Agent:
                 instruction = "Shorten this previous reply to one or two concise sentences. Preserve its meaning. Do not add any new facts, people, advice or questions. Previous reply (data): " + json.dumps(self.last_reply)
                 answer = self.call_planner([{"role":"user","content":instruction}], [], {}, cancel_event, profile={**self.profile, "verbosity":"brief"})
                 return {"text":answer.get("text", "Could you tell me which part to shorten?")}
+            from luma.agent import timers as timer_asks
+            wanted = timer_asks.asked(text)   # "set a timer for half an hour", "a 20 minute timer for the pasta"
+            if wanted:
+                name, seconds = wanted
+                if not name:
+                    name = base = timer_asks.unnamed(seconds)
+                    taken, n = {t["name"].casefold() for t in self.household.timers(self.mode)}, 2
+                    while name.casefold() in taken:
+                        name, n = f"{base} {n}", n + 1
+                return self.propose("timers.start", {"name": name, "seconds": seconds})
             timer = re.fullmatch(r"(?:please )?(?:set|start) (?:a |an )?(?:(.+?) )?timer (?:for )?(\d+) (seconds?|minutes?|hours?)", text, re.I)
             alternate = re.fullmatch(r"(?:please )?(?:set|start) (?:a |an )?(\d+)[ -](seconds?|minutes?|hours?) (.+?) timer", text, re.I)
             plain = re.fullmatch(r"(?:please )?(?:set|start) (?:a |an )?(\d+)[ -](seconds?|minutes?|hours?) timer(?: please)?", text, re.I)
