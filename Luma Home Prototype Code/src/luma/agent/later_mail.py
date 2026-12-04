@@ -225,6 +225,67 @@ def parse(text, now, zone, answering=None):
     return out
 
 
+
+# An email asked for in the words people use (the owner, Dec 4: "go to my email and send a message to whoever", "can you
+# draft me this"). Built on the first pair in tests/email_talk_lines.py; the second pair is the honest number.
+MAILBOX = r"(?:e-?mail|gmail|inbox|mail)"
+LEAD = (r"^\W*(?:(?:hey|ok(?:ay)?|so|and|also|oh)\W+)?(?:luma\W+)?(?:(?:can|could|would|will) (?:you|u)\s+|i need (?:you )?to\s+|i (?:want|wanna|have|gotta) to\s+|i'd like (?:you )?to\s+)?"
+        r"(?:please\s+)?(?:go ahead and\s+)?")
+GO = rf"(?:(?:go|get|hop|log|sign)\s+(?:in ?to|on ?to|into|onto|to|on|in)\s+(?:my\s+)?{MAILBOX}\s+and\s+|open\s+(?:up\s+)?(?:my\s+)?{MAILBOX}\s+and\s+)"
+MAKE = r"(?:draft(?: up)?|write(?: up| out)?|put together|compose|type up|whip up|send(?: off| over)?|shoot(?: off| over)?|fire off|drop)"
+NOTE = rf"(?:{EMAIL}|messages?|notes?)"
+WHO = r"(?P<who>[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:my|the)\s+[a-z][a-z'-]*(?:\s+[a-z][a-z'-]*)??|[a-z][\w'-]*(?:\s+[a-z][\w'-]*)??)"
+FROM = rf"(?:\s+(?:from|with|using|through)\s+my\s+{MAILBOX})?"
+SAYING = (r"(?:saying|that says|to say|which says|telling (?:him|her|them)(?: that)?|asking (?:him|her|them)?\s*(?:to|if|whether|for|about)?|"
+          r"letting (?:him|her|them) know(?: that)?|to let (?:him|her|them) know(?: that)?|about|regarding|that)")
+SHAPES = [
+    # draft (me) an email (over) to/for WHO saying WHAT
+    re.compile(rf"{LEAD}(?P<go>{GO})?{MAKE}\s+(?:me\s+|up\s+)?(?:an?\s+|the\s+)?(?:quick\s+|short\s+)?(?P<note>{NOTE})\s+(?:over\s+)?(?:to|for)\s+{WHO}(?P<from>{FROM})\s+(?P<says>{SAYING})\s+(?P<what>.+)$", re.I | re.S),
+    # send WHO an email/a message saying WHAT
+    re.compile(rf"{LEAD}(?P<go>{GO})?{MAKE}\s+{WHO}\s+(?:an?\s+|the\s+)(?:quick\s+|short\s+)?(?P<note>{NOTE})(?P<from>{FROM})\s+(?P<says>{SAYING})\s+(?P<what>.+)$", re.I | re.S),
+    # email WHO that WHAT
+    re.compile(rf"{LEAD}(?P<go>{GO})?(?P<note>e-?mail)\s+{WHO}(?P<from>{FROM})\s+(?P<says>{SAYING})\s+(?P<what>.+)$", re.I | re.S),
+    # (in my email,) write to / message WHO that WHAT
+    re.compile(rf"{LEAD}(?P<go>{GO})?(?:write(?: to)?|message)\s+{WHO}(?P<from>{FROM})\s+(?P<says>{SAYING})\s+(?P<what>.+)$", re.I | re.S),
+    # i need an email to WHO saying WHAT
+    re.compile(rf"^\W*(?:luma\W+)?i (?:need|want)\s+(?:an?\s+)(?:quick\s+|short\s+)?(?P<note>{EMAIL})\s+(?:to|for)\s+{WHO}(?P<from>{FROM})\s+(?P<says>{SAYING})\s+(?P<what>.+)$", re.I | re.S),
+]
+NOT_WHO = {"me", "myself", "us", "you", "it", "that", "this", "them", "him", "her", "someone", "somebody", "everyone", "everybody", "whoever", "anyone",
+           "an", "a", "the", "my", "to", "up", "over", "out", "back", "about", "saying"}
+
+
+def asked(text, now, zone):
+    """An email asked for in the words people use ("go to my email and send a message to Sam saying I'll be late",
+    "can you draft me an email to my landlord about the heater"): who it's to and what it should say. Only an ask
+    (it starts as one), only when email is named or the person is an address, and only with both halves said.
+    A time said before what it should say is when it goes; a time inside what it says is part of what it says."""
+    fixed = fix_typos(text).strip()
+    if fixed.endswith("?") and not re.match(r"^\W*(?:(?:hey|ok(?:ay)?|so)\W+)?(?:luma\W+)?(?:can|could|would|will) (?:you|u)\b", fixed, re.I):
+        return None
+    for shape in SHAPES:
+        hit = shape.match(fixed)
+        if not hit:
+            continue
+        groups = hit.groupdict()
+        who = " ".join(hit["who"].split())
+        address = ADDRESS.fullmatch(who)
+        named = bool(groups.get("go") or (groups.get("from") or "").strip() or re.fullmatch(EMAIL, groups.get("note") or "", re.I))
+        if not (named or address) or who.lower() in NOT_WHO or who.lower().split()[-1] in NOT_WHO:
+            continue
+        head = fixed[:hit.start("says")]
+        at, spans = when(head, now, zone)
+        if spans:
+            return None   # "email Sam tomorrow at 9 saying …" is the other reader's
+        what = _clean_what(hit["what"])
+        if hit["says"].lower().startswith("asking"):
+            what = (hit["says"] + " " + hit["what"]).strip()
+            what = _clean_what(re.sub(r"^asking (?:him|her|them)?\s*", "asking ", what, flags=re.I))
+        if len(what) < 3:
+            continue
+        return {"to": who, "to_kind": "address" if address else "name", "what": what, "reminder": False}
+    return None
+
+
 def subject(what, reminder=False):
     words = re.sub(r"\s+", " ", what or "").strip(" .!?")
     if reminder:

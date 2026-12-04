@@ -593,9 +593,26 @@ on day 1 and run alongside everything else:
     right and 0 of 12 lines of talk taken on the pair it was built on; 10 of 10 and 0 of 10 measured once (same
     hand, same hour: easy shapes). **Not tried:** nobody has opened one of these on a real phone, and an ask
     with no clock time ("friday afternoon") isn't taken yet.
+  - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
+    me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
+    email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a
+    message to sam saying i'll be late" got "Who should I text, and what should it say?", "open my email and write
+    to jordan@… that the keys are under the mat" was kept as a note about where the keys are, and "draft an email
+    to priya saying thanks for dinner" got "Who's it to, and what's it about?". A reader for the shapes people use
+    (`later_mail.asked`) now hands who and what to the email path that was already there: with a mailbox connected
+    the email is shown and waits for their yes; without one, or with email switched off, it's written and handed
+    to them to send. Lines written first (`tests/email_talk_lines.py`): 0 → 12 of 12 on the pair it was built on,
+    talk about email taken 0 of 12 before and after; on a second pair measured once, 1 → 7 of 10 and 0 of 10 taken
+    (same hand, same hour; nothing is changed to fit it, so three ways of asking in ten still miss). Found on the
+    way: someone named by who they are was greeted "Hi my," (now "Hi,"), and Luma said "Add my landlord's address"
+    (now "your landlord's").
+  - **A bug in this morning's work, found by trying it:** an appointment asked in the middle of talk ("ugh today
+    was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
+    calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
+    handed the story as well as the ask. They read the ask now; a test holds it.
   - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
     it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
-    built (never tried on a real mailbox from a real home). A calendar: Luma can read it, and an appointment is an invite
+    built, and asked for in more of the words people use (above); never tried on a real mailbox from a real home. A calendar: Luma can read it, and an appointment is an invite
     they open to add (above); writing straight into their calendar isn't built. Blender or any other program on their computer: Luma can open it and, with a yes, run a
     command there; writing a film's worth of Blender script from a sentence is beyond the brain a lamp holds.
 

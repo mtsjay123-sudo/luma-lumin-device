@@ -69,7 +69,7 @@ def said_back(event, zone):
 
 
 def _escape(text):
-    return str(text).replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,").replace("\r", " ").replace("\n", "\\n")
+    return str(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", " ").replace("\n", "\\n")
 
 
 def ics(event, uid=None, stamp=None):

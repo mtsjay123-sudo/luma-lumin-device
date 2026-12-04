@@ -108,6 +108,12 @@ class InLuma(unittest.TestCase):
         self.assertIsNone(appointments.heard(self.agent, "yes"))
         self.assertEqual(self.made(), [])
 
+    def test_asked_in_the_middle_of_talk_its_still_read(self):
+        # The readers that go by their words as said used to be handed the story too, and read nothing (found Dec 4).
+        said = self.agent.chat("ugh today was so long but anyway luma, put dentist on my calendar for friday at 3pm")["text"]
+        self.assertEqual(said, "Dentist, Friday, December 4 at 3 PM. Put it on your calendar?")
+        self.assertIn("Made it", self.agent.chat("yes")["text"])
+
     def test_a_reminder_is_still_a_reminder(self):
         said = self.agent.chat("remind me about the dentist friday at 3pm")["text"]
         self.assertIn("remind you", said)
