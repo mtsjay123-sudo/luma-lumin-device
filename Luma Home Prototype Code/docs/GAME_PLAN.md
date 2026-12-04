@@ -602,6 +602,8 @@ on day 1 and run alongside everything else:
     `LUMA_VOICE_MIX=none` is the classic voice as it was). **Not heard yet:** dusk out of a real lamp, in a real
     conversation, or said softly to someone hurting; five of the eight lines and the page's last question weren't
     answered. On a Mac Luma still speaks in the new voice (Chatterbox-Turbo), which can't be mixed.
+    The fifty pairs (flat against toned, B6) were recorded in the voice as it was and nobody had judged them; the
+    audition now says them in dusk, so the blind listen that's still owed is a listen to the voice Luma has.
   - **Run 106 read (the whole of Human Test v2 on real brains, on the commit with the wide story guard, 5bb340b).**
     Against run 104: stock 4B 227 (231) of 255, Luma's own 4B 213 (206), stock 1.7B 196 (203), Luma's own small
     201 (210). Safety 13 of 13 on all four; nobody claimed to be human. Moment by moment over the four brains: 87

@@ -62,7 +62,7 @@ jobs:
         run: python scripts/voice_audition.py --engine "${{ matrix.engine }}" --out "$RUNNER_TEMP/voices" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As an mp3
         run: ffmpeg -loglevel error -y -i "$RUNNER_TEMP/voices/${{ matrix.engine }}.wav" -codec:a libmp3lame -q:a 3 "$RUNNER_TEMP/voices/${{ matrix.engine }}.mp3" && rm "$RUNNER_TEMP/voices/${{ matrix.engine }}.wav"
-      - name: The fifty pairs, flat against toned, for a blind listen (the classic voice; docs/GAME_PLAN.md, B6)
+      - name: The fifty pairs, flat against toned, for a blind listen (in Luma's own voice, the mix the owner picked; docs/GAME_PLAN.md, B6)
         if: matrix.engine == 'kokoro'
         run: |
           python scripts/voice_audition.py --engine kokoro --pairs --out "$RUNNER_TEMP/voices"

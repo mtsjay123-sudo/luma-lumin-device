@@ -127,6 +127,28 @@ class AMixedVoice(unittest.TestCase):
         self.assertFalse(expressive)
         self.assertIsInstance(engine.used[0], np.ndarray)                # the mix itself is what speaks, not a named voice
 
+    def test_the_fifty_pairs_are_said_in_the_voice_the_owner_picked(self):
+        spec = importlib.util.spec_from_file_location("voice_audition", ROOT / "scripts" / "voice_audition.py")
+        audition = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audition)
+
+        class Engine(Stand):
+            rows = {**Stand.rows, **{n: np.zeros((4, 1, 8), dtype=np.float32) for parts in tts.MIXES.values() for n in parts}}
+            used = []
+
+            def create(self, words, voice, speed, lang):
+                self.used.append(voice)
+                return np.zeros(2400, dtype=np.float32), 24000
+        engine = Engine()
+        env = {k: v for k, v in os.environ.items() if k != "LUMA_VOICE_MIX"}
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(tts, "_get_kokoro", lambda: engine), mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch("sys.argv", ["voice_audition.py", "--engine", "kokoro", "--pairs", "--out", temp]), mock.patch("builtins.print"):
+            audition.main()
+            self.assertEqual(len(list((Path(temp) / "pairs").glob("pair-*.wav"))), 50)
+        self.assertTrue(engine.used)
+        for voice in engine.used:                                        # every line of every pair, flat and toned
+            self.assertIsInstance(voice, np.ndarray)
+            self.assertTrue(np.allclose(voice, tts.blended(engine, tts.MIXES[tts.CHOSEN_MIX])))
 
 if __name__ == "__main__":
     unittest.main()

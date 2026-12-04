@@ -221,7 +221,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", choices=sorted(ENGINES), required=True)
     ap.add_argument("--out", default="out/voices")
-    ap.add_argument("--pairs", action="store_true", help="the fifty pairs, flat against toned, for a blind listen (the classic voice)")
+    ap.add_argument("--pairs", action="store_true", help="the fifty pairs, flat against toned, for a blind listen (in Luma's own voice: --engine kokoro)")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -229,8 +229,11 @@ def main():
     if args.pairs:
         if args.engine != "kokoro":
             raise SystemExit("The pairs are made with the classic voice: it's the one whose pace Luma sets.")
+        from luma.audio import tts
+        mix = tts.chosen_mix()   # in Luma's own voice: the mix the owner picked by ear (dusk), or the classic voice as it was
+        say, _ = kokoro(mix)
         pairs(say, out / "pairs")
-        print(f"{len(PAIRS)} pairs in {out / 'pairs'}", flush=True)
+        print(f"{len(PAIRS)} pairs in {out / 'pairs'}, in " + (f"Luma's voice ({mix})" if mix else "the classic voice"), flush=True)
         return
     gap = np.zeros(int(0.8 * RATE), dtype=np.float32)
     whole, notes = [], [f"# {args.engine}: the same eight lines", ""]
