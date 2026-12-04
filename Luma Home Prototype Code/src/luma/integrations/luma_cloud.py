@@ -121,6 +121,28 @@ class LumaCloud:
         _, body = self._call("POST", "/api/luma/homes-take", proof, quota=False)
         return [e for e in (body.get("envelopes") or []) if isinstance(e, str)]
 
+    # The memory vault (luma.memory.vault): this home's box of locked days. The relay can't open a record and can't
+    # tell which day one is. Nothing makes these calls unless the person said yes on the vault's own screen.
+    def vault(self):
+        cloud = self
+
+        class Box:
+            def names(self, proof):
+                _, body = cloud._call("POST", "/api/luma/vault-names", proof, quota=False)
+                return [n for n in (body.get("names") or []) if isinstance(n, str)]
+
+            def put(self, proof, name, blob):
+                cloud._call("POST", "/api/luma/vault-put", {**proof, "name": name, "blob": blob}, quota=False)
+
+            def get(self, proof, name):
+                _, body = cloud._call("POST", "/api/luma/vault-get", {**proof, "name": name}, quota=False)
+                return body["blob"]
+
+            def delete(self, proof, names):
+                for i in range(0, len(names), 500):
+                    cloud._call("POST", "/api/luma/vault-delete", {**proof, "names": list(names[i:i + 500])}, quota=False)
+        return Box()
+
     # -- the Luma account: everyone has one, an email and a password -------------------------
     # The password never leaves this computer and is never kept: what's sent (and, while Luma Cloud can't be
     # reached, kept in the encrypted store) is a key made from it and the email, which Luma Cloud hashes again.

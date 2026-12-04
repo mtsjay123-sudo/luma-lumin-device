@@ -124,11 +124,32 @@ What it has to be before it opens:
 | What moves | The heavy, old things first: chats, files, the diary. What Luma knows about someone stays at home, so Luma is the same Luma offline. |
 | Nothing bought without a yes (rule 5) | The price is shown, the owner says yes, and the plan can be left any time. |
 
-None of that is built or deployed. Before any of it is, the owner says what it costs and says yes.
+**Built on Dec 4, not deployed: the memory vault** (`src/luma/memory/vault.py`, the relay's
+`api/_lib/luma-vault.js`, table `luma_memory_vault`; the whole picture is in `docs/MEMORY.md`). It keeps the first four
+rows of that table:
+
+- Off until the yes on its own screen (`vault.WORDS`, version 1; change a word and raise the version, so everyone is
+  asked again). `vault.on` is the one place that decides.
+- What moves is the timeline: every day of what was said, when "Keep it all" is the diary's setting. Each record is
+  compressed, padded to a multiple of 2 KB and sealed with a key made from the home's own key (`Store.derive`); its
+  name in the database is a keyed fingerprint. The relay holds bytes, a size and a time. It never holds a device or an
+  account beside them: never add that column.
+- Only the home can reach its box: every call is signed with a key made from the home's key, and the box's name is that
+  key's fingerprint.
+- Each round (once an hour, only with the yes, only signed in) deletes from the box what the home no longer holds, so
+  forgetting at home forgets there. Taking the yes back empties the box.
+- A Luma restored from the owner's backup holds the same key, so it can open the box and take its days back
+  (`vault.pull`, only onto a Luma that holds no days).
+
+What the relay can still see: how many records a home has, about how big each is, and when each was written.
+
+Not done: the table isn't made in the real database and nothing is deployed (the owner's); the yes screen isn't drawn
+in either app; no record has crossed a real network; nothing is priced, and `storage.more()` still says there's nothing
+to buy. Tests: `tests/test_vault.py`, `tests/luma-vault.test.mjs` (from the top of the repo).
 
 ## Not done
 
-- **More room in Luma Cloud.** Designed above, not built.
+- **More room in Luma Cloud.** The vault is built and tested on one machine; not deployed, not priced, no screen.
 - **A backup from the app.** It's a command today (`scripts/backup.py`); there's no button and no schedule.
 - **Photos and video.** Luma doesn't keep them yet, so they aren't on the bar.
 - **A device that fills up with other people's files.** On a shared computer the drive can fill for reasons that

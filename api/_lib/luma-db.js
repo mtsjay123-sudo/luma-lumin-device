@@ -31,6 +31,20 @@ export function makeSupabaseDb(env, fetchImpl) {
   const update = async (table, filter, patch) => (await request("PATCH", `${table}?${filter}`, patch, "return=representation"))[0] || null;
 
   return {
+    // The memory vault: locked records in a home's box (table luma_memory_vault). Nothing about a device or an account.
+    listVaultNames: async (box) => {
+      const names = [];
+      for (let offset = 0; ; offset += 1000) {   // a page at a time: a long life is tens of thousands of names
+        const rows = await request("GET", `luma_memory_vault?box=eq.${enc(box)}&select=name&order=name.asc&limit=1000&offset=${offset}`);
+        names.push(...rows.map((row) => row.name));
+        if (rows.length < 1000) return names;
+      }
+    },
+    countVaultRecords: async (box) => (await request("GET", `luma_memory_vault?box=eq.${enc(box)}&select=name&limit=1&offset=59999`)).length ? 60000 : 0,
+    hasVaultRecord: async (box, name) => Boolean(await one(`luma_memory_vault?box=eq.${enc(box)}&name=eq.${enc(name)}&select=name`)),
+    putVaultRecord: (row) => request("POST", "luma_memory_vault?on_conflict=box,name", { ...row, updated_at: new Date().toISOString() }, "resolution=merge-duplicates"),
+    getVaultRecord: (box, name) => one(`luma_memory_vault?box=eq.${enc(box)}&name=eq.${enc(name)}&select=blob`),
+    deleteVaultRecords: (box, names) => request("DELETE", `luma_memory_vault?box=eq.${enc(box)}&name=in.(${names.map(enc).join(",")})`),
     // Home to home: sealed envelopes waiting for a home (table luma_home_envelopes). Nothing about who left one.
     insertHomeEnvelope: (row) => insert("luma_home_envelopes", row),
     countHomeEnvelopes: async (home) => (await request("GET", `luma_home_envelopes?to_home=eq.${enc(home)}&select=id&limit=101`)).length,

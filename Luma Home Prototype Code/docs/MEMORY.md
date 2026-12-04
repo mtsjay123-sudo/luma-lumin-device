@@ -1,0 +1,155 @@
+# Memory: the division, the pipeline, and what's built
+
+The owner, Dec 4: "We want to own memory. Build that division, pipeline and structure. Endless timelined memory to
+the micro details, put inside Luma. Set up our database so all devices always send data to the database, even on
+local models."
+
+This page says what "owning memory" can honestly mean, what was built the same day, what was measured, what the
+research says about making it fast, and the one decision that's the owner's and isn't made here.
+
+## 1. What we'd own
+
+Not people's data. What a company can own in memory is the thing that makes a model remember well and the trust that
+lets people hand it their lives:
+
+1. **A memory that never ends and stays fast.** Everything said, in order, to the minute, found in milliseconds after
+   ten years on a $250 device. Built (section 3).
+2. **A memory that's right about time.** What's true now against what used to be true, what was said since, what was
+   never said. Luma already has this (`memory/index.py`, `facts.py`, `when.py`: "never told", "what's still true").
+3. **A memory nobody else can read.** Sealed at home, and sealed a second time before it's kept anywhere else, with a
+   key that never leaves the home. Built (section 4). This is the part other memory products don't have: theirs read
+   what they keep.
+4. **A memory that forgets.** One thing, a day, a subject, all of it, and the copy in the database goes with it.
+5. **A test other people can't pass by tuning.** The memory test, the month test and their held-out halves.
+
+Sold three ways, in this order: inside Luma (it's why a month-old Luma is better than a new one); as more room and a
+second copy for a home (the vault: a price is the owner's to set); and later as the same engine for other companies'
+assistants, where they bring the model and we bring the memory, with the same rule that we can't read it.
+
+## 2. The pipeline
+
+| Step | What happens | Where | State |
+|---|---|---|---|
+| Hear | Each turn, with the minute it was said and where (the room, the phone) | `Agent._write_diary` | built |
+| Refuse | Kids mode, a moment the safety readers read, a full device; a long run of digits (a card number) is masked, and what the store refuses as a secret isn't kept | `_write_diary`, `timeline.add` | built |
+| Keep | The turn goes onto the end of its day, sealed; a long day is kept in parts | `memory/timeline.py` | built |
+| Index | Each day gets a signature of its words; a month's days are one sealed record | `timeline._index` | built |
+| Distill | Facts, people, what's true now, a short story of each day and month | `memory/facts.py`, `index.py`, `life.py` | built before; reads memories, not yet the timeline |
+| Recall | By words, by time, or both; only the few days that could hold it are opened | `timeline.find`, `Agent.diary_recall` | built |
+| Forget | A moment, a subject, a day, before a date, everything | `timeline.forget_*`, `Agent.forget_about`, `forget_everything` | built |
+| Leave home | Each sealed day is locked again and put in the home's box in Luma's database | `memory/vault.py`, `api/_lib/luma-vault.js` | built, not deployed, off until a yes |
+| Come back | A Luma restored from the owner's backup opens the box and has its days again | `vault.pull` | built |
+
+## 3. The timeline: what was built and what was measured
+
+Until Dec 4 the diary kept at most 5,000 turns for at most 90 days, and answered a question by opening every one.
+
+Now a day is the unit. A day's moments are sealed together (parts of 200). Beside them, one small sealed record a
+month holds each day's count and a signature of its words (4,096 bits; a word turns on two). Every day's signature is
+held in memory: half a kilobyte a day. A question's words are looked up in the signatures, which says which days
+could hold them without opening one; only the best few are opened. A signature can say yes for a day that doesn't
+hold the word (that day is opened and nothing is found). It can never say no for a day that does. A question that
+names a time ("yesterday", "on Tuesday", "on December 4", "in March", "three weeks ago") goes straight to those days.
+
+It's the diary's new choice, "Keep it all". It's off as Luma comes, like the diary always was.
+
+Measured through the real sealed store (`PYTHONPATH=src python3 scripts/timeline_eval.py --years 1,10,50`), a made-up
+person saying 60 things a day, with one moment to find again in every tenth day, on this cloud machine:
+
+| Kept | Moments | On disk | Ready after a start | Index in memory | A question (the middle one; the slow one) | Found first | One more moment |
+|---|---|---|---|---|---|---|---|
+| 1 year | 21,950 | 5 MB | 3 ms | 0.2 MB | 6 ms; 9 ms | 37 of 37 | 10 ms |
+| 10 years | 219,050 | 50 MB | 32 ms | 2.3 MB | 7 ms; 9 ms | 200 of 200 | 8 ms |
+| 50 years | 1,095,050 | 239 MB | 250 ms | 11.6 MB | 25 ms; 42 ms | 200 of 200 | 10 ms |
+
+Read that honestly. The questions are easy: each planted moment has a number in it that's said once, and the talk
+around it is made from a hundred ordinary words. It shows the structure holds its speed as it grows; it doesn't show
+how well it finds a thing said in other words than the question's. That's what meaning is for (below), and what the
+memory test's held-out lives are for. A lamp is slower than this machine; nothing here was run on one.
+
+## 4. The database: what leaves a home, and how
+
+A home's days can be kept a second time in Luma's database, so they aren't lost with the device and can outgrow it.
+It's built the way `docs/STORAGE.md` already said the cloud's one job has to be built:
+
+- **Off until the person in the home says yes**, on a screen with its own words (`vault.WORDS`). Paying isn't the yes.
+  New words, and everyone is asked again.
+- **Locked before it leaves.** Each record is compressed, padded to a multiple of 2 KB and sealed with a key made from
+  the home's own key, which never leaves the home. Its name in the database is a keyed fingerprint, so the database
+  can't tell which day a record is.
+- **Only that home can reach its box.** Every call is signed with a key made from the home's key, and the box's name
+  is that key's fingerprint.
+- **Forget means forget.** Each round deletes from the box whatever the home no longer holds. Taking the yes back
+  empties the box.
+- **What the database can still see:** how many records a home has, about how big each is, and when each was written.
+  That's the limit of this design, and it's the same limit the published designs report (section 5).
+
+The relay's half is four routes and one table (`luma_memory_vault`: box, name, locked bytes, size, time; no device, no
+account). The device's round runs once an hour, only with the yes on record and only signed in.
+`scripts/egress_check.py` stays at 0 hosts as Luma comes.
+
+**Not done:** the table isn't made in the real database and nothing is deployed (the owner's, like home to home). The
+yes screen isn't drawn in the apps. No two machines have exchanged a record over a network. Nothing has been priced.
+
+## 5. What the research says about making it faster and better
+
+Read on Dec 4. Vendors' numbers disagree with each other, so none is taken as a fact here.
+
+- **The public scores can't be compared.** On LongMemEval and LoCoMo the same systems are reported twenty to forty
+  points apart depending on who ran them (one paper has Zep at 71, another at 43; Mem0 at 92 in its own post and 64
+  in someone else's table), and leaving out one adversarial category moves a headline by ten points. So: run the
+  public sets ourselves, through Luma, under one protocol, and publish how. Until then we claim nothing against them.
+  ([Mem0's 2026 post](https://mem0.ai/blog/locomo-benchmark), [Leto](https://arxiv.org/pdf/2611.33005),
+  [Agent Zero Memory](https://arxiv.org/pdf/2608.29606), [ES-Mem](https://arxiv.org/pdf/2601.07582))
+- **No model at question time.** The fast systems answer a look-up with word search, meaning search and a walk over
+  what's linked, and spend their model calls when a thing is kept, not when it's asked for; the reported figure is
+  about 300 ms for the slow one in twenty, from the vendor, with no method published. Luma's look-up already uses no
+  model, and the timeline's is 7 to 42 ms above. ([Graphiti](https://github.com/getzep/graphiti),
+  [Neo4j's write-up](https://neo4j.com/blog/developer/graphiti-knowledge-graph-memory/))
+- **Two times for every fact:** when it was true and when it was said, with an old fact marked ended, not deleted.
+  Luma keeps the day each thing was said and whether it's still true; it doesn't yet keep "true from" apart from
+  "said on" ("I moved to Denver last spring", said in June). That's the next thing to build in `facts.py`.
+- **Cut talk into events.** Several 2026 papers get their gains from keeping a conversation as events with a start
+  and an end, not as single turns ([ES-Mem](https://arxiv.org/pdf/2601.07582),
+  [temporal semantic memory](https://arxiv.org/pdf/2601.07468)). The timeline keeps turns; the day's short story
+  (`life.py`) is the nearest thing Luma has. Events inside a day are the second thing to build.
+- **Meaning at a million moments.** One bit a number first, then the real numbers for the best few: reported at about
+  80 ms for half a million documents in SQLite, with rescoring adding a millisecond or less per thousand
+  ([SQLite is Enough](https://arxiv.org/pdf/2608.24060),
+  [Neo4j on rescored binary search](https://neo4j.com/blog/developer/rescored-binary-vector-search-in-neo4j-search-more-with-less-memory/)).
+  Luma's index already does a one-bit first pass past 20,000 memories (`index.BIG`). For the timeline the plan is a
+  meaning for each day, not each moment: 3,650 rows for ten years, which the lamp's small model can hold.
+- **Sealed sync.** The designs that match ours seal each record on the device, sign it, and let the server hold
+  ciphertext it can't open or reorder unnoticed; they all report the same leak (counts, sizes, timing) and the same
+  hard problem (getting back in after every device is lost).
+  ([secsync](https://github.com/SerenityNotes/naisho), [SCUBA](https://www.cs.princeton.edu/~npopescu/papers/scuba.pdf))
+  Ours: the owner's backup file carries the home's key, and a Luma restored from it opens the box. With no backup and
+  no device, the box can't be opened by anyone, which is the point and also the cost.
+
+## 6. The decision that's the owner's
+
+"All devices always send data to the database" can mean three things. One is built.
+
+| | What it is | State |
+|---|---|---|
+| **A. Locked, with the home's yes** | What's above. Luma's database holds days it can't read; each home chooses. | **Built.** Recommended. |
+| **B. Readable by Luma's servers, with the home's yes** | The same pipe, sealed to a key the company holds. It would let the company search and learn from what people say. | Not built. It changes rule 6 ("Luma Cloud can't read it"), `docs/BUSINESS_MODEL.md` ("no data") and what therapists are being asked to review. The owner's call, in writing. |
+| **C. Always, with no yes** | Every device sends from the first minute. | **Not built, and I'd advise against it whatever the sealing.** It breaks rule 6 as written (off by default), the people it's for are lonely and sometimes in crisis, and in Japan and in most US states sending what's said in a home without consent is a legal problem, not only a product one. |
+
+Under A the company still has what it needs to run a memory business: every home that says yes is in the database,
+the counts are real, and the product gets better through the tests, not through reading people.
+
+If the owner wants every device to send by default, the honest version of that is A with the yes asked at setup
+(one screen, on the first day), which most people will say yes to if the words are true. That's a change to one
+screen and no change to a rule.
+
+## 7. The order of work
+
+1. The owner: say A, B or C (section 6); make the table (`supabase/migrations/20261204120000_luma_memory_vault.sql`)
+   and deploy the relay, as with home to home.
+2. The yes screen in both apps, and "Keep it all" beside it; walked in a browser.
+3. One real round between a device and the deployed relay, and a restore onto a second machine.
+4. The timeline's days into the nightly tidy, so facts and the day's story are made from everything said.
+5. "True from" kept apart from "said on" (`facts.py`), then events inside a day.
+6. A meaning for each day, and the public sets (LongMemEval, LoCoMo) run through Luma under one written protocol.
+7. A lamp: the same measurements on the real device.

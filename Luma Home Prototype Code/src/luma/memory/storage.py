@@ -100,7 +100,7 @@ def usage(agent):
     memories, _ = of(MEMORY_KINDS)
     chats, chat_count = of(("chat",))
     file_rows, file_count = of(("file",))
-    diary, diary_count = of(("diary",))
+    diary, diary_count = of(("diary", "moments", "tlindex"))   # the diary, and every moment of it when it's kept for good
     news = agent.store.size_of("setting", "setting:news")
     named = memories + chats + file_rows + diary + news
     kinds = [

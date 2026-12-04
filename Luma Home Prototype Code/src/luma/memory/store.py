@@ -119,6 +119,20 @@ class Store:
         self.db.commit()
         os.chmod(self.db_path, 0o600)
 
+    def derive(self, purpose: bytes, length=32):
+        """A key for one purpose, made from the home's own key, which is never handed out: the same purpose gives the
+        same key on this home and on a Luma restored from its backup, and nobody without the home's key can make it."""
+        owner_key = base64.urlsafe_b64decode(self.key_path.read_bytes().strip())
+        return HKDF(algorithm=hashes.SHA256(), length=length, salt=None, info=purpose).derive(owner_key)
+
+    def names(self, kinds, since=None):
+        """[(id, when it was last written)] for every record of these kinds, without opening one."""
+        marks = ",".join("?" * len(kinds))
+        with self.lock:
+            rows = self.db.execute(f"SELECT id, updated FROM records WHERE kind IN ({marks})" + (" AND updated > ?" if since is not None else ""),
+                                   (*kinds, *([since] if since is not None else []))).fetchall()
+        return [(row[0], row[1]) for row in rows]
+
     # -- sealing ------------------------------------------------------------------------------------------------------
     def _unwrap(self, wrapped, id):
         return self._wrap.decrypt(bytes(wrapped[:12]), bytes(wrapped[12:]), id.encode())

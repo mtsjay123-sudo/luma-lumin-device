@@ -96,6 +96,8 @@ def space(agent):
     chats = _old_chats(agent)
     files = _old_files(agent)
     diary = agent.store.all("diary", 5000)
+    from luma.memory import timeline
+    moments, sizes = timeline.stats(agent.store)["moments"], agent.store.sizes()   # every moment kept, when the diary keeps it all
     options = [
         {"key": "news", "label": "News and posts I've read", "detail": "I read them again on my own every 15 minutes.", "bytes": _bytes(news) if news.get("items") else 0},
         {"key": "old_chats", "label": "Chats older than 30 days", "detail": f"{len(chats)} chat{'s' if len(chats) != 1 else ''}. What I learned about you stays in memory.",
@@ -104,7 +106,8 @@ def space(agent):
          "bytes": sum(p.stat().st_size for p in _file_paths(agent, files))},
         {"key": "browser_cache", "label": "Browser cache", "detail": "Pictures and pages saved to load faster. You stay signed in.",
          "bytes": sum(folder_size(d) for d in _browser_dirs(agent))},
-        {"key": "diary", "label": "My diary of our days", "detail": f"{len(diary)} entr{'ies' if len(diary) != 1 else 'y'}.", "bytes": sum(_bytes(d) for d in diary)},
+        {"key": "diary", "label": "My diary of our days", "detail": f"{len(diary) + moments} entr{'ies' if len(diary) + moments != 1 else 'y'}.",
+         "bytes": sum(_bytes(d) for d in diary) + sum(sizes.get(k, {}).get("bytes", 0) for k in ("moments", "tlindex"))},
     ]
     options = [o for o in options if o["bytes"] > 0]
     options.sort(key=lambda o: -o["bytes"])
@@ -139,6 +142,8 @@ def clean(agent, key):
     elif key == "diary":
         for row in agent.store.all("diary", 5000):
             agent.store.delete("diary", row["id"])
+        from luma.memory import timeline
+        timeline.forget_all(agent.store)
     else:
         raise ValueError("Pick something from the list to clear.")
     storage.tidy(agent)  # the room comes back to the device, and the storage panel shows it right away

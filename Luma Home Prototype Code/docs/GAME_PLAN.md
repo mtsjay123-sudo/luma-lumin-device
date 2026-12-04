@@ -551,6 +551,31 @@ on day 1 and run alongside everything else:
     evening's talk, and the same talk at five to midnight, one, noon and six.
   - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
+- **Dec 4: memory that doesn't end, and a database a home can keep a second copy in (the owner: "we want to own
+  memory", "endless timelined memory to the micro details", "all devices always send data to the database").**
+  The whole of it is in `docs/MEMORY.md`: what owning memory can mean, the pipeline, the research, and the decision
+  that's the owner's.
+  - **The timeline** (`src/luma/memory/timeline.py`). The diary kept 5,000 turns for 90 days at most and answered a
+    question by opening every one. Now a day's moments are sealed together, each month's days carry a small
+    signature of their words, and a question opens only the few days that could hold the answer. It's the diary's
+    new choice, "Keep it all" (`FOREVER`); off as Luma comes, like the diary. Measured through the real sealed
+    store, a made-up person saying 60 things a day (`scripts/timeline_eval.py`): ten years is 219,050 moments in
+    50 MB, ready 32 ms after a start, a question answered in 7 ms (the slow ones 9 ms), 200 of 200 planted moments
+    found first; fifty years is 1,095,050 moments in 239 MB, 25 ms (42 ms), 200 of 200. An easy set (each planted
+    moment has a number said once), on this cloud machine, not a lamp. Forgetting a moment, a subject, a day or
+    everything reaches it; kids mode, a moment the safety readers read and a full device never write to it.
+  - **The vault** (`src/luma/memory/vault.py`, `api/_lib/luma-vault.js`, table `luma_memory_vault`). A home's days,
+    locked a second time with a key made from the home's own and put in a box only that home can sign for. The
+    relay holds bytes it can't open, under names it can't read, with no device and no account beside them. Off
+    until the yes on its own screen (`vault.WORDS`); forgetting at home deletes the copy; taking the yes back
+    empties the box. Once an hour, only with the yes and only signed in; `scripts/egress_check.py` is still 0 hosts
+    as Luma comes. Tests: `tests/test_timeline.py` (18), `tests/test_vault.py` (10), `tests/luma-vault.test.mjs`.
+  - **Not done:** the table isn't made in the real database and nothing is deployed (the owner's); the yes screen
+    isn't in the apps; no record has crossed a network; the nightly tidy doesn't read the timeline yet; a question
+    in other words than the moment's isn't found (that needs a meaning for each day).
+  - **The owner's decision:** "always send" as built means every home that says yes. Sending with no yes, or in a
+    form Luma's servers can read, isn't built: it changes rule 6 and what the therapists are reviewing.
+
 - **Dec 4: asked in the middle of talk (the owner: "but anyway luma go to my email and send a message", "do things
   directly in conversation").**
   - **An ask made mid-story is done as the ask it is** (`src/luma/agent/turns.py`, the lines after `strip_wake` in

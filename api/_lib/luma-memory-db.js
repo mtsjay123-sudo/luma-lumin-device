@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 
 export function memoryDb(clock = null) {
-  const t = { accounts: [], devices: [], messages: [], usage: new Map(), optouts: [], events: new Set(), pairings: [], links: [], appMessages: [], homeEnvelopes: [] };
+  const t = { accounts: [], devices: [], messages: [], usage: new Map(), optouts: [], events: new Set(), pairings: [], links: [], appMessages: [], homeEnvelopes: [], vault: new Map() };
   const id = () => crypto.randomUUID();
   // Strictly increasing timestamps, so "replies after <cursor>" behaves like Postgres.
   let last = 0;
@@ -12,6 +12,13 @@ export function memoryDb(clock = null) {
   };
   return {
     t,
+    // The memory vault: locked records in a home's box. Nothing about a device or an account beside one.
+    listVaultNames: async (box) => [...t.vault.keys()].filter((k) => k.startsWith(box + "/")).map((k) => k.slice(box.length + 1)).sort(),
+    countVaultRecords: async (box) => [...t.vault.keys()].filter((k) => k.startsWith(box + "/")).length,
+    hasVaultRecord: async (box, name) => t.vault.has(box + "/" + name),
+    putVaultRecord: async (row) => { t.vault.set(row.box + "/" + row.name, { ...row, updated_at: at() }); },
+    getVaultRecord: async (box, name) => t.vault.get(box + "/" + name) || null,
+    deleteVaultRecords: async (box, names) => { for (const name of names) t.vault.delete(box + "/" + name); },
     // Home to home: sealed envelopes waiting for a home. Nothing about who left one.
     insertHomeEnvelope: async (row) => { const e = { id: id(), created_at: at(), ...row }; t.homeEnvelopes.push(e); return e; },
     countHomeEnvelopes: async (home) => t.homeEnvelopes.filter((e) => e.to_home === home).length,

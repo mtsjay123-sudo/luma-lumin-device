@@ -15,6 +15,7 @@
 // forwards ciphertext it cannot read.
 import crypto from "node:crypto";
 import { homesRoutes } from "./luma-homes.js";
+import { vaultRoutes } from "./luma-vault.js";
 import { sendPush, vapidReady } from "./web-push.js";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"]);
@@ -575,6 +576,8 @@ export function createService({ env, db, fetch: fetchImpl, now = () => Date.now(
   const routes = {
     // Home to home: a box of sealed envelopes for each home (luma-homes.js). The relay can't read one.
     ...homesRoutes({ db, now, authDevice, allowed: ipAllowed, HttpError }),
+    // The memory vault: a box of locked records for each home that said yes (luma-vault.js). The relay can't read one.
+    ...vaultRoutes({ db, now, authDevice, allowed: ipAllowed, HttpError }),
 
     // Everyone signs up with an email and a password (sent as a key made from them; see hashKey). A Luma that
     // already registered for the phone app keeps its credential, and its account becomes this one.

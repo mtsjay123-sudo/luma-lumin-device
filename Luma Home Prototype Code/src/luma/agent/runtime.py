@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 from luma.config import STATE_DB_PATH, STATE_KEY_PATH
 from luma.memory.store import Store, reject_payment_secrets, mask_long_numbers
+from luma.memory import timeline
 from luma.integrations.providers import Providers, ProviderError, OutcomeUnknown
 from luma.integrations.bookings import CalBookings
 from luma.agent.contacts import ContactBook
@@ -129,6 +130,8 @@ READ_TOOLS = {"memory.recall", "web.search", "household.find", "tasks.list", "ti
 
 # Questions about the live world go straight to a web search, so a small model never answers them from memory.
 from luma.agent import friendtalk  # noqa: E402  (what a best friend does, and what needs a fresh look)
+
+FOREVER = -1   # the diary's "keep it all": every moment goes into the timeline (luma.memory.timeline), with no end
 LIVE_INFO = re.compile(r"\b(?:weather|forecast|rain(?:ing|y)?|snow(?:ing)?|temperature|how (?:hot|cold|warm) (?:is it|will it be)|news|knews|newz|nws|headlines|latest (?:on|about|news)|(?<!credit )(?<!fico )(?<!test )(?<!sat )(?<!act )(?<!vantage)(?<!high )scores?(?! (?:higher|up|better|range))|who won|did .{2,40} win|game (?:tonight|today)|stock price|share price|exchange rate|bitcoin|traffic|flight status|opening hours|what time does .{2,40} (?:open|close)|(?:is|are) .{2,40} open (?:now|today|tonight))\b", re.I)
 # Someone else, in the past, after "remember when": the start of a story, never a look-up. "remember when dad used to sing in
 # the car" got "I don't have anything saved about that yet."
@@ -4984,6 +4987,20 @@ class Agent:
         except Exception:
             pass   # the relay being away is never a turn that fails; the envelopes wait
 
+    def _vault_round(self):
+        """The memory vault (luma.memory.vault): once an hour, the days that are new or changed go to this home's box,
+        locked, and what was forgotten at home is deleted there. Only with the person's yes on record, the timeline being
+        kept, and this Luma signed in to the relay; as Luma comes, none of those is true and nothing is asked of anyone."""
+        from luma.memory import vault
+        if not vault.on(self) or self.clock() - getattr(self, "_vault_at", 0.0) < 3600:
+            return
+        self._vault_at = self.clock()
+        try:
+            if self.cloud.connected():
+                vault.push(self, self.cloud.vault())
+        except Exception:
+            pass   # the relay being away is never a turn that fails; the days go next time
+
     def tick(self):
         """What Luma starts on its own. While the room is locked (luma.agent.who) a timer and an alarm still ring; what a
         reminder or a text says waits for its person."""
@@ -4998,6 +5015,7 @@ class Agent:
         """
         self._poll_replies()
         self._homes_round()
+        self._vault_round()
         from luma.agent import nap
         nap.napping(self)   # a nap that has run its time is over, and goes into Luma's record
         self._prune_diary()
@@ -5933,16 +5951,25 @@ class Agent:
     @property
     def presence_settings(self):
         return {"learn_from_chat": self.store.setting("learn_from_chat", True), "check_ins": self.store.setting("check_ins", True),
-                "diary_days": self.store.setting("diary_days", 0), "diary_entries": len(self.store.all("diary", 5000))}
+                "diary_days": self.store.setting("diary_days", 0),
+                "diary_entries": len(self.store.all("diary", 5000)) + timeline.stats(self.store)["moments"]}
 
     def set_presence(self, key, value):
         if self.mode == "kids": raise ValueError("Change this in adult mode.")
         if key in {"learn_from_chat", "check_ins"} and type(value) is bool:
             self.store.set_setting(key, value)
-        elif key == "diary_days" and value in {0, 7, 30, 90}:
+        elif key == "diary_days" and value in {0, 7, 30, 90, FOREVER}:
             self.store.set_setting(key, value)
             if value == 0:
                 for row in self.store.all("diary", 5000): self.store.delete("diary", row["id"])
+                timeline.forget_all(self.store)
+            elif value == FOREVER:
+                # what the diary already holds goes into the timeline, in the order it was said, and is kept once
+                for row in sorted(self.store.all("diary", 5000), key=lambda r: r.get("created", 0)):
+                    timeline.add(self.store, row.get("created", self.clock()), row.get("you", ""), row.get("luma", ""), row.get("channel", ""), self.zone)
+                    self.store.delete("diary", row["id"])
+            else:
+                timeline.forget_before(self.store, self.clock() - value * 86400, self.zone)   # a shorter keep is a shorter keep
         else:
             raise ValueError("Unsupported setting.")
         return self.presence_settings
@@ -7919,14 +7946,25 @@ class Agent:
     def _write_diary(self, text, reply, channel):
         days = self.store.setting("diary_days", 0)
         if not days: return
+        if days == FOREVER:
+            # Kept for good, so by the rules of what Luma remembers: never in kids mode, never a moment they weren't safe
+            # (Luma doesn't say those back), never when the device is out of room.
+            from luma.agent import friendcheck
+            low = str(text or "").lower()
+            if self.mode == "kids" or CRISIS.search(low) or SPANISH_CRISIS.search(low) or friendcheck.at_risk(text) or self._out_of_room():
+                return
+            timeline.add(self.store, self.clock(), text, reply, channel, self.zone)
+            return
         try: self.store.put("diary", {"you": text.strip()[:2000], "luma": (reply or "")[:1000], "created": self.clock(), "channel": channel})
         except ValueError: pass  # never keep payment-like numbers, even in the diary
 
     def _prune_diary(self):
         days = self.store.setting("diary_days", 0)
-        if self.clock() - self._last_diary_prune < 3600: return
+        if days == FOREVER or self.clock() - self._last_diary_prune < 3600: return
         self._last_diary_prune = self.clock()
         cutoff = self.clock() - days * 86400
+        if days and timeline.stats(self.store)["moments"]:
+            timeline.forget_before(self.store, cutoff, self.zone)
         for row in self.store.all("diary", 5000):
             if not days or row["created"] < cutoff: self.store.delete("diary", row["id"])
 
@@ -7938,10 +7976,16 @@ class Agent:
             return {"text": "I don't know. The diary's off, so I don't keep past conversations (you can turn it on under Your rhythm), "
                             "and I don't have anything saved about that. Tell me again and I'll remember it."}
         hits = presence.diary_matches(self.store.all("diary", 5000), text)
+        if not hits and timeline.stats(self.store)["moments"]:
+            # the timeline: any day they ever talked, found by its words or by the time they name, without opening the rest
+            hits = [{"created": m["at"], "you": m["you"], "luma": m["luma"]} for m in timeline.find(self.store, text, self.clock(), self.zone, limit=4)]
         if not hits:
             if kept: return kept
-            return {"text": f"I don't know. I don't see that in the last {days} days of the diary, and I don't have anything saved about it."}
-        records = [{"title": datetime.fromtimestamp(h["created"], self.zone).strftime("%A %b %-d"), "details": "You said: " + h["you"]} for h in hits]
+            kept_for = "what I've kept of our days" if days == FOREVER else f"the last {days} days of the diary"
+            return {"text": f"I don't know. I don't see that in {kept_for}, and I don't have anything saved about it."}
+        long_ago = lambda t: self.clock() - t > 300 * 86400  # noqa: E731
+        records = [{"title": datetime.fromtimestamp(h["created"], self.zone).strftime("%A %b %-d, %Y" if long_ago(h["created"]) else "%A %b %-d"),
+                    "details": "You said: " + h["you"]} for h in hits]
         result = {"records": records, "text": " ".join(f"On {r['title']}, {r['details'][0].lower() + r['details'][1:]}" for r in records[:2])}
         if self.use_model and cancel_event is not None:
             spoken = self._answer_from(text, "diary", result, cancel_event)
@@ -7959,6 +8003,7 @@ class Agent:
         pool = self.store.mentioning(keys)  # the few that could mention it; every one of them when the index can't tell
         gone = [self.store.delete("memory", m["id"]) for m in (pool if pool is not None else self.store.all("memory", 10 ** 9)) if matches(m.get("text"))]
         gone += [self.store.delete("checkin", c["id"]) for c in self.store.all("checkin", 500) if not c.get("asked") and matches(c.get("topic"))]
+        gone += [True] * timeline.forget_matching(self.store, matches, keys)   # and every moment that mentions it, on any day
         from luma.agent import rapport
         known = self.store.setting(rapport.KEY)
         if known:  # and what Luma learned about how to be with them, where it rests on those words
@@ -8068,6 +8113,7 @@ class Agent:
         for kind in ("checkin", "diary"):
             for row in self.store.all(kind, 10 ** 6):
                 self.store.delete(kind, row["id"])
+        timeline.forget_all(self.store)   # every day of it (and the vault's next round deletes every locked copy)
         for key in (rapport.KEY,) + self.LEARNED:
             if self.store.setting(key) is not None:
                 self.store.set_setting(key, None)
@@ -8088,7 +8134,8 @@ class Agent:
         self.last_noticed, self.last_planned = [], []
         diary = self.store.all("diary", 1)
         if diary and self.clock() - diary[0]["created"] < 900: self.store.delete("diary", diary[0]["id"])
-        return {"forgotten": True, "text": "Forgotten." if any(removed) or diary else "There was nothing new to forget."}
+        said = timeline.forget_last(self.store, 900, self.clock(), self.zone)   # and the moment itself, where every moment is kept
+        return {"forgotten": True, "text": "Forgotten." if any(removed) or diary or said else "There was nothing new to forget."}
 
     def _spoken_approval(self, text, channel="local"):
         """ "Send it" / "don't send it" for the action Luma just proposed. Plain rules, not the model."""

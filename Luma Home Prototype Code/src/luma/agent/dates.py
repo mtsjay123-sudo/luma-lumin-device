@@ -37,9 +37,10 @@ DATES = [re.compile(rf"{_BEFORE}(?:the\s+)?{_NTH}\s+of\s+{_MON}{_YEAR}", re.I), 
          re.compile(rf"{_BEFORE}the\s+{_NTH}{_THEN}", re.I)]                                         # "for the 14th at 3pm", never "on the 3rd floor"
 
 
-def named(body, now, zone):
+def named(body, now, zone, past=False):
     """The date they named in body and where they said it: (a date, (start, end)). (False, (start, end)) when the day
-    they named doesn't exist ("february 30"); (None, None) when no date was said."""
+    they named doesn't exist ("february 30"); (None, None) when no date was said. past: they're asking about a day
+    that's been ("what did I say on december 4"), so it's the latest such day up to today, never one still to come."""
     found = next((m for m in (pattern.search(body) for pattern in DATES) if m), None)
     if not found:
         return None, None
@@ -58,6 +59,15 @@ def named(body, now, zone):
         day = NTHS[nth] if nth in NTHS else int(re.match(r"\d+", nth)[0])
         month = MONTHS[parts["month"].lower()] if parts.get("month") else None
         year = int(parts["year"]) if parts.get("year") else None
+    if past:
+        if month is None:                                # "the 14th": this month's if it's been, else the last month that had one
+            tries = [(today.year + (today.month - k - 1) // 12, (today.month - k - 1) % 12 + 1) for k in range(3)]
+            named = next((d for d in (day_of(y, m, day) for y, m in tries) if d and d <= today), None)
+        elif year is not None:
+            named = day_of(year, month, day)
+        else:
+            named = next((d for d in (day_of(today.year, month, day), day_of(today.year - 1, month, day)) if d and d <= today), None)
+        return (named if named and named <= today else False), found.span()
     if month is None:                                    # "the 14th": this month's, or the next one that has such a day
         tries = [(today.year + (today.month + k - 1) // 12, (today.month + k - 1) % 12 + 1) for k in range(3)]
         named = next((d for d in (day_of(y, m, day) for y, m in tries) if d and d >= today), None)
