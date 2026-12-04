@@ -624,6 +624,35 @@ def just_telling(text):
     return bool(TELLING.match(plain)) and not asks_for_something(text)
 
 
+# What happened, told: their own past, or what somebody said or did ("anyway i set a timer and still forgot the laundry",
+# "my dad said he'd remind me and of course he didn't"). A command word in a story isn't a command: these four got "How
+# long should the timer be?" and "When should I remind you about anyways your dad said he'd and of course he didn't?"
+# (found Dec 4, beside the asks people make mid-story: luma.agent.turns).
+LEAD_INS = re.compile(r"^(?:(?:but|and|well|so|anyway|anyways|anyhow|oh|ok(?:ay)?|like|then|also|honestly|literally)\W+)+", re.I)
+# A command word that belongs to the story: somebody said they would, somebody was told to, they meant to themselves.
+_TOLD = (r"(?:(?:said|promised|swore|thought|figured|knew) (?:he|she|they|i|we)(?:'d| would| will|'ll| was going to| were going to| was gonna| were gonna)|"
+         r"(?:he|she|they|i|we)'d|(?:told|asked|begged|wanted|needed|reminded|got) (?:me|us|him|her|them|you|(?:my|the|our) \w+) to|"
+         r"(?:was|were|am|is|are) (?:going|supposed|about|gonna)(?: to)?|(?:forgot|tried|meant|had|used|wanted|needed|remembered|went) to)")
+
+
+def narrated(text):
+    """What happened, told. False for anything with an ask in it: a question, "can you", or a story and then an ask ("i
+    forgot the eggs, add eggs to my grocery list"; "i forgot to call mom remind me tomorrow")."""
+    from luma.agent.scenarios import IMPERATIVE
+    said = str(text or "")
+    plain = LEAD_INS.sub("", CHATTER.sub("", understanding.normalize(said)))
+    if "?" in said or not TELLING.match(plain):
+        return False
+    verbs = IMPERATIVE.pattern[4:-3]
+    if re.search(r"[,.;!]\s*(?:(?:so|and|but|please|can you|could you)\s+)*(?:" + verbs + r")\b", said.lower()) \
+            or re.search(r"\b(?:can|could|would|will) you\b|\bplease\b|\bi (?:want|need|would like|'?d like)\b", plain):
+        return False
+    rest = re.sub(r"\b" + _TOLD + r"\s+(?:(?:just|even|still|ever|always|never)\s+)?(?:" + verbs + r")\b(?:\s+(?:me|us|him|her|them))?", " ", plain, flags=re.I)
+    if rest != plain:
+        return not REQUEST.search(rest)   # with the story's own verb set aside, nothing is asked
+    return just_telling(plain)
+
+
 # Their own plan, said out loud ("gonna text my ex at 3am", "i'm about to quit"): a friend weighs in, and Luma doesn't take the
 # job over. (Human Test v2, run 6: the rewrite step turned "gonna text my ex at 3am and tell him how i really feel" into a text.)
 THEIR_PLAN = re.compile(r"^(?:i'?m |im |i am |i'?ll |ill |we'?re |were )?(?:just |prob(?:ably)? |finally |totally )?"
@@ -6388,6 +6417,8 @@ class Agent:
             if whole and re.search(r"\b(?:to|about)\s+\w+", whole["rest"]):
                 text = " ".join(sentences[i:])
                 break
+        if narrated(text):
+            return None   # "my dad said he'd remind me and of course he didn't": a story, not a reminder
         after = None if self.REMIND_ASK.match(text.strip()) else self.REMIND_AFTER.match(text.strip())
         if after and not re.match(r"(?:remind|set|ping|nudge|alert)\b", after["what"], re.I):
             text = f"remind me to {after['what']}{after['when']}"
@@ -6591,7 +6622,7 @@ class Agent:
             # just above or left it to the brain on purpose. Either way it's a question, never a command.
             return None
         intent, p = top[0]
-        if said_in_passing(text) or SAYINGS.search(lowered):
+        if said_in_passing(text) or SAYINGS.search(lowered) or narrated(text):
             return None
         if intent in self.FIXED_SUBJECT and p >= 0.8:
             said = {w[:5] for w in re.findall(r"[a-z']{3,}", lowered + " " + understanding.respell(text).lower()) if w not in self.SHARED_WORDS}
@@ -7979,6 +8010,11 @@ class Agent:
         reject_payment_secrets(text)
         self._said_raw = text  # before the wake word and fillers come off ("real quick, ..." still counts)
         text = presence.strip_wake(text)  # "Hey Luma, ...", "Luna, by the way ...": the request is what comes after
+        from luma.agent import friendcheck
+        from luma.agent import turns   # "ugh today was so long but anyway luma, set a timer for ten minutes": a story, then an ask
+        midway = turns.asked_midway(text)
+        if midway and not (CRISIS.search(text.lower()) or friendcheck.at_risk(text) or friendcheck.worth_asking(text) or friendcheck.hurting(midway[0])):
+            text = midway[1]   # the ask is done as if said by itself; what they said first is still in what's kept of the turn
         with self.lock:
             from luma.agent.later_mail import fix_typos
             lowered = fix_typos(text).lower()  # "shceydke me an emial tmrw" decides like "schedule me an email tomorrow"

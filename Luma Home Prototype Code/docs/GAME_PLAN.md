@@ -551,6 +551,33 @@ on day 1 and run alongside everything else:
     evening's talk, and the same talk at five to midnight, one, noon and six.
   - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
+- **Dec 4: asked in the middle of talk (the owner: "but anyway luma go to my email and send a message", "do things
+  directly in conversation").**
+  - **An ask made mid-story is done as the ask it is** (`src/luma/agent/turns.py`, the lines after `strip_wake` in
+    `Agent._chat`). "ugh today was so long but anyway luma, set a timer for ten minutes" used to be read as one
+    thing: of twelve asks said this way one came out right, and two set a reminder made of the story ("I'll remind
+    you about your sister called again about the wedding anyway luma to ..."). Now, when they turn to Luma by name
+    after a turning word ("anyway luma", "oh and luma", "so luma") and what follows is shaped like an ask, the ask
+    is done as if said alone. Talk to Luma stays whole ("anyway luma, do you think i was too harsh", "oh and luma,
+    i got the job"), and someone who might not be safe or who's hurting is never cut. Lines written first
+    (`tests/pivot_lines.py`): 1 → 12 of 12 on the pair it was built on; 1 → 9 of 10 on a second pair measured
+    once (the tenth is "roll a die": the safety readers see "die" and come first). No line of Human Test v2 or the
+    crisis corpus is cut.
+  - **A command word inside a story isn't a command** (`runtime.narrated`; found in the talk lines of the same
+    sets). "anyway i set a timer and still forgot the laundry" got "How long should the timer be?", and "my dad
+    said he'd remind me and of course he didn't" got "When should I remind you about anyways your dad said he'd
+    and of course he didn't?". A story is their own past or what somebody said or did, with nothing asked; a story
+    and then an ask ("i forgot the eggs, add eggs to my grocery list") is still an ask. On a set written after the
+    guard and measured once: stories acted on 5 → 0 of 12; one real ask of twelve was lost that first time, which
+    was the guard's fault and is fixed (so that set isn't unseen any more). With no brain running, twelve turns
+    of Human Test v2 that Luma's own code used to answer as jobs ("Anyway, I've got to go make dinner." got "What
+    should I remind you about, and when?") are talk now. On real brains: run 106.
+  - **Said plainly about "action on everything":** what's asked mid-talk is now heard, and what Luma can do when
+    it's heard is what it could do yesterday. Email: reading the inbox, drafting, and sending after their yes are
+    built (never tried on a real mailbox from a real home). A calendar: Luma can read it; putting an appointment
+    on it isn't built. Blender or any other program on their computer: Luma can open it and, with a yes, run a
+    command there; writing a film's worth of Blender script from a sentence is beyond the brain a lamp holds.
+
 - **Dec 3: home to home built, and the door for a real person's voice (the owner: "make it human", "this secret home
   to home component").**
   - **Home to home didn't exist in code before today.** It was line 2 of section 11 ("two Lumas, two homes"). It's
