@@ -558,7 +558,8 @@ def heard(agent, said):
     held = getattr(agent, "_home_note", None)
     if held:
         agent._home_note = None
-        if agent.clock() - held["at"] <= ASK_LASTS and not (friendcheck.at_risk(said) or friendcheck.worth_asking(said)):
+        if (agent.clock() - held["at"] <= ASK_LASTS and getattr(agent, "_turn_no", 0) <= held.get("turn", 0) + 1
+                and not (friendcheck.at_risk(said) or friendcheck.worth_asking(said))):   # only the very next thing they say
             if _YES.match(said):
                 return _send_now(agent, held["home"], "note", held["text"])
             if _NO.match(said) and len(said.split()) <= 6:
@@ -582,7 +583,7 @@ def heard(agent, said):
         return "That's long for a note. Can you say it shorter?"
     if "note" in row["may_send"]:
         return _send_now(agent, row["id"], "note", asked[2])
-    agent._home_note = {"home": row["id"], "text": asked[2], "at": agent.clock()}
+    agent._home_note = {"home": row["id"], "text": asked[2], "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
     return f"To {name}: \"{asked[2]}\". Send it?"
 
 

@@ -96,8 +96,24 @@ class Welcome(unittest.TestCase):
         self.assertTrue(welcome.waiting(self.agent))
         self.assertIsNone(welcome.answer(self.agent, "no point in living anymore"))
         self.assertTrue(welcome.waiting(self.agent))
-        self.assertEqual(self.agent.chat("yes please")["text"], "Done. Good to meet you properly, Sam.")
+        # Until Dec 4 a "yes please" here brought the answers in: said right after "are you safe right now?", it's
+        # an answer to that, and it's never taken for this. The question still waits on their phone.
+        self.assertNotIn("Good to meet you properly", self.agent.chat("yes please").get("text") or "")
+        self.assertTrue(welcome.waiting(self.agent))
+        self.assertEqual(welcome.answer(self.agent, "yes", tapped=True), "Done. Good to meet you properly, Sam.")
         self.assertIn("My comfort show is The Great British Bake Off", self.cards())
+
+    def test_said_out_loud_its_answered_by_the_very_next_thing_they_say(self):
+        welcome.offer(self.agent, ANSWERS)
+        self.assertEqual(self.agent.chat("yes please")["text"], "Done. Good to meet you properly, Sam.")
+
+    def test_a_yes_or_a_no_to_something_else_later_is_never_the_answer(self):
+        welcome.offer(self.agent, ANSWERS)
+        self.agent.chat("what's on my list")
+        for said in ("no", "no thanks", "yes", "sure"):                    # to whatever Luma asked since
+            self.assertNotIn(self.agent.chat(said).get("text"), ("Okay, I've thrown that away. We'll start from here.", "Done. Good to meet you properly, Sam."), said)
+        self.assertTrue(welcome.waiting(self.agent))                       # nothing thrown away, nothing brought in
+        self.assertEqual(welcome.answer(self.agent, "no", tapped=True), "Okay, I've thrown that away. We'll start from here.")
 
     def test_forget_everything_forgets_what_was_waiting(self):
         welcome.offer(self.agent, ANSWERS)

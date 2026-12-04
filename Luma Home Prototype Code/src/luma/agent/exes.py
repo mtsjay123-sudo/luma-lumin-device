@@ -231,6 +231,7 @@ def make_ex(agent, name, was=None, card=None, closed=True, said=""):
 
 def _ask(agent, **what):
     agent.store.set_setting(ASKED, {**what, "at": _now(agent)})
+    agent._ex_turn = getattr(agent, "_turn_no", 0)   # the turn the question was asked on: only the next one can answer
 
 
 def answer(agent, text):
@@ -243,6 +244,8 @@ def answer(agent, text):
     said = " ".join(str(text or "").split())
     if _now(agent) - float(asked.get("at") or 0) > WAITS or friendcheck.at_risk(said) or friendcheck.worth_asking(said):
         return None
+    if getattr(agent, "_turn_no", 0) > getattr(agent, "_ex_turn", -9) + 1:
+        return None   # something else was said in between ("never mind" is answered before this reader): a yes now is to something else
     if asked.get("kind") == "confirm":
         if YES.match(said) and len(said.split()) <= 8:
             make_ex(agent, asked["name"], asked.get("was"), card={"id": asked.get("id")}, said=said)

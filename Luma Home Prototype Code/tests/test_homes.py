@@ -282,6 +282,21 @@ class AskedOutLoud(Two):
         self.relay.carry(self.mine, self.moms)
         self.assertEqual([w["line"] for w in homes.waiting(self.moms)], ["From Maya's home: \"goodnight, love you\""])
 
+    def test_a_yes_to_something_else_never_sends_a_note_that_was_waiting(self):
+        # Found Dec 4: "never mind" and a few other things are answered before this reader is reached, and the note
+        # stayed waiting, so a "yes" within two minutes, to anything at all, would have sent it to the other home.
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.mine.chat("never mind")
+        self.assertNotEqual(self.mine.chat("yes").get("text"), "Sent to Mom's home.")
+        self.assertEqual(homes.outbox(self.mine), [])
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.mine.chat("put dentist on my calendar for friday at 3pm")              # another reader answers this turn
+        self.mine.chat("no")                                                         # the calendar question's no
+        self.assertNotEqual(self.mine.chat("yes").get("text"), "Sent to Mom's home.")
+        self.assertEqual(homes.outbox(self.mine), [])
+        self.mine.chat("send a note to mom's home: landed safe")
+        self.assertEqual(self.mine.chat("yes")["text"], "Sent to Mom's home.")      # the very next thing they say still sends it
+
     def test_a_no_or_anything_else_and_it_isnt_sent(self):
         self.mine.chat("send a note to mom's home: landed safe")
         self.assertEqual(self.mine.chat("no wait")["text"], "Okay. I haven't sent it.")

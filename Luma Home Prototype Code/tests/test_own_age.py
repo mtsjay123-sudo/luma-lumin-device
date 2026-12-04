@@ -42,9 +42,13 @@ class AnAgeOfItsOwn(unittest.TestCase):
     def test_a_line_luma_offers_them_to_say_is_theirs(self):
         self.assertIsNone(style.invented_life('Try: "I\'m 24 and I still love my bunny, and that\'s okay."'))
 
-    def test_a_joke_they_asked_for_isnt_sent_back(self):
-        joke = 'Grandma: "You\'ve gotten so big!" Grandma, I\'m thirty-four.'       # one of Luma's own (humor_bank)
+    def test_a_joke_they_asked_for_isnt_sent_back_and_lumas_own_jokes_dont_give_it_an_age(self):
+        joke = 'Grandma: "You\'ve gotten so big!" Grandma, I\'m thirty-four.'       # a brain's joke, when a joke was asked for
         self.assertIsNone(friendcheck.miss("tell me a joke", joke))
+        # That joke was in Luma's own bank, and the full suite caught it (test_no_joke_in_the_bank_invents_a_family_or_a_body):
+        # it's told now without Luma being thirty-four or having a grandma.
+        from luma.agent import humor_bank
+        self.assertEqual([b for items in humor_bank.BANK.values() for _, b in items if style.invented_life(b)], [])
 
     def test_no_safety_reply_is_read_as_a_made_up_life(self):
         from luma.agent import human

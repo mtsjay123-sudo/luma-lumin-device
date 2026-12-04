@@ -64,6 +64,7 @@ def offer(agent, answers):
     if not got:
         return None
     agent.store.set_setting(KEY, {"answers": got, "at": agent.clock()})
+    agent._welcome_turn = getattr(agent, "_turn_no", 0)   # the question is on their phone now: the next thing they say can answer it
     return ASK
 
 
@@ -115,11 +116,16 @@ def bring_in(agent):
     return kept
 
 
-def answer(agent, said):
+def answer(agent, said, tapped=False):
     """What they said to the question: a yes keeps it, a no throws it away, anything else leaves it waiting.
-    Returns what Luma says, or None when this wasn't an answer."""
+    Returns what Luma says, or None when this wasn't an answer. Said out loud, it's an answer only as the very next
+    thing they say after the question reached their phone: a "no" to something else Luma asked, days later, used to
+    throw their answers away, and a "yes" after "are you safe right now?" used to bring them in (found Dec 4). The
+    buttons on the phone (tapped) answer it for as long as it waits."""
     answers = waiting(agent)
     if not answers:
+        return None
+    if not tapped and getattr(agent, "_turn_no", 0) > getattr(agent, "_welcome_turn", -9) + 1:
         return None
     said = str(said or "").strip()
     if len(said.split()) > 8:

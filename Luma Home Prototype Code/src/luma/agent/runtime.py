@@ -5235,8 +5235,19 @@ class Agent:
             self._save_chat(thread)
             return result
 
+    HELD = ("_appointment", "_home_note", "_wish_check")   # what Luma has asked and is waiting on: each holds the turn it was asked on
+
     def _chat_turn(self, text, *, cancel_event=None, agent_mode=False, resume_id=None, on_text=None, channel="local"):
         self._turn_channel = channel
+        # A question Luma asked before doing something ("Send it?", "Put it on your calendar?", "What time on Friday?")
+        # is answered by the very next thing they say, or not at all. Whatever reader answers that next turn, the
+        # question is gone after it: a "yes" said later, to something else, sends and makes nothing (found Dec 4: a
+        # note to another home went on a "yes" two turns after "never mind").
+        self._turn_no = getattr(self, "_turn_no", 0) + 1
+        for name in self.HELD:
+            held = getattr(self, name, None)
+            if held and self._turn_no > held.get("turn", 0) + 1:
+                setattr(self, name, None)
         spoken = self._spoken_approval(text, channel)
         if spoken is not None: return spoken
         if text.strip().lower() in {"wait", "stop talking", "stop speaking", "never mind", "nevermind"}:
@@ -5244,6 +5255,12 @@ class Agent:
             if self.pending_mail and "mind" in text.lower():
                 self.pending_mail = None  # the email they were still describing goes too
                 return {**stopped, "text": "Okay, dropped it. Nothing was sent."}
+            if getattr(self, "_home_note", None):
+                self._home_note = self._appointment = None  # the note that was waiting for a yes is let go
+                return {**stopped, "text": "Okay. I haven't sent it."}
+            if getattr(self, "_appointment", None):
+                self._appointment = None  # and the appointment Luma was asking about: a "yes" or a time said later can't make it
+                return {**stopped, "text": "Okay. I've left your calendar alone."}
             return stopped
         # "Yes" only answers the question Luma just asked. Once the owner moves on, a later "yes"
         # (to something else) can't send it; the action keeps its Allow button. Texts keep their code.
@@ -7799,7 +7816,7 @@ class Agent:
             elif not hurting and rapport.might_be_a_wish(text):
                 heard = self._how_they_asked(text)
                 if heard:   # never kept on the brain's word: Luma says back what it understood (_wish_check_line) and keeps it on a yes
-                    self._wish_check = {"style": heard, "said": text, "at": self.clock(), "asked": False}
+                    self._wish_check = {"style": heard, "said": text, "at": self.clock(), "asked": False, "turn": getattr(self, "_turn_no", 0)}
         except Exception:
             pass  # a reply never fails over this
 

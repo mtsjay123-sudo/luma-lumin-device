@@ -58,3 +58,58 @@ TALK_2 = [
     "i hate that everything goes on a calendar now",
     "remind me to call the eye doctor on tuesday at 3pm",
 ]
+
+
+# ---- A day with no time (Dec 4, later): Luma asks "What time on Friday?", and the next thing they say is the time.
+# Written before the reader. NOW in the tests is Wednesday, December 2, 2026, 10 AM.
+# DAY_ASKS: (what they said, the title, days from now, the part of the day they named or None)
+DAY_ASKS = [
+    ("put dentist on my calendar for friday", "dentist", 2, None),
+    ("add lunch with priya to my calendar tomorrow", "lunch with priya", 1, None),
+    ("schedule a haircut for saturday", "haircut", 3, None),
+    ("set up an appointment with dr. lee on monday", "appointment with dr. lee", 5, None),
+    ("put the vet on my calendar for friday afternoon", "vet", 2, "afternoon"),
+    ("can you add parent teacher conference to my calendar next tuesday", "parent teacher conference", 6, None),
+    ("schedule an oil change for saturday morning", "oil change", 3, "morning"),
+    ("luma, put book club on the calendar for thursday", "book club", 1, None),
+    ("please add coffee with dana to my calendar on sunday", "coffee with dana", 4, None),
+    ("calendar: dinner with sam friday", "dinner with sam", 2, None),
+]
+DAY_TALK = [
+    "my calendar is packed on friday",
+    "i put the dentist on my calendar for friday already",
+    "what's on my calendar tomorrow",
+    "schedule is brutal this saturday",
+    "friday i finally see the dentist",
+    "they scheduled the surgery for monday",
+    "schedule me an email for friday",
+    "add milk to my list tomorrow",
+]
+# TIMES: (what they answer, hour, minute) when no part of the day was named. NOT_TIMES: answers that aren't a time.
+TIMES = [("3", 15, 0), ("3pm", 15, 0), ("at 3", 15, 0), ("around 2:30", 14, 30), ("noon", 12, 0), ("ten thirty", 10, 30), ("10 am", 10, 0),
+         ("three o'clock", 15, 0), ("4 in the afternoon", 16, 0), ("9:15", 9, 15), ("make it 11", 11, 0), ("let's say 1pm", 13, 0)]
+NOT_TIMES = ["3 people are coming", "never mind", "what day is that again", "i'm not sure yet", "ask me later", "the 3rd", "10 minutes", "friday"]
+
+DAY_ASKS_2 = [
+    ("put my eye exam on my calendar for monday", "eye exam", 5, None),
+    ("add drinks with marcus to my calendar friday", "drinks with marcus", 2, None),
+    ("schedule a call with the bank for tomorrow", "call with the bank", 1, None),
+    ("could you put therapy on my calendar for next tuesday", "therapy", 6, None),
+    ("set up an appointment with the vet on saturday", "appointment with the vet", 3, None),
+    ("add yoga to the calendar sunday morning", "yoga", 4, "morning"),
+    ("put date night on my calendar for friday evening", "date night", 2, "evening"),
+    ("schedule the plumber for thursday", "plumber", 1, None),
+]
+DAY_TALK_2 = [
+    "my whole calendar for monday just got wiped",
+    "i already added therapy to my calendar for tuesday",
+    "is anything on my calendar for sunday",
+    "the bank scheduled a call for tomorrow and i'm dreading it",
+    "saturday the vet is going to tell us what's wrong",
+    "schedule's been insane since thursday",
+    "schedule a text to marcus for friday",
+    "put it on my tab for friday",
+]
+TIMES_2 = [("2", 14, 0), ("2:45", 14, 45), ("at noon", 12, 0), ("8am", 8, 0), ("about 5", 17, 0), ("eleven", 11, 0), ("6 pm", 18, 0),
+           ("nine thirty", 9, 30), ("maybe 4", 16, 0), ("1 o'clock", 13, 0)]
+NOT_TIMES_2 = ["2 of us are going", "forget it", "which friday", "whenever works", "i'll tell you later", "the 12th", "20 minutes long", "tomorrow"]

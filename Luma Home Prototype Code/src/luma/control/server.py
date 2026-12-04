@@ -1023,7 +1023,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         from luma.agent import welcome
                         act=str(data.get('action',''))
                         if act=='offer': result={'welcome':{'ask':welcome.offer(agent,data.get('answers')),'waiting':welcome.waiting(agent)}}
-                        elif act in {'yes','no'}: result={'welcome':{'text':welcome.answer(agent,act),'waiting':welcome.waiting(agent)}}
+                        elif act in {'yes','no'}: result={'welcome':{'text':welcome.answer(agent,act,tapped=True),'waiting':welcome.waiting(agent)}}
                         else: raise ValueError('Choose what to change.')
                     elif path=='/api/who':
                         # The lock and the greeting (luma.agent.who). The passcode is chosen, changed and reset here and only

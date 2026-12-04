@@ -6,9 +6,10 @@ calendar for friday at 3pm"), Luma says it back with the day and the time, and o
 it on their phone or computer and their own calendar adds it. Nothing is sent anywhere and no calendar is touched
 without them.
 
-Only an ask with a clock time in it is taken; "my calendar is a mess this week" is talk, "what's on my calendar
-friday" is a question, and "remind me about the dentist friday at 3pm" is still a reminder. Never an ask or a yes from
-anything the safety readers read. Not in kids mode."""
+An ask needs a day; with a day and no clock time ("put dentist on my calendar for friday") Luma asks "What time on
+Friday?" and the next thing they say is the time, or it isn't and nothing is made. "my calendar is a mess this week" is
+talk, "what's on my calendar friday" is a question, and "remind me about the dentist friday at 3pm" is still a reminder.
+Never an ask, a time or a yes from anything the safety readers read. Not in kids mode."""
 from __future__ import annotations
 
 import datetime
@@ -22,6 +23,8 @@ APPOINTMENT = re.compile(LEAD + r"(?:set ?up|make|book|schedule|create|add)\s+(?
 SCHEDULE = re.compile(LEAD + r"schedule\s+(?P<body>.+)$", re.I)
 COLON = re.compile(r"^\W*calendar\s*[:,-]\s*(?P<body>.+)$", re.I)
 NOT_AN_EVENT = re.compile(r"^(?:me\s+)?(?:an?\s+|the\s+|this\s+|that\s+)?(?:e-?mail|text|message|reminder|post|tweet|send|payment|delivery of an email)\b", re.I)
+# "schedule is brutal this saturday": the word is their schedule, not an ask to make one
+ABOUT_A_SCHEDULE = re.compile(r"^(?:is|was|has|had|looks?|feels?|seems?|got|gets|will be|been|\'?s)\b", re.I)
 CLOCK = re.compile(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\bnoon\b|\bmidnight\b|\b\d{1,2}:\d{2}\b", re.I)
 YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok|okay|please|please do|go ahead|do it|put it on|add it|that'?s (?:right|it|fine)|sounds good)\b[\s.!,]*(?:please|thanks|thank you)?[\s.!]*$", re.I)
 NO = re.compile(r"^\W*(?:no|nope|nah|don'?t|please don'?t|never ?mind|cancel|wait|not that|leave it)\b", re.I)
@@ -29,36 +32,110 @@ ASK_LASTS = 120
 LASTS = 60               # minutes, unless they say
 
 
-def read(said, now, zone):
-    """What they asked to have on their calendar: {"title", "start", "minutes"}, or None when this isn't that."""
-    from luma.agent.later_mail import when
+def _asked(said):
+    """What they want on the calendar, as they said it with its day and time still in it; None when this isn't an ask."""
     said = " ".join(str(said or "").split())
-    if not said or len(said) > 300 or "?" in said.rstrip("?! ") or not CLOCK.search(said):
+    if not said or len(said) > 300 or "?" in said.rstrip("?! "):
         return None
     found = ON_CALENDAR.match(said)
     if found:
-        body = f"{found['what']} {found['rest']}"
-    else:
-        found = APPOINTMENT.match(said)
-        if found:
-            body = ("appointment " + found["with"]) if found["with"] else found["for"]
-        else:
-            found = SCHEDULE.match(said) or COLON.match(said)
-            if not found or NOT_AN_EVENT.match(found["body"]):
-                return None
-            body = found["body"]
-    due, spans = when(body, now, zone)
-    if not due or not spans or due <= now:
+        return f"{found['what']} {found['rest']}"
+    found = APPOINTMENT.match(said)
+    if found:
+        return ("appointment " + found["with"]) if found["with"] else found["for"]
+    found = SCHEDULE.match(said) or COLON.match(said)
+    if not found or NOT_AN_EVENT.match(found["body"]) or ABOUT_A_SCHEDULE.match(found["body"]):
         return None
+    return found["body"]
+
+
+def _title(body, spans):
     title = "".join(ch for i, ch in enumerate(body) if not any(a <= i < b for a, b in spans))
     title = re.sub(r"\b(?:for|on|at|to|this|next|the)\s*$", "", re.sub(r"\s+", " ", title).strip(" ,.;:!-"), flags=re.I)
     for _ in range(3):
         title = re.sub(r"\s+(?:for|on|at|to|in|this|next|please|pls|thanks)$", "", title.strip(" ,.;:!-"), flags=re.I)
         title = re.sub(r"^(?:a|an|the|my|our|me|for|on)\s+", "", title.strip(), flags=re.I)
     title = re.sub(r"\s+(?:on|to|in)\s+(?:my|the|our)\s+calendar$", "", title, flags=re.I).strip(" ,.;:!-")
-    if not title or len(title) > 80 or len(title.split()) > 10:
+    return title if title and len(title) <= 80 and len(title.split()) <= 10 else None
+
+
+def read(said, now, zone):
+    """What they asked to have on their calendar: {"title", "start", "minutes"}, or None when this isn't that."""
+    from luma.agent.later_mail import when
+    body = _asked(said)
+    if not body or not CLOCK.search(" ".join(str(said or "").split())):
         return None
-    return {"title": title, "start": float(due), "minutes": LASTS}
+    due, spans = when(body, now, zone)
+    if not due or not spans or due <= now:
+        return None
+    title = _title(body, spans)
+    return {"title": title, "start": float(due), "minutes": LASTS} if title else None
+
+
+PART = re.compile(r"\b(morning|afternoon|evening|night|tonight)\b", re.I)
+NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+MINUTES = {"thirty": 30, "fifteen": 15, "forty-five": 45, "forty five": 45, "o'clock": 0, "oclock": 0}
+TIME = re.compile(r"^\W*(?:(?:at|around|about|like|say|maybe|probably|make it|let'?s say|let'?s do|how about)\s+)*"
+                  r"(?:(?P<word>noon|midnight)|(?P<h>\d{1,2}|" + "|".join(NUMBERS) + r")(?::(?P<m>\d{2})|\s+(?P<mw>" + "|".join(MINUTES) + r"))?"
+                  r"\s*(?P<ap>am|pm|a\.m\.|p\.m\.|in the (?:morning|afternoon|evening)|at night)?)\W*(?:please|thanks)?\W*$", re.I)
+
+
+def read_day(said, now, zone):
+    """An ask with a day and no clock time: {"title", "day" (that day's midnight), "part" (the part of the day they
+    named, or None), "minutes"}. None when this isn't that."""
+    from luma.agent.later_mail import when
+    body = _asked(said)
+    if not body or CLOCK.search(" ".join(str(said or "").split())):
+        return None
+    due, spans = when(body, now, zone)
+    if not due or not spans:
+        return None
+    day = datetime.datetime.fromtimestamp(due, zone).replace(hour=0, minute=0, second=0, microsecond=0)
+    if day.date() < datetime.datetime.fromtimestamp(now, zone).date():
+        return None
+    title = _title(body, spans)
+    if not title:
+        return None
+    part = PART.search(" ".join(body[a:b] for a, b in spans))
+    return {"title": title, "day": day.timestamp(), "part": {"tonight": "evening", "night": "evening"}.get(part[1].lower(), part[1].lower()) if part else None,
+            "minutes": LASTS}
+
+
+def time_said(said, part=None):
+    """The time they answered "What time?" with, as (hour, minute); None when what they said isn't just a time.
+    A bare "3" is the afternoon and a bare "10" the morning, unless they'd named a part of the day or name one now."""
+    found = TIME.match(" ".join(str(said or "").split()))
+    if not found:
+        return None
+    if found["word"]:
+        return (12, 0) if found["word"].lower() == "noon" else (0, 0)
+    hour = int(found["h"]) if found["h"].isdigit() else NUMBERS[found["h"].lower()]
+    minute = int(found["m"]) if found["m"] else MINUTES.get((found["mw"] or "").lower(), 0)
+    if not 1 <= hour <= 12 or minute > 59:
+        if found["m"] and not found["ap"] and 13 <= hour <= 23 and minute <= 59:
+            return hour, minute                                     # "14:30"
+        return None
+    said_part = (found["ap"] or "").lower().replace(".", "")
+    if said_part in ("am", "in the morning"):
+        late = False
+    elif said_part:
+        late = True
+    elif part:
+        late = part != "morning"
+    else:
+        late = hour <= 7 or hour == 12                               # 8 to 11 is the morning; 12 is noon; 1 to 7 is the afternoon
+    return (hour % 12 + (12 if late else 0), minute)
+
+
+def which_day(day, now, zone, part=None):
+    """The day as Luma asks about it: "today", "tomorrow", "on Friday", "on December 16"; with a part of the day,
+    "Friday afternoon"."""
+    then, today = datetime.datetime.fromtimestamp(day, zone).date(), datetime.datetime.fromtimestamp(now, zone).date()
+    away = (then - today).days
+    name = "today" if away == 0 else "tomorrow" if away == 1 else then.strftime("%A") if away < 7 else f"{then.strftime('%B')} {then.day}"
+    if part:
+        return "this " + part if away == 0 else f"{name} {part}"
+    return name if away <= 1 else "on " + name
 
 
 def said_back(event, zone):
@@ -93,13 +170,28 @@ def heard(agent, said):
     held = getattr(agent, "_appointment", None)
     if held:
         agent._appointment = None
-        if safe and agent.clock() - held["at"] <= ASK_LASTS:
-            if YES.match(said):
+        if safe and agent.clock() - held["at"] <= ASK_LASTS and getattr(agent, "_turn_no", 0) <= held.get("turn", 0) + 1:
+            if "event" in held and YES.match(said):
                 return agent._make_invite(held["event"])
+            if "day" in held:                                        # they were asked "What time on Friday?"
+                at = time_said(said, held["day"]["part"])
+                start = held["day"]["day"] + at[0] * 3600 + at[1] * 60 if at else 0
+                if at and start > agent.clock():
+                    return _hold(agent, {"title": held["day"]["title"], "start": float(start), "minutes": held["day"]["minutes"]})
+                if at:
+                    return {"text": "That time's already gone by. Nothing's on your calendar."}
             if NO.match(said) and len(said.split()) <= 6:
                 return {"text": "Okay. I've left your calendar alone."}
     event = read(said, agent.clock(), agent.zone) if safe else None
-    if not event:
+    if event:
+        return _hold(agent, event)
+    day = read_day(said, agent.clock(), agent.zone) if safe else None
+    if not day:
         return None
-    agent._appointment = {"event": event, "at": agent.clock()}
+    agent._appointment = {"day": day, "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
+    return {"text": f"What time {which_day(day['day'], agent.clock(), agent.zone, day['part'])}?", "asked": True}
+
+
+def _hold(agent, event):
+    agent._appointment = {"event": event, "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
     return {"text": f"{said_back(event, agent.zone)}. Put it on your calendar?", "asked": True}

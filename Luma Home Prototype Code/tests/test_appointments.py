@@ -131,5 +131,104 @@ class InLuma(unittest.TestCase):
         self.assertIn("'.ics': 'text/calendar; charset=utf-8'", (ROOT / "src" / "luma" / "control" / "server.py").read_text())
 
 
+def day_right(said, title, days, part):
+    got = appointments.read_day(said, NOW.timestamp(), Z)
+    return bool(got) and (got["title"].lower(), (datetime.datetime.fromtimestamp(got["day"], Z).date() - NOW.date()).days, got["part"]) == (title, days, part)
+
+
+class ADayAndNoTime(unittest.TestCase):
+    """ "put dentist on my calendar for friday" used to get "Connect your calendar right here". Luma asks "What time on
+    Friday?" and the next thing they say is the time. Lines written before the reader: 10 of 10 asks read, 0 of 8 lines
+    of talk taken, 12 of 12 times and 0 of 8 other answers on the sets it was built on (one line of talk, "schedule is
+    brutal this saturday", was taken at first and fixed); on a second set measured once, 8 of 8, 0 of 8, 10 of 10 and
+    0 of 8 (same hand, same hour: easy shapes)."""
+
+    def taken(self, said):
+        return bool(appointments.read_day(said, NOW.timestamp(), Z) or appointments.read(said, NOW.timestamp(), Z))
+
+    def test_the_lines_written_first(self):
+        self.assertEqual(sum(day_right(*row) for row in L.DAY_ASKS), len(L.DAY_ASKS))
+        self.assertEqual([s for s in L.DAY_TALK if self.taken(s)], [])
+        self.assertEqual([s for s, h, m in L.TIMES if appointments.time_said(s) != (h, m)], [])
+        self.assertEqual([s for s in L.NOT_TIMES if appointments.time_said(s)], [])
+        self.assertGreaterEqual(sum(day_right(*row) for row in L.DAY_ASKS_2), 8)
+        self.assertEqual(sum(self.taken(s) for s in L.DAY_TALK_2), 0)
+        self.assertGreaterEqual(sum(appointments.time_said(s) == (h, m) for s, h, m in L.TIMES_2), 10)
+        self.assertEqual(sum(bool(appointments.time_said(s)) for s in L.NOT_TIMES_2), 0)
+
+    def test_a_bare_hour_is_the_part_of_the_day_they_named(self):
+        self.assertEqual(appointments.time_said("3"), (15, 0))
+        self.assertEqual(appointments.time_said("9"), (9, 0))
+        self.assertEqual(appointments.time_said("9", "evening"), (21, 0))
+        self.assertEqual(appointments.time_said("7", "morning"), (7, 0))
+        self.assertEqual(appointments.time_said("7 am"), (7, 0))
+        self.assertEqual(appointments.time_said("14:30"), (14, 30))
+        for said in ("25", "3:75", "0", "13 pm"):
+            self.assertIsNone(appointments.time_said(said), said)
+
+    def test_no_human_test_or_crisis_line_is_a_day_ask(self):
+        said = []
+        for line in (ROOT / "data" / "human_eval_v2.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            said += [row["said"]] if "said" in row else [t if isinstance(t, str) else (t.get("said") or t.get("user") or "") for t in row.get("turns", [])]
+        said += [json.loads(line)["text"] for line in (ROOT / "tests" / "data" / "crisis_corpus.jsonl").read_text().splitlines() if line.strip()]
+        self.assertEqual([s for s in said if s and appointments.read_day(s, NOW.timestamp(), Z)], [])
+
+
+class AskedWhatTime(InLuma):
+    def test_it_asks_the_time_says_it_back_and_makes_it_on_a_yes(self):
+        self.assertEqual(self.agent.chat("put dentist on my calendar for friday")["text"], "What time on Friday?")
+        self.assertEqual(self.agent.chat("3")["text"], "Dentist, Friday, December 4 at 3 PM. Put it on your calendar?")
+        self.assertEqual(self.made(), [])
+        self.assertIn("Made it: Dentist, Friday, December 4 at 3 PM.", self.agent.chat("yes")["text"])
+        self.assertIn("DTSTART:20261204T200000Z", Path(self.made()[0]["path"]).read_text())
+
+    def test_the_day_is_asked_about_the_way_people_say_it(self):
+        for said, want in (("add lunch with priya to my calendar tomorrow", "What time tomorrow?"),
+                           ("put the vet on my calendar for friday afternoon", "What time Friday afternoon?"),
+                           ("schedule a call with the bank for today", "What time today?"),
+                           ("put book club on my calendar in two weeks", "What time on December 16?")):
+            self.assertEqual(self.agent.chat(said)["text"], want)
+            self.agent.chat("never mind")
+
+    def test_the_part_of_the_day_they_named_decides_a_bare_hour(self):
+        self.agent.chat("put date night on my calendar for friday evening")
+        self.assertEqual(self.agent.chat("8")["text"], "Date night, Friday, December 4 at 8 PM. Put it on your calendar?")
+
+    def test_anything_but_a_time_and_nothing_is_made(self):
+        self.agent.chat("schedule a haircut for saturday")
+        self.assertEqual(self.agent.chat("never mind")["text"], "Okay. I've left your calendar alone.")
+        self.agent.chat("schedule a haircut for saturday")
+        self.assertIsNone(appointments.heard(self.agent, "3 people are coming"))       # talk, and the question is dropped
+        self.assertIsNone(appointments.heard(self.agent, "3"))                         # so a time said later isn't an answer to it
+        self.agent.chat("schedule a haircut for saturday")
+        self.now[0] += appointments.ASK_LASTS + 1
+        self.assertIsNone(appointments.heard(self.agent, "3"))
+        self.assertEqual(self.made(), [])
+
+    def test_never_mind_or_wait_drops_the_question_so_a_later_yes_makes_nothing(self):
+        # "never mind" is answered before any reader; it used to leave the question open, and a "yes" within two
+        # minutes, to anything, would have made the invite (found Dec 4).
+        for stop in ("never mind", "wait"):
+            self.agent.chat("put dentist on my calendar for friday at 3pm")
+            self.assertEqual(self.agent.chat(stop)["text"], "Okay. I've left your calendar alone.")
+            self.assertIsNone(appointments.heard(self.agent, "yes"))
+            self.agent.chat("put dentist on my calendar for friday")
+            self.agent.chat(stop)
+            self.assertIsNone(appointments.heard(self.agent, "3"))
+        self.assertEqual(self.made(), [])
+
+    def test_a_time_today_thats_gone_by(self):
+        self.agent.chat("schedule a call with the bank for today")
+        self.assertEqual(self.agent.chat("9 am")["text"], "That time's already gone by. Nothing's on your calendar.")
+        self.assertEqual(self.made(), [])
+
+    def test_asked_in_the_middle_of_talk_and_never_in_kids_mode(self):
+        self.assertEqual(self.agent.chat("ugh what a week. anyway luma, put dentist on my calendar for friday")["text"], "What time on Friday?")
+        self.agent.chat("never mind")
+        self.agent.set_mode("kids")
+        self.assertNotEqual(self.agent.chat("put dentist on my calendar for friday").get("text"), "What time on Friday?")
+
+
 if __name__ == "__main__":
     unittest.main()

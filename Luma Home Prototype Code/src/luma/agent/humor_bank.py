@@ -118,7 +118,7 @@ BANK = {
         ("obs", "Your mom has two voices: her real one, and the angel she becomes the second the phone rings."),
         ("esc", "Dad will drive forty minutes to save three cents a gallon and talk about it for the rest of the year."),
         ("three", "Things mom keeps forever: the good plates, the gift bags, and receipts from a store that closed in 1997."),
-        ("act", "Grandma: \"You've gotten so big!\" Grandma, I'm thirty-four."),
+        ("act", "Grandmas look at a thirty-four-year-old and say, \"You've gotten so big!\""),
         ("obs", "The family bag of bags under the kitchen sink is the most organized thing in the whole house."),
         ("roast", "You said you'd call your mom back \"in five.\" She's on her third voicemail, and the tone is changing."),
         ("cmp", "A family road trip is a group project where the car is the classroom and nobody gets a grade."),

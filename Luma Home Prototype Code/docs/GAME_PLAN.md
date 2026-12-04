@@ -647,6 +647,23 @@ on day 1 and run alongside everything else:
     was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
     calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
     handed the story as well as the ask. They read the ask now; a test holds it.
+  - **A yes answers the question Luma just asked, and nothing else (a hole found by trying, and closed).** "send a
+    note to mom's home: landed safe" → "Send it?" → "never mind" → "yes" (to anything, within two minutes) sent the
+    note to the other home. "never mind" is answered before the readers are reached, so the question stayed open.
+    The same late yes made a calendar invite, turned a boyfriend into an ex in memory ("is Caden your ex now?"),
+    and kept a wish about how to be met; and a "no" to any question Luma asked within a week threw away the
+    answers from the order form (a "yes" after "are you safe right now?" brought them in, with "Good to meet you
+    properly"). Now every such question holds the turn it was asked on, and only the very next thing they say can
+    answer it; "never mind" drops it and says so; the phone's buttons still answer the welcome question. A test
+    for each shows the old behaviour is gone. This was in what was pushed on Dec 3 and this morning.
+  - **An appointment with a day and no time.** "put dentist on my calendar for friday" used to get "Connect your
+    calendar right here". Luma asks "What time on Friday?", takes "3" or "around 2:30" or "ten thirty" as the
+    time, and says the whole thing back before making it. Lines written first: 10 of 10 asks, 0 of 8 lines of talk
+    (one was taken at first, "schedule is brutal this saturday", and fixed), 12 of 12 times; on a second set
+    measured once, 8 of 8, 0 of 8 and 10 of 10 (same hand, same hour).
+  - **The full suite on this morning's push (75c9475): 2,640 passed, 15 failed: the 14 known and one of mine.** The
+    new guard against Luma giving itself an age read one of Luma's own jokes ("Grandma, I'm thirty-four"), and the
+    test that no joke in the bank invents a family or a body said so. The joke is told another way now.
   - **"Very fast conversation": what could be measured here.** Luma's own layer (every reader, the small models, the
     store) on thirty ordinary turns with no brain: 20 ms a turn at the middle, 241 ms at the slowest (the first
     timer), on this cloud machine while the test suite was running beside it (`scripts/own_layer_speed.py`). So the

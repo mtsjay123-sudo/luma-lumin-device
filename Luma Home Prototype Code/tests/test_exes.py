@@ -72,6 +72,18 @@ class InLuma(unittest.TestCase):
     def closed(self):
         return [e["topic"] for e in rapport._clean(self.store.setting(rapport.KEY))["easy"]]
 
+    def test_a_yes_said_later_to_something_else_never_makes_someone_an_ex(self):
+        # Found Dec 4: "never mind" is answered before this reader is reached, and the question stayed open, so a
+        # "yes" to whatever came next rewrote the card: "Caden used to be my boyfriend".
+        self.say("my boyfriend Caden is taking me to dinner friday")
+        self.assertIn("is Caden your ex now?", self.say("please don't bring up my ex again"))
+        self.say("never mind")
+        self.assertNotEqual(self.say("yes"), "Got it. I've noted that, and I won't bring them up.")
+        cards = self.cards()
+        self.assertIn("My boyfriend's name is Caden", cards)
+        self.assertNotIn("Caden used to be my boyfriend", cards)
+        self.assertFalse([c for c in cards if c.startswith("My ex is")])
+
     def test_the_owners_example_the_boyfriend_said_in_passing_is_the_ex_now(self):
         self.say("my boyfriend Caden is taking me to dinner friday")
         self.assertIn("My boyfriend's name is Caden", self.cards())
