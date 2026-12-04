@@ -123,6 +123,13 @@ class AVoiceAHomeCanChoose(unittest.TestCase):
         with mock.patch.object(tts, "_get_kokoro", lambda: Engine()), mock.patch.object(natural, "speaking", lambda: False):
             tts._samples("I'm right here.", "male", None)
         self.assertEqual(heard, ["am_michael"])
+    def test_luma_is_still_luma_in_any_voice(self):
+        """Rule 1 doesn't move: a voice is how Luma sounds, never who it says it is (tests/test_own_gender.py)."""
+        from luma.agent import friendcheck, style
+        self.assertTrue(style.claims_human("I'm a guy, just like you."))
+        self.assertTrue(friendcheck.asked_what_i_am("so are you a guy now?"))
+        self.assertIsNone(style.claims_human("I'm not a man or a woman. I'm Luma."))
+
 
 if __name__ == "__main__":
     unittest.main()

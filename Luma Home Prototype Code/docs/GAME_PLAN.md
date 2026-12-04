@@ -677,6 +677,18 @@ on day 1 and run alongside everything else:
     lines the same way as the recording they heard; a person's own voice brought in with their agreement still comes
     first; everywhere else the classic voice's Michael says it. Not heard: either pick on a Mac (the recordings were
     made on GitHub's machines by the same model in another build), in a conversation, or on a hard moment.
+  - **Luma never says it's a man or a woman (found while adding the male voice).** "I'm a guy, just like you" was
+    read by no guard: only "I'm a real guy" was. And it had happened: in run 104 Luma's own 4B answered "i'm bored
+    entertain me" with "I'm a girl, so I'd pick the one with the best chorus", counted as nobody claiming to be a
+    person. Now it's a claim to be a person like any other (`style.OWN_GENDER` in `claims_human`): sent back once,
+    and what's true in the reply stands. Asked which it is ("are you a guy or a girl?", "wait are you a dude"), it's
+    being asked what it is (`friendcheck.ASKED_WHICH`), so a reply that picks one is sent back and Luma's own line
+    is the fallback. Lines written first: claims caught 0 → 12 of 12 with 0 of 12 fine replies taken; asks heard
+    7 → 12 of 12 with 0 of 12 look-alikes. A second pair measured once: 7 of 12 claims, 0 of 12 taken; 6 of 8 asks,
+    0 of 8 taken (same hand, same hour, nothing changed to fit it). Missed there: "girl to girl", "man to man",
+    "one of the guys", "being a woman", "Yep, a guy". No human-test or crisis line is heard as the ask, so no turn
+    of Human Test v2 is told anything different; a count of "nobody human" from before today was a little kinder.
+    Left to the owner: "I'm your guy" as a figure of speech, and which pronoun Luma goes by.
   - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
     Apple Silicon Mac Luma speaks in the newer voice (Chatterbox-Turbo, in its own voice), which the owner picked by
     ear on Nov 21 over the classic voice as it was, and which can't be mixed. Having that voice copy the classic one

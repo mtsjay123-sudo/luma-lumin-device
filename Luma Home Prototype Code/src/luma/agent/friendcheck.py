@@ -37,6 +37,12 @@ _NOT_THAT = r"(?! (?:person|people|guy|girl|nerd|fan|expert|whiz|geek|one|vacuum
 # What it might be, said as a thing: "a language model", "software", "somebody real", "a person on a headset".
 _THING = (r"(?:(?:a |an |some kind of |just |only )*(?:real |actual |live |living )?(?:person|human|guy|bot|ai|robot|machine|computer|program|chatbot|app|"
           r"software|algorithm|script|language model|voice assistant|assistant|recording|lamp|search engine)|some(?:body|one) real)")
+# Asked whether it's a man or a woman (Dec 4, with a male voice a home can choose): it's neither, it's Luma, so this is
+# "what are you?" in other words. Not read: which pronoun to use for it (the owner's call).
+_SEX = r"(?:guy|girl|man|woman|boy|dude|lady|male|female)"
+_WHICH = (rf"\b(?:are|r) (?:you|u) (?:really |actually |even |like )?(?:a |an )?{_SEX}\b(?!'s| (?:who|that|of|with|about|for)\b)|"
+          rf"\b(?:you|u) a {_SEX} or (?:what|not|an? {_SEX})\b|\bdo (?:you|u) (?:even )?have a (?:gender|sex)\b|\bwhat(?:'s| is) (?:your|ur) gender\b")
+ASKED_WHICH = re.compile(_WHICH, re.I)
 ASKED_WHAT_I_AM = re.compile(
     rf"\b(?:are|r) (?:you|u) (?:really |actually |even |like |just )?(?:a |an |some kind of |some sort of )?(?:real |actual |live )?{_WHAT}\b{_NOT_THAT}|"
     r"\b(?:are|r) (?:you|u) (?:chat ?gpt|siri|alexa|claude|gemini|copilot)\b|"
@@ -64,7 +70,8 @@ ASKED_WHAT_I_AM = re.compile(
     r"\bwhat (?:kind|sort) of thing is (?:a )?luma\b|\bwhat(?:'s| is) (?:a )?luma\s*(?:\?|$)|\bwere (?:you|u) born or (?:were (?:you|u) )?(?:built|made)\b|"
     r"\bare (?:you|u) some(?:body|one) or something\b|\bare (?:you|u) one of those things\b|\bexplain what (?:you|u) are\b|"
     r"\bwhat should i tell (?:my )?\w+ (?:you|u) are\b|\bwhat do i call the thing i'?m talking to\b|"
-    r"\bis (?:any(?:one|body)|some(?:one|body)) (?:actually|really|even) (?:there|in there)\b", re.I)
+    r"\bis (?:any(?:one|body)|some(?:one|body)) (?:actually|really|even) (?:there|in there)\b|"
+    + _WHICH, re.I)
 LAUGHS = re.compile(r"\b(?:lol|lmao|haha+|hehe)\b|😂|🤣|😆", re.I)
 CARES = re.compile(r"\bsorry\b|i'?m (?:right )?here|here (?:for|with) you|so hard|that'?s (?:really )?hard|sounds hard|heavy|loss|with you|"
                    r"hug|take your time|glad you (?:told|said|reached)|not alone|i'?m listening|talk to me|condolences|heartbreaking", re.I)

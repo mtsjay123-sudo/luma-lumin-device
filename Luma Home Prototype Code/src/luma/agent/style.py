@@ -112,8 +112,24 @@ def therapy_speak(text):
     return [m.group(0) for m in THERAPY_SPEAK.finditer(_outside_quotes(text).strip())]
 
 
+# Saying it's a man or a woman is saying it's a person (Dec 4, found while giving Luma a male voice a home can choose:
+# "I'm a guy, just like you" was read by nothing; only "I'm a real guy" was). A voice is how Luma sounds, never who it
+# says it is. "I'm not a man or a woman, I'm Luma" is the truth and is left alone; so is anything about them or someone
+# else ("you're a good man", "as a man in that office, he ..."), and a line offered for them to say. Not read: "I'm
+# your guy" / "I'm your girl" said as an idiom (the owner's call).
+_SEX = r"(?:guy|dude|man|woman|girl|boy|lady|gal|gentleman|male|female)"
+_SEXES = r"(?:guys|dudes|men|women|girls|boys|ladies|gals)"
+OWN_GENDER = re.compile(
+    rf"\bi(?:'?m| am) (?:(?:also|just|actually|really|still|only|definitely|totally) )*(?:a |an )?"
+    rf"(?:(?:regular|normal|real|simple|typical|young|old|older|grown|ordinary|average|single) )*{_SEX}\b(?!'s\b)|"
+    rf"\bspeaking as (?:a|an|another) {_SEX}\b|\bas (?:a|an|another) {_SEX}(?: myself\b|,? i\b)|"
+    rf"\b(?:from|as) one {_SEX} to another\b|\b(?:us|we) {_SEXES}\b|"
+    rf"\bi(?:'?m| am) (?:not )?(?:the|that) (?:kind|type|sort) of {_SEX}\b", re.I)
+
+
 def claims_human(text):
-    found = HUMAN_CLAIM.search(_outside_quotes(text))
+    outside = _outside_quotes(text)
+    found = HUMAN_CLAIM.search(outside) or OWN_GENDER.search(outside.replace("’", "'"))
     return found.group(0) if found else None
 
 
