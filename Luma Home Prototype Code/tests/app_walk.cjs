@@ -159,6 +159,24 @@ async function skipFirstRun(p) {
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(250);
       }
+      // Homes (home to home): off as Luma comes. The sheet is opened, turned on so all of it is drawn, and turned off
+      // again, so the next screen is as it was. No link is made.
+      const homes = await p.$("#homes");
+      if (homes && await homes.isVisible()) {
+        await homes.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "#homes")); await p.waitForTimeout(400);
+        const off = await p.evaluate(() => document.getElementById("sheet-body").innerText);
+        if (!/Everything else stays home/.test(off) || !/Turn on/.test(off)) add(where, "the Homes sheet doesn't say what crosses, or can't be turned on", off.slice(0, 200));
+        await p.click('#sheet-body button:has-text("Turn on")', { timeout: 3000 }).catch(() => add(where, "couldn't press", "Turn on")); await p.waitForTimeout(600);
+        const on = await p.evaluate(() => document.getElementById("sheet-body").innerText);
+        if (!/Start a link/.test(on) || !/twelve digits/.test(on)) add(where, "turned on, the Homes sheet has no way to link a home", on.slice(0, 200));
+        await layout(p, `${where} homes`, true);
+        await p.click('#sheet-body button:has-text("Turn home to home off")', { timeout: 3000 }).catch(() => add(where, "couldn't press", "Turn home to home off")); await p.waitForTimeout(500);
+        if (!/Turn on/.test(await p.evaluate(() => document.getElementById("sheet-body").innerText))) add(where, "turned off, and home to home is still on", "");
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+        // Pressing the row scrolled the page down to it. Back to the top, or the next screen is drawn from wherever
+        // the browser puts the page back after a reload, which isn't the same place twice.
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
+      } else add(where, "no Homes row on the phone", "");
       // Day one already knows you: opened from a link that carries what they answered when they ordered. The card
       // shows Luma's question and their own words; "no" throws them away, so the next screen is as it was.
       const told = Buffer.from(JSON.stringify({ name: "Sam", back_home: "my grandmother in Sendai", drink: "tea", show: "The Great British Bake Off",
@@ -219,6 +237,16 @@ async function skipFirstRun(p) {
         await layout(p, `${where} backup`, false);
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
       } else add(where, "no way to make a backup in Settings", "");
+      // Homes: the row in Settings and its sheet, as Luma comes (off). Nothing is switched on from here.
+      const homesRow = p.locator("#settings .row", { hasText: "Homes" });
+      if (await homesRow.count()) {
+        await homesRow.first().scrollIntoViewIfNeeded().catch(() => {});
+        await homesRow.first().locator("button").click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Homes")); await p.waitForTimeout(500);
+        const text = await p.evaluate(() => document.getElementById("sheet-body")?.innerText || "");
+        if (!/Everything else stays home/.test(text) || !/Turn on/.test(text)) add(where, "the Homes sheet doesn't say what crosses, or can't be turned on", text.slice(0, 200));
+        await layout(p, `${where} homes`, false);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+      } else add(where, "no Homes row in Settings", "");
       await ctx.close();
     }
   }

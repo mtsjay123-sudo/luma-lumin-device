@@ -254,6 +254,13 @@ main > .panel:first-of-type { margin-top: 2px; }
 .sheet .yes-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass-2); }
 .sheet .yes-list small { display: block; color: var(--ink-2); }
 .sheet h4 { margin: 18px 0 8px; font-size: 15px; }
+.sheet .yes-list > li > .pill { flex: none; white-space: nowrap; }
+.sheet .homes-list li { flex-direction: column; align-items: stretch; }
+.sheet .kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet .copybox { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass-2); }
+.sheet .copy-text { margin: 0; max-height: 6.2em; overflow: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); overflow-wrap: anywhere; user-select: all; }
+.sheet .copybox .pill { justify-self: start; }
+.sheet .homes-code { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .sheet .lock { display: grid; gap: 14px; }
 .sheet .lock label { display: grid; gap: 6px; font-size: 14px; color: var(--muted, inherit); }
 .sheet .lock input, .sheet .lock select { width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass-2); color: var(--ink); font: inherit; font-size: 16px; padding: 0 14px; }

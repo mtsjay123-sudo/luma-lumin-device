@@ -84,10 +84,14 @@ real code) and the relay's own `tests/luma-homes.test.mjs` (5):
   code on one machine (`tests/test_homes_relay.py`, and the relay's own `tests/luma-homes.test.mjs`). What's left is
   the owner's: one table in the database (`supabase/migrations/20261203120000_luma_home_to_home.sql`) and a deploy.
   Until then no two lamps have exchanged a note.
-- **No screen.** The route the apps will call is built and tested with two Lumas behind two servers (`/api/homes`:
-  switch it on or off, make an invite, type the other owner's code, say what may leave, end a link; a key is never
-  sent back, and a stranger on the Wi-Fi or kids mode gets nothing). The "Homes" row itself, in the phone and the
-  computer app, isn't drawn yet.
+- **The screen is drawn (Dec 4), and has only been used in a test browser.** Both apps have a "Homes" row: on the
+  phone under Passcode, on the computer in Settings. It says whether home to home is on, who's linked and how many
+  things have come in (never a key, never what a note says). Its sheet turns it on or off, makes an invite and shows
+  the twelve digits to read out loud, takes an invite and the digits and gives back the answer, shows what's
+  arrived, says for each linked home which of the two kinds may leave this one, and ends a link after asking once.
+  Nothing on it sends a note: that's asked of Luma out loud. The route under it is `/api/homes` (a key is never sent
+  back, and a stranger on the Wi-Fi or kids mode gets nothing). The app walk opens the sheet on every phone and
+  computer size, light and dark. No two people have linked two homes with it.
 - **Nobody outside has read the design.** It uses the same primitives as the update signer (Ed25519, X25519,
   ChaCha20-Poly1305, scrypt, from the `cryptography` package, Apache-2.0/BSD). That isn't the same as a review. Known
   limits: a home that loses its store loses its links (by design); there's no forward secrecy beyond a fresh key for

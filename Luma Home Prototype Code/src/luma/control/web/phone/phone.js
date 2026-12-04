@@ -341,6 +341,15 @@
     $("lock-sub").textContent = !me.passcode ? "None. Anyone in the room can talk to Luma." + (me.greeting ? ` It greets you with “${me.greeting}”.` : "")
       : lockState.locked ? "Locked. At home it's small talk until it hears your passcode." : "Unlocked. Luma knows it's you.";
     $("lock").textContent = me.passcode ? "Change" : "Set up";
+    // Home to home (luma.agent.homes): this Luma linked with one other home, by its two owners. Off until they turn it on.
+    const hh = dev.homes;
+    $("homes-row").hidden = !hh;
+    if (hh) {
+      const names = hh.linked || [];
+      $("homes-sub").textContent = !hh.on ? "Off. Link this Luma with another home you trust."
+        : (names.length ? `Linked with ${names.length === 1 ? names[0] : names.length + " homes"}.` : "On. No home linked yet.")
+          + (hh.waiting ? ` ${hh.waiting} thing${hh.waiting === 1 ? " has" : "s have"} come in.` : "");
+    }
     $("brain").textContent = dev.brain || "Starting up";
     // Luma Plus's Super Intelligence, for someone who has it. From the phone it can be turned off, never on: the yes
     // screen (what leaves your home, where it goes, what's kept) is shown by Luma on the computer.
@@ -649,6 +658,113 @@
       "Kept, sealed at home. Luma types it only on that site."));
     actions.append(add); wrap.append(actions);
   }
+  // Home to home. Two owners link their two Lumas: one makes an invite and reads twelve digits out loud, the other types
+  // them in and sends an answer back. Only two kinds of thing can cross, each off until the owner of the home it leaves
+  // says yes here. Nothing on this sheet sends a note: that's asked of Luma out loud.
+  const KIND_WORDS = { note: "Notes you ask Luma to pass", free: "“I'm free to talk”" };
+  function copyBox(label, text) {
+    const box = el("div", "copybox"), words = el("p", "copy-text", text), copy = el("button", "pill", "Copy");
+    words.setAttribute("aria-label", label);
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(words); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); copy.textContent = "Selected"; }
+    });
+    box.append(words, copy);
+    return box;
+  }
+  async function openHomes(made) {
+    const wrap = el("div", "lock");
+    openSheet("Homes", wrap);
+    let page;
+    try { page = (await api("/api/homes")).homes; } catch (e) { wrap.append(el("p", "hint", e.message)); return; }
+    const send = async (body, done) => {
+      try { const r = await api("/api/homes", body); if (done) toast(done); openHomes(r.made); refresh(); }
+      catch (e) { toast(e.message); }
+    };
+    wrap.append(el("p", "hint", "Your Luma and one in another home, linked by the two of you. Only a note you ask Luma to pass, or “I'm free to talk”, can cross. Everything else stays home."));
+    if (!page.on) {
+      const actions = el("div", "actions"), on = el("button", "pill primary", "Turn on");
+      on.type = "button";
+      on.addEventListener("click", () => send({ action: "on" }, "On. Now link a home."), { once: true });
+      actions.append(on); wrap.append(actions);
+      return;
+    }
+    if (page.waiting.length) {
+      wrap.append(el("h4", null, "Arrived"));
+      const came = el("ul", "yes-list");
+      for (const w of page.waiting) {
+        const li = el("li"), got = el("button", "pill", "Got it");
+        got.type = "button";
+        got.addEventListener("click", () => send({ action: "shown", id: w.id }), { once: true });
+        li.append(el("span", null, w.line), got); came.append(li);
+      }
+      wrap.append(came);
+    }
+    const linked = page.homes.filter((h) => !h.ended);
+    wrap.append(el("h4", null, "Linked"));
+    const list = el("ul", "yes-list homes-list");
+    for (const h of linked) {
+      const li = el("li"), text = el("span"), kinds = el("div", "kinds");
+      text.append(el("b", null, h.name), el("small", null, "What may leave your home for theirs:"));
+      for (const kind of page.kinds) {
+        const may = h.may_send.includes(kind), sw = el("button", "pill" + (may ? " primary" : ""), `${KIND_WORDS[kind] || kind}: ${may ? "yes" : "no"}`);
+        sw.type = "button"; sw.setAttribute("aria-pressed", String(may));
+        sw.addEventListener("click", () => send({ action: "allow", id: h.id, kind, yes: !may }, may ? "Stopped." : "Allowed. Ask Luma out loud when you want one sent."), { once: true });
+        kinds.append(sw);
+      }
+      const end = el("button", "pill danger", "End link");
+      end.type = "button";
+      end.addEventListener("click", () => {
+        const sure = el("button", "pill danger", `Yes, end the link with ${h.name}`), keep = el("button", "pill", "Keep it");
+        sure.type = keep.type = "button";
+        sure.addEventListener("click", () => send({ action: "unlink", id: h.id }, "Ended. Nothing more can cross."), { once: true });
+        keep.addEventListener("click", () => openHomes());
+        kinds.replaceChildren(el("p", "confirm", "End it? Their Luma is told once, and nothing more can cross either way."), keep, sure);
+      });
+      kinds.append(end);
+      li.append(text, kinds); list.append(li);
+    }
+    if (!linked.length) list.append(el("li", null, "No home yet. Start a link below, or type in an invite you were sent."));
+    wrap.append(list);
+    const field = (label, placeholder, into) => {
+      const l = el("label", null, label), i = el("input");
+      i.type = "text"; i.placeholder = placeholder; i.maxLength = 4000; i.autocomplete = "off"; i.autocapitalize = "off"; i.spellcheck = false;
+      l.append(i); (into || wrap).append(l); return i;
+    };
+    wrap.append(el("h4", null, "Start a link"));
+    if (made && made.invite) {
+      wrap.append(el("p", "hint", "Send them this invite any way you like."), copyBox("The invite", made.invite),
+        el("p", "hint", "Then read them these twelve digits yourself, out loud. Never send the digits with the invite."), el("p", "homes-code", made.code),
+        el("p", "hint", "They'll send an answer back. It's good for fifteen minutes."));
+    } else {
+      const ours = field("Your home's name, as they'll see it", "Dana's home");
+      const actions = el("div", "actions"), start = el("button", "pill primary", "Make an invite");
+      start.type = "button";
+      start.addEventListener("click", () => send({ action: "invite", name: ours.value.trim() }));
+      actions.append(start); wrap.append(actions);
+    }
+    const answer = field("Their answer", "Paste what they sent back");
+    const done = el("div", "actions"), finish = el("button", "pill", "Finish the link");
+    finish.type = "button";
+    finish.addEventListener("click", () => send({ action: "finish", answer: answer.value.trim() }, "Linked."));
+    done.append(finish); wrap.append(done);
+    wrap.append(el("h4", null, "You were sent an invite"));
+    if (made && made.answer) {
+      wrap.append(el("p", "hint", "Linked on your side. Send them this answer and it's linked on theirs."), copyBox("Your answer", made.answer));
+    } else {
+      const got = field("Their invite", "Paste the invite"), code = field("The twelve digits they read to you", "0000 0000 0000"), name = field("Your home's name, as they'll see it", "Dana's home");
+      code.inputMode = "numeric";
+      const actions = el("div", "actions"), accept = el("button", "pill primary", "Link");
+      accept.type = "button";
+      accept.addEventListener("click", () => send({ action: "accept", invite: got.value.trim(), code: code.value.trim(), name: name.value.trim() }));
+      actions.append(accept); wrap.append(actions);
+    }
+    const last = el("div", "actions"), off = el("button", "pill", "Turn home to home off");
+    off.type = "button";
+    off.addEventListener("click", () => send({ action: "off" }, "Off. Nothing crosses while it's off."), { once: true });
+    last.append(off); wrap.append(last);
+  }
   // The passcode sheet. The phrase is typed here so they can see it; Luma keeps only a scrambled form and never sends it back.
   var lockState = { people: [] };   // var: the page is drawn before this line is reached
   function openLock() {
@@ -777,6 +893,7 @@
   });
   $("lock").addEventListener("click", openLock);
   $("yes").addEventListener("click", openYes);
+  $("homes").addEventListener("click", () => openHomes());
   $("yes-confirm").addEventListener("click", async () => {
     try { const r = await api("/api/yes", { action: "confirm", id: $("yes-card").dataset.id }); toast((r.done && r.done.text) || "Done."); refresh(); }
     catch (e) { toast(e.message); refresh(); }

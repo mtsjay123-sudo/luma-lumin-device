@@ -1,7 +1,9 @@
 """A voice made in code (luma.audio.tts.MIXES): a weighted mix of the classic voice's own voices. Tested with a stand-in
-engine; nothing has been heard. The candidates are rendered on GitHub (voice-audition.yml) for the owner's ear."""
+engine. The candidates are rendered on GitHub (voice-audition.yml); the owner heard them blind on Dec 4 and chose dusk,
+which is what Luma's own voice is said in now (tts.CHOSEN_MIX)."""
 import importlib.util
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -56,11 +58,49 @@ class AMixedVoice(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no voice called bf_emma"):
             tts.blended(Stand(), {"af_heart": 0.5, "bf_emma": 0.5})
 
-    def test_luma_speaks_as_it_did_unless_a_mix_is_named(self):
-        source = (ROOT / "src" / "luma" / "audio" / "tts.py").read_text()
-        self.assertIn('os.environ.get("LUMA_VOICE_MIX", "")', source)
-        self.assertNotIn("LUMA_VOICE_MIX", os.environ)                   # as Luma comes: not set
-        self.assertEqual(tts.VOICE_PROFILES["luma"]["voice"], "af_heart")
+    def spoken_in(self, voice="luma", mix=None, rows=None):
+        """What the engine is handed when Luma says a line: a voice's name, or the mixed rows themselves."""
+        class Engine(Stand):
+            used = []
+
+            def create(self, words, voice, speed, lang):
+                self.used.append(voice)
+                return np.zeros(2400, dtype=np.float32) + 0.01, 24000
+        engine = Engine()
+        engine.rows = rows or {**Stand.rows, **{n: np.full((4, 1, 8), 2.0, dtype=np.float32) for parts in tts.MIXES.values() for n in parts if n not in Stand.rows}}
+        env = {k: v for k, v in os.environ.items() if k != "LUMA_VOICE_MIX"}
+        if mix is not None:
+            env["LUMA_VOICE_MIX"] = mix
+        with mock.patch.object(tts, "_get_kokoro", lambda: engine), mock.patch.dict(os.environ, env, clear=True), tempfile.TemporaryDirectory() as temp:
+            tts.synthesize("Hey. It's good to hear you.", str(Path(temp) / "said.wav"), voice=voice)
+        return engine, engine.used[0]
+
+    def test_luma_speaks_in_the_voice_the_owner_picked_by_ear(self):
+        # Dec 4: the classic voice and the four mixes, heard blind as A to E. They chose D, which was dusk.
+        self.assertEqual(tts.CHOSEN_MIX, "dusk")
+        engine, used = self.spoken_in()
+        self.assertIsInstance(used, np.ndarray)
+        self.assertTrue(np.allclose(used, tts.blended(engine, tts.MIXES["dusk"])))
+        self.assertEqual(tts.VOICE_PROFILES["luma"]["voice"], "af_heart")   # what dusk is mostly made of, and what "none" goes back to
+
+    def test_the_classic_voice_as_it_was_is_one_word_away(self):
+        for word in ("none", "off", "classic"):
+            self.assertEqual(self.spoken_in(mix=word)[1], "af_heart", word)
+
+    def test_another_mix_can_still_be_named_or_spelled(self):
+        engine, used = self.spoken_in(mix="ember")
+        self.assertTrue(np.allclose(used, tts.blended(engine, tts.MIXES["ember"])))
+        engine, used = self.spoken_in(mix="af_heart=0.5,af_bella=0.5")
+        self.assertTrue(np.allclose(used, tts.blended(engine, {"af_heart": 0.5, "af_bella": 0.5})))
+
+    def test_the_other_voices_they_can_choose_in_the_app_are_left_alone(self):
+        self.assertEqual(self.spoken_in(voice="soft")[1], "af_bella")
+        self.assertEqual(self.spoken_in(voice="grounded")[1], "am_fenrir")
+
+    def test_a_voice_file_without_one_of_its_voices_and_luma_still_speaks(self):
+        without = {"af_heart": Stand.rows["af_heart"]}                   # no Fenrir in this file
+        self.assertEqual(self.spoken_in(rows=without)[1], "af_heart")
+        self.assertEqual(self.spoken_in(mix="nonsense", rows=without)[1], "af_heart")
 
     def test_the_audition_renders_every_candidate(self):
         spec = importlib.util.spec_from_file_location("voice_audition", ROOT / "scripts" / "voice_audition.py")

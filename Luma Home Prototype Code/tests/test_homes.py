@@ -367,6 +367,30 @@ class FromTheApps(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, json.loads(error.read() or b"{}")
 
+    def test_the_row_in_the_apps_is_told_whether_its_on_who_is_linked_and_a_count_never_a_key_or_a_note(self):
+        from luma.control import today
+        maya, mom = self.homes["maya"][0], self.homes["mom"][0]
+        self.assertEqual(today._homes(maya), {"on": False, "linked": [], "waiting": 0})          # as Luma comes
+        for who in ("maya", "mom"):
+            self.call(who, {"action": "on"})
+        made = self.call("maya", {"action": "invite", "name": "Maya's home"})[1]["made"]
+        answer = self.call("mom", {"action": "accept", "invite": made["invite"], "code": made["code"], "name": "Mom's home"})[1]["made"]["answer"]
+        self.call("maya", {"action": "finish", "answer": answer})
+        to_maya = homes.view(mom)["homes"][0]["id"]
+        homes.allow(mom, to_maya, "note", True)
+        homes.send(mom, to_maya, "note", "call me when you're up, sweetheart")
+        homes.Relay().carry(mom, maya)
+        row = today._homes(maya)
+        self.assertEqual(row, {"on": True, "linked": ["Mom's home"], "waiting": 1})
+        told = json.dumps(today.payload(maya))
+        self.assertIn('"homes"', told)
+        self.assertNotIn("sweetheart", told)                     # what a note says is read in the sheet, never in the summary
+        for secret in (maya.store.get("home", "self") or {}).values():
+            if isinstance(secret, str) and len(secret) > 20:
+                self.assertNotIn(secret, told)
+        maya.set_mode("kids")
+        self.assertIsNone(today._homes(maya))
+
     def test_two_owners_link_from_their_apps_and_no_key_is_ever_sent_back(self):
         self.assertEqual(self.call("maya")[1]["homes"]["on"], False)             # as Luma comes: off
         status, body = self.call("maya", {"action": "invite", "name": "Maya's home"})

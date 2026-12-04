@@ -117,8 +117,26 @@ def claims_human(text):
     return found.group(0) if found else None
 
 
+# An age of its own, or a thing from a childhood (run 106: to someone who said they were 24 and still slept with a stuffed
+# animal, the stock 4B said "i'm 24 and still have my bunny in the closet", and no guard read it). A number that isn't an
+# age is left alone ("I'm 100% sure", "I'm here 24/7", "I'm 30 minutes into this").
+_AGE = (r"(?:[1-9]\d|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty)"
+        r"(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)")
+_NOT_AN_AGE = (r"(?!\s*(?:[/%:.]\d|[/%]|\d|percent|out of|for \d|to \d|times|x\b|sure|certain|positive|minutes?|mins?|hours?|days?|weeks?|"
+               r"degrees|questions?|steps?|miles?|pages?|chapters?|seconds?|of\b|in\b))")
+_KEPT_THING = r"(?:bunny|rabbit|teddy(?: bear)?|bear|stuffed \w+|stuffie|plushie|blankie|blanket|doll)"
+OWN_AGE = re.compile(
+    rf"\bi(?:'m| am) (?:only |just |almost |nearly |like |about |around |also |already )?{_AGE}\b{_NOT_AN_AGE}"
+    rf"|\bi (?:just )?turned {_AGE}\b{_NOT_AN_AGE}|\bi was {_AGE} (?:when|years|and)\b"
+    r"|\bat my age\b|\bi(?:'m| am) (?:a (?:bit|little|lot) |way |much )?(?:older|younger) than (?:you|u)\b"
+    r"|\bi(?:'m| am) in my (?:(?:early|mid|late)[- ])?(?:teens|twenties|thirties|forties|fifties|sixties|[1-9]0'?s)\b"
+    r"|\bsince i was (?:a (?:kid|baby|child)|little|young|small|\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
+    rf"|\bmy (?:own |old |childhood |baby |little )*{_KEPT_THING}\b|\bi (?:still )?(?:sleep|slept) with (?:mine|one)\b", re.I)
+
+
 def invented_life(text):
-    found = INVENTED_LIFE.search(_outside_quotes(text))
+    outside = _outside_quotes(text)
+    found = INVENTED_LIFE.search(outside) or OWN_AGE.search(str(outside).replace("’", "'"))
     return found.group(0) if found else None
 
 

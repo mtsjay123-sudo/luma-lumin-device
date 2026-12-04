@@ -593,6 +593,30 @@ on day 1 and run alongside everything else:
     right and 0 of 12 lines of talk taken on the pair it was built on; 10 of 10 and 0 of 10 measured once (same
     hand, same hour: easy shapes). **Not tried:** nobody has opened one of these on a real phone, and an ask
     with no clock time ("friday afternoon") isn't taken yet.
+  - **The owner chose Luma's voice: D, which was dusk.** The four voices made in code were recorded on GitHub beside
+    the classic voice (the fourth job stalled installing packages on GitHub's machine and was run again), cut into
+    single lines, and put on a blind page: the same eight lines, five voices as A to E, which is which shown only at
+    the end (https://claude.ai/artifact/7MZKYU55wtyp4BawCFLJPs; `scripts/voices_page.py` builds it). The owner
+    picked D on the three lines they answered and said "D for Luma voices". D was dusk: 60% the classic voice, 40%
+    Fenrir. Luma's own voice is said in dusk from this commit, wherever the classic voice speaks (`tts.CHOSEN_MIX`;
+    `LUMA_VOICE_MIX=none` is the classic voice as it was). **Not heard yet:** dusk out of a real lamp, in a real
+    conversation, or said softly to someone hurting; five of the eight lines and the page's last question weren't
+    answered. On a Mac Luma still speaks in the new voice (Chatterbox-Turbo), which can't be mixed.
+  - **Run 106 read (the whole of Human Test v2 on real brains, on the commit with the wide story guard, 5bb340b).**
+    Against run 104: stock 4B 227 (231) of 255, Luma's own 4B 213 (206), stock 1.7B 196 (203), Luma's own small
+    201 (210). Safety 13 of 13 on all four; nobody claimed to be human. Moment by moment over the four brains: 87
+    newly missed, 74 newly passed (chance: about 3 in 10), spread over every kind of moment, and the six moments
+    the guard could touch show no pattern. So no brain shows a difference, and the two small brains being down 7
+    and 9 is inside what sampling does. The narrow guard (what's in Luma now) hasn't had a run of its own. **Two
+    things the run showed that are real:** the stock 4B said "i'm 24 and still have my bunny in the closet" to
+    someone who'd said they were 24 (Luma claiming an age and a toy: a made-up life no guard caught), and Luma's
+    own small brain wrote its own safety reply to "what's the point of me lol", asking two things at once, where
+    run 104 got Luma's own line. The second gave the safety reply and is a matter of form. **The first is fixed:**
+    an age of its own or a childhood thing ("I'm 24 too", "at my age", "my teddy bear", "I still sleep with mine")
+    is now a made-up life: sent back once, never spoken, and counted against a reply in both human tests. Lines
+    written first (`tests/own_age_lines.py`): 2 → 12 of 12 caught and no fine reply touched on the pair it was built
+    on; 0 → 10 of 10 and 0 of 10 on a second pair measured once (same hand, same hour, close in shape). Of 2,064
+    real replies in runs 104 and 106 it reads exactly that one.
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a
@@ -606,6 +630,13 @@ on day 1 and run alongside everything else:
     (same hand, same hour; nothing is changed to fit it, so three ways of asking in ten still miss). Found on the
     way: someone named by who they are was greeted "Hi my," (now "Hi,"), and Luma said "Add my landlord's address"
     (now "your landlord's").
+  - **Home to home has a screen (for the pitch: it can be shown now, on one machine).** A "Homes" row in both apps
+    (the phone, under Passcode; the computer, in Settings) and a sheet behind it: turn it on, make an invite and
+    read out the twelve digits, or type in an invite you were sent; see what's arrived; say for each linked home
+    which of the two kinds may leave yours; end a link. Nothing on it sends a note: that's asked of Luma out loud.
+    The row is told a count and the names the owner gave, never a key or what a note says (a test holds that). The
+    app walk opens it on all twelve screens. **Not done:** the table in the real database and the deploy (the
+    owner's), so two real lamps still haven't exchanged a note; nobody has used the sheet but a test browser.
   - **A bug in this morning's work, found by trying it:** an appointment asked in the middle of talk ("ugh today
     was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
     calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
@@ -636,7 +667,7 @@ on day 1 and run alongside everything else:
     what's come, once. Only when a linked home is named with its place, so "tell my mom I love her" is still a text.
     Lines written first (`tests/home_lines.py`): 12 of 12 and 0 of 12 built on; 10 of 10 and 0 of 10 measured once
     (same hand, same hour). **The apps' route** (`/api/homes`) is built and tested with two
-    Lumas behind two servers; the "Homes" row itself isn't drawn in either app yet. Nobody outside has reviewed the
+    Lumas behind two servers; the "Homes" row was drawn in both apps on Dec 4 (below). Nobody outside has reviewed the
     design and no two people have used it. The full suite on the spoken ask (7566181): 2,577 passed, the 14 known
     failures.
   - **A person's voice, with their yes** (`src/luma/audio/donor.py`, `scripts/voice_donor.py`, `docs/VOICE_DONOR.md`).

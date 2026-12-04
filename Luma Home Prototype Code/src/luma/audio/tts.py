@@ -31,7 +31,20 @@ MIXES = {
     "hearth": {"af_heart": 0.55, "af_sarah": 0.25, "bf_emma": 0.2},
     "dusk": {"af_heart": 0.6, "am_fenrir": 0.4},
 }
+# The owner's ear, Dec 4: the classic voice and the four mixes, heard blind as A to E on the same lines. They chose D,
+# which was dusk. It's what Luma's own voice ("luma") is said in from here on, wherever the classic voice speaks.
+CHOSEN_MIX = "dusk"
+PLAIN = {"none", "off", "plain", "classic", "0"}
 _mixed = {}
+
+
+def chosen_mix():
+    """The mix Luma's own voice is said in: the owner's pick, unless LUMA_VOICE_MIX names another, spells one, or says
+    "none" (the classic voice as it was)."""
+    named = os.environ.get("LUMA_VOICE_MIX", "").strip()
+    if named.lower() in PLAIN:
+        return None
+    return named or CHOSEN_MIX
 
 
 def recipe(named):
@@ -256,8 +269,11 @@ def _samples(text, voice, should_stop, speed=None):
         style, lang = VOICE_PROFILES.get(voice, {}).get("voice", voice), "en-us"
         if code != "en":
             style, lang = language.voice(code)  # Kokoro's own voice for that language
-        elif voice == DEFAULT_VOICE and os.environ.get("LUMA_VOICE_MIX", "").strip():
-            style = blended(engine, recipe(os.environ["LUMA_VOICE_MIX"]))  # a voice made in code, when the owner has picked one
+        elif voice == DEFAULT_VOICE and chosen_mix():
+            try:
+                style = blended(engine, recipe(chosen_mix()))  # the voice made in code that the owner picked by ear
+            except Exception:
+                pass  # a voice file without one of its voices, or a recipe spelled wrong: Luma still speaks, as it did before
         samples, rate = engine.create(text, voice=style, speed=speed, lang=lang)
     finally:
         _lock.release()

@@ -4060,6 +4060,22 @@
     backRow.append(backText, btn("Back up", "pill soft small", () => backupSheet()));
     backRow.hidden = true;
     box.append(backRow);
+    // Home to home (luma.agent.homes): this Luma linked with one other home by its two owners. Off until switched on
+    // here; nothing in kids mode (the list of kinds comes back empty there).
+    const homesRow = el("div", "row"), homesText = el("div");
+    const homesSub = el("div", "sub", "Off. Link this Luma with another home you trust. Only a note you ask Luma to pass, or “I'm free to talk”, can cross.");
+    homesText.append(el("div", "title", "Homes"), homesSub);
+    homesRow.append(homesText, btn("Open", "pill soft small", () => homesSheet()));
+    homesRow.hidden = true;
+    box.append(homesRow);
+    api("/api/homes").then((r) => {
+      const h = r.homes;
+      if (!h || !(h.kinds || []).length) return;
+      homesRow.hidden = false;
+      const names = h.homes.filter((x) => !x.ended).map((x) => x.name);
+      if (h.on) homesSub.textContent = (names.length ? `Linked with ${names.length === 1 ? names[0] : names.length + " homes"}.` : "On. No home linked yet.")
+        + (h.waiting.length ? ` ${h.waiting.length} thing${h.waiting.length === 1 ? " has" : "s have"} come in.` : "");
+    }).catch(() => {});
     api("/api/backup").then((r) => {
       if (!r.backup) return;
       backRow.hidden = false;
@@ -4214,6 +4230,87 @@
     });
     openSheet("Back up everything", form);
     one.focus();
+  }
+
+  // Home to home. Two owners link their two Lumas: one makes an invite and reads twelve digits out loud, the other types
+  // them in and sends an answer back. Only two kinds of thing can cross, each off until the owner of the home it leaves
+  // says yes here. Nothing on this sheet sends a note: that's asked of Luma out loud.
+  const HOME_KINDS = { note: "Notes you ask Luma to pass", free: "“I'm free to talk”" };
+  async function homesSheet(made) {
+    const body = el("div", "backup-form homes-form");
+    openSheet("Homes", body);
+    let page;
+    try { page = (await api("/api/homes")).homes; } catch (e) { body.append(el("p", "backup-note", e.message)); return; }
+    const send = async (data, done) => {
+      try { const r = await api("/api/homes", data); if (done) toast(done); await homesSheet(r.made); renderSettings(); }
+      catch (e) { toast(e.message); }
+    };
+    const copyBox = (label, text) => {
+      const box = el("div", "homes-copy"), words = el("p", "backup-file", text);
+      words.setAttribute("aria-label", label);
+      const copy = btn("Copy", "pill soft small", async () => {
+        try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; }
+        catch (_) { const r = document.createRange(); r.selectNodeContents(words); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); copy.textContent = "Selected"; }
+      });
+      box.append(words, copy);
+      return box;
+    };
+    const field = (label, placeholder) => {
+      const f = el("label", "field wide"), i = el("input");
+      Object.assign(i, { type: "text", placeholder, maxLength: 4000, autocomplete: "off", spellcheck: false });
+      f.append(el("span", null, label), i); body.append(f);
+      return i;
+    };
+    body.append(el("p", "backup-lead", "Your Luma and one in another home, linked by the two of you. Only a note you ask Luma to pass, or “I'm free to talk”, can cross. Everything else stays home."));
+    if (!page.on) { body.append(btn("Turn on", "pill primary", () => send({ action: "on" }, "On. Now link a home."))); return; }
+    if (page.waiting.length) {
+      body.append(el("h4", "homes-head", "Arrived"));
+      for (const w of page.waiting) {
+        const row = el("div", "homes-item");
+        row.append(el("span", null, w.line), btn("Got it", "pill soft small", () => send({ action: "shown", id: w.id })));
+        body.append(row);
+      }
+    }
+    body.append(el("h4", "homes-head", "Linked"));
+    const linked = page.homes.filter((h) => !h.ended);
+    for (const h of linked) {
+      const card = el("div", "homes-card"), kinds = el("div", "homes-kinds");
+      card.append(el("b", null, h.name), el("small", null, "What may leave your home for theirs:"));
+      for (const kind of page.kinds) {
+        const may = h.may_send.includes(kind);
+        const sw = btn(`${HOME_KINDS[kind] || kind}: ${may ? "yes" : "no"}`, "pill small " + (may ? "primary" : "soft"),
+          () => send({ action: "allow", id: h.id, kind, yes: !may }, may ? "Stopped." : "Allowed. Ask Luma out loud when you want one sent."));
+        sw.setAttribute("aria-pressed", String(may));
+        kinds.append(sw);
+      }
+      kinds.append(btn("End link", "pill quiet small", () => {
+        kinds.replaceChildren(el("p", "backup-note", "End it? Their Luma is told once, and nothing more can cross either way."),
+          btn("Keep it", "pill soft small", () => homesSheet()),
+          btn(`Yes, end the link with ${h.name}`, "pill quiet small", () => send({ action: "unlink", id: h.id }, "Ended. Nothing more can cross.")));
+      }));
+      card.append(kinds); body.append(card);
+    }
+    if (!linked.length) body.append(el("p", "backup-note", "No home yet. Start a link below, or type in an invite you were sent."));
+    body.append(el("h4", "homes-head", "Start a link"));
+    if (made && made.invite) {
+      body.append(el("p", "backup-note", "Send them this invite any way you like."), copyBox("The invite", made.invite),
+        el("p", "backup-note", "Then read them these twelve digits yourself, out loud. Never send the digits with the invite."), el("p", "homes-code", made.code),
+        el("p", "backup-note", "They'll send an answer back. It's good for fifteen minutes."));
+    } else {
+      const ours = field("Your home's name, as they'll see it", "Dana's home");
+      body.append(btn("Make an invite", "pill primary", () => send({ action: "invite", name: ours.value.trim() })));
+    }
+    const answer = field("Their answer", "Paste what they sent back");
+    body.append(btn("Finish the link", "pill soft", () => send({ action: "finish", answer: answer.value.trim() }, "Linked.")));
+    body.append(el("h4", "homes-head", "You were sent an invite"));
+    if (made && made.answer) {
+      body.append(el("p", "backup-note", "Linked on your side. Send them this answer and it's linked on theirs."), copyBox("Your answer", made.answer));
+    } else {
+      const got = field("Their invite", "Paste the invite"), code = field("The twelve digits they read to you", "0000 0000 0000"), name = field("Your home's name, as they'll see it", "Dana's home");
+      code.inputMode = "numeric";
+      body.append(btn("Link", "pill primary", () => send({ action: "accept", invite: got.value.trim(), code: code.value.trim(), name: name.value.trim() })));
+    }
+    body.append(btn("Turn home to home off", "pill quiet small", () => send({ action: "off" }, "Off. Nothing crosses while it's off.")));
   }
 
   async function aboutSheet() {
