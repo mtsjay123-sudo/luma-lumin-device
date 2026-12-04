@@ -61,7 +61,8 @@ is the same person ("my mother" for "mom"), and Luma's list of everyday words fo
 year of ordinary talk: found first 17 → 20 of 20 on the set it was built on, and 16 → 17 of 20 on the set counted once.
 Two of that set's misses were faults and were fixed afterwards (19 today); "the piano tuning" for "the piano tuner" is
 still missed. Same hand, same hour, and written after looking at Luma's list of equivalents, so these are kind numbers.
-What isn't done is meaning: "what can't my sister eat" finds "allergic to shellfish" only because "sister" is in both.
+What isn't done is meaning: a question that shares no word with the moment, and none that Luma's lists connect, finds
+nothing.
 
 **Forgetting is exact before it's fast.** Forgetting a subject opens every day (0.8 s on ten years), because what's
 forgotten is matched by how a word starts ("interview" takes "the interviewer") and a signature only knows whole words.
