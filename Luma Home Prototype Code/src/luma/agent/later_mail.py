@@ -112,11 +112,26 @@ def when(text, now, zone):
     local = datetime.fromtimestamp(now, zone)
     date, part, spans = local.date(), None, []
     roll = timedelta(days=1)  # a time that already passed today means tomorrow
+    # A day said as a date ("on december 12", "the 14th", "12/18"). Until Dec 4 none was read, so the day came out as today
+    # or tomorrow: "remind me on december 12 at 3pm to call the vet" rang today at 3 PM.
+    from luma.agent import dates
+    named, where = dates.named(text, now, zone)
+    if named is False:
+        return None, []       # a day that isn't on any calendar ("february 30"): never set for a day they didn't say
+    if named:
+        spans.append(where)
+        text = text[:where[0]] + " " * (where[1] - where[0]) + text[where[1]:]   # its weekday and its numbers aren't read twice
+        date, roll = named, timedelta(0)
     d = re.search(rf"\b(?:(?P<rel>today|tonight|tomorrow)(?:\s+(?P<part1>morning|afternoon|evening|night))?|(?P<later>later(?: today| on)?)|(?P<nextweek>next week)|"
                   rf"this (?P<part2>morning|afternoon|evening|weekend)|in the (?P<part3>morning|afternoon|evening)|"
                   rf"(?:(?P<which>on|this|next)\s+)?(?P<day>{DAY})(?:\s+(?P<part4>morning|afternoon|evening|night))?)\b", text)
     if d and (d["day"] and not d["which"] and not d["part4"] and not re.search(r"\s+at\b", text[d.end():d.end() + 4])):
         d = None if len(d["day"]) < 6 else d  # "sat" or "sun" alone aren't days ("I sat down"); "Saturday" is
+    if d and named:           # the date is the day; only a part of the day is taken from the rest ("december 12 in the evening")
+        part = "tonight" if d["rel"] == "tonight" else d["part1"] or (d["part2"] if d["part2"] != "weekend" else None) or d["part3"] or d["part4"]
+        if part:
+            spans.append(d.span())
+        d = None
     if d:
         spans.append(d.span())
         if d["later"]:
@@ -133,7 +148,7 @@ def when(text, now, zone):
             date, roll = date + timedelta(days=ahead), timedelta(days=7)
         part = part or d["part1"] or d["part2"] or d["part3"] or d["part4"]
     t = re.search(r"\b(?:at|@|around|by)\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?(?![\d:])"
-                  r"|\b(?P<h2>\d{1,2})(?::(?P<m2>\d{2}))?\s*(?P<ap2>am|pm|a\.m\.|p\.m\.)|\b(?P<word>noon|midnight)\b", text)
+                  r"|\b(?P<h2>\d{1,2})(?::(?P<m2>\d{2}))?\s*(?P<ap2>am|pm|a\.m\.|p\.m\.)|\b(?:(?:at|@|around|by)\s+)?(?P<word>noon|midnight)\b", text)   # with its "at": "... at noon" used to leave "at" in what it's about
     if t:
         spans.append(t.span())
         if t["word"]:
@@ -145,7 +160,7 @@ def when(text, now, zone):
         evening_guess = not t["word"] and not (t["ap"] or t["ap2"]) and not part and hour < 12
     elif part:
         hour, minute, evening_guess = PART[part], 0, False
-    elif d:
+    elif d or named:
         hour, minute, evening_guess = 9, 0, False
     else:
         return None, []

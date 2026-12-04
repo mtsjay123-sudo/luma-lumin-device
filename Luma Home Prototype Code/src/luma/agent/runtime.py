@@ -6504,6 +6504,10 @@ class Agent:
         bare = re.fullmatch(r"\s*(?:for|at)?\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\W*", rest, re.I)
         if bare: rest = " at " + bare[1]  # "set a reminder for 5"
         now = self.clock()
+        from luma.agent import dates
+        no_such_day = dates.missing(rest, now, self.zone)
+        if no_such_day:   # "remind me on february 30 ...": never set for some other day, and Luma says why
+            return {"text": f"I can't find {no_such_day} on the calendar, so I haven't set anything. Tell me the day again and I'll set it."}
         due, spans = when(rest, now, self.zone)
         said_when = " ".join(rest[a:b] for a, b in sorted(spans)).strip()
         what = re.sub(r"\s+", " ", _strip(rest, spans) if spans else rest).strip(" ,.;:!?")
@@ -6536,7 +6540,7 @@ class Agent:
             minutes = round((due - now) / 60)
             spoken = (f"in {minutes} minutes" if minutes < 90 and re.search(r"\bin\b", said_when) else f"at {clock}" if at.date() == today
                       else f"tomorrow at {clock}" if at.date() == today + timedelta(days=1) else f"on {at.strftime('%A')} at {clock}" if (at.date() - today).days < 7
-                      else f"on {at.strftime('%b')} {at.day} at {clock}")
+                      else f"on {at.strftime('%b')} {at.day}{'' if at.year == today.year else f', {at.year}'} at {clock}")
             result["text"] = f"Got it. I'll remind you {joiner} {yours} {spoken}."
         return result
 

@@ -651,8 +651,18 @@ on day 1 and run alongside everything else:
     A month or a number that's part of what it's called isn't a date. Lines written first
     (`tests/appointment_date_lines.py`, as if said on Friday, December 4): 0 → 12 of 12 asks right, 0 → 4 of 4
     with no time, 0 → 3 of 3 impossible days made nothing, 8 of 8 look-alikes still right; a second set measured
-    once: 10 of 10, 4 of 4, 2 of 2, 8 of 8 (same hand, same hour, close in shape: an easy number). Not built: a
-    date in a reminder or in when an email goes out, which have their own readers.
+    once: 10 of 10, 4 of 4, 2 of 2, 8 of 8 (same hand, same hour, close in shape: an easy number).
+  - **A reminder asked for by its date rang on the wrong day, and said "Got it".** Checking whether reminders had
+    the same gap: "remind me on december 12 at 3pm to call the vet" answered "Got it. I'll remind you about
+    december 12 to call the vet at 3 PM" and set it for today at 3 PM. Eight days early, nothing on the 12th, and
+    nothing asked. The one reader of days and times (`later_mail.when`) knew weekdays, "tomorrow" and clock times,
+    and no dates, so reminders, the time an email goes out and appointments all put a date on today or tomorrow.
+    The date reader is now a module of its own (`agent/dates.py`) and `when` uses it, so all three read a date.
+    Through a whole Luma with no brain, lines written first (`tests/reminder_date_lines.py`): reminders on the
+    right day 0 → 12 of 12, look-alikes 7 → 8 of 8 (the eighth was "at" left in what it's about by "at noon",
+    fixed with it); a second pair measured once: 10 of 10 and 8 of 8 (same hand, same hour: an easy number). A day
+    that doesn't exist ("february 30") sets nothing and Luma says so. Next year's is said with its year. No
+    human-test or crisis line is read as a date. Not built: a date in a task that repeats ("every 15th").
   - **An email asked for in the owner's own words ("go to my email and send a message to whoever", "can you draft
     me this").** Email was built (reading, drafting, sending after a yes), but with no brain a whole Luma made an
     email to the right person saying the right thing for 0 of 12 asks said this way: "go to my email and send a
