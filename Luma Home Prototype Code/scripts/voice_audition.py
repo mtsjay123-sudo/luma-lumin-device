@@ -125,10 +125,41 @@ def chatterbox(turbo=False, ends=None, male=None):
     return say, turbo
 
 
+SEEN = {}     # what the voice's own process said about itself, for the notes (through_luma)
+
+
+def through_luma():
+    """The newer voice the way a lamp would run it: in the voice's own process (luma.audio.voice_server), which loads the
+    model in PyTorch where there's no mlx. On GitHub's machines that's a processor with no graphics chip: far too slow
+    to talk with, which is the point of timing it. Luma keeps a voice only when it makes speech faster than it's
+    spoken (natural.MAX_RTF); here it's kept however slow, so it can be heard and timed."""
+    import tempfile
+    from luma.audio import natural
+    os.environ["LUMA_VOICE_PYTHON"] = sys.executable
+    os.environ.setdefault("LUMA_NATURAL_DIR", tempfile.mkdtemp(prefix="luma-natural-"))
+    bar, natural.MAX_RTF = natural.MAX_RTF, float("inf")
+    voice = natural.voice()
+    status = voice.prepare("expressive")
+    if status["state"] != "ready":
+        raise SystemExit(f"The voice didn't load through Luma's own process: {status['note']}")
+    SEEN.update(model=status["model"], device=status["device"], warm=status["speed"], bar=bar)
+
+    def say(words):
+        for attempt in range(3):   # a phrase that comes out wrong is said again, as the classic voice would say it in a lamp
+            try:
+                pcm, rate = voice.say(words, timeout=900)
+                return resample(np.asarray(pcm, dtype=np.float32) / 32767.0, rate)
+            except Exception as error:
+                if attempt == 2 or not voice.ready():
+                    raise SystemExit(f"The voice stopped on {words!r}: {error}")
+    return say, True
+
+
 MIXED = ("dusk", "ember", "hearth", "tide")   # luma.audio.tts.MIXES, by name (a test keeps the two the same)
 ENGINES = {"kokoro": kokoro, "chatterbox": chatterbox, "chatterbox-turbo": lambda: chatterbox(turbo=True),
            "chatterbox-turbo-cut": lambda: chatterbox(turbo=True, ends="cut"), "chatterbox-turbo-ends": lambda: chatterbox(turbo=True, ends="told"),
            "chatterbox-turbo-whole": lambda: chatterbox(turbo=True, ends="whole"),
+           "chatterbox-turbo-luma": through_luma,
            **{f"chatterbox-turbo-male-{which}": (lambda which=which: chatterbox(turbo=True, ends="cut", male=which)) for which in MALE},
            **{f"mix-{name}": (lambda name=name: kokoro(name)) for name in MIXED}}
 
@@ -252,6 +283,18 @@ def tally(key, picks):
     return {"won": won, "of": len(toned), "no_difference": none, "share": share, "passed": share >= BAR}
 
 
+def timing(spent, spoken):
+    """How long the voice took, in words, for the notes: a voice has to make speech faster than it's spoken to talk with."""
+    each = spent / max(spoken, 0.01)
+    line = f"Made in {spent:.0f} s for {spoken:.0f} s of speech: {each:.2f} s for each second said, on a machine with {os.cpu_count()} processors"
+    if SEEN:
+        line += (f" ({SEEN['model']}, on {SEEN['device']}, through Luma's own voice process). Luma keeps this voice only at {SEEN['bar']} or under, "
+                 + ("so here it would keep it." if each <= SEEN["bar"] else "so on this machine it would speak in the classic voice."))
+    else:
+        line += "."
+    return line
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "tally":
         import json
@@ -281,18 +324,25 @@ def main():
         pairs(say, out / "pairs")
         print(f"{len(PAIRS)} pairs in {out / 'pairs'}, in " + (f"Luma's voice ({mix})" if mix else "the classic voice"), flush=True)
         return
+    import time
     gap = np.zeros(int(0.8 * RATE), dtype=np.float32)
     whole, notes = [], [f"# {args.engine}: the same eight lines", ""]
+    spent = spoken = 0.0
     for name, mood, text in LINES_FOR.get(args.engine, LINES):
         pieces = []
         for words, pause in plan(text, mood, expressive):
             if words.strip(" .,!?"):
+                started = time.time()
                 pieces.append(say(words))
+                spent += time.time() - started
+                spoken += len(pieces[-1]) / RATE
             pieces.append(np.zeros(int(pause / 1000 * RATE), dtype=np.float32))
         line = np.concatenate(pieces) if pieces else np.zeros(1, dtype=np.float32)
         whole += [line, gap]
         notes.append(f"- **{name}** ({len(line) / RATE:.1f} s): {' '.join(words for words, _ in plan(text, mood, expressive))}")
         print(notes[-1], flush=True)
+    notes += ["", timing(spent, spoken)]
+    print(notes[-1], flush=True)
     write(out / f"{args.engine}.wav", np.concatenate(whole))
     (out / f"{args.engine}.md").write_text("\n".join(notes) + "\n")
 

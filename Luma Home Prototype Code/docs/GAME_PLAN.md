@@ -689,6 +689,18 @@ on day 1 and run alongside everything else:
     "one of the guys", "being a woman", "Yep, a guy". No human-test or crisis line is heard as the ask, so no turn
     of Human Test v2 is told anything different; a count of "nobody human" from before today was a little kinder.
     Left to the owner: "I'm your guy" as a figure of speech, and which pronoun Luma goes by.
+  - **The voice the owner likes best, off a Mac.** It ran only on Apple Silicon, through mlx-audio, so a lamp spoke
+    in dusk because nothing else could run there. The voice's own process now loads the same model (Chatterbox-Turbo,
+    MIT) in PyTorch where there's no mlx: on an NVIDIA graphics chip when there is one (a lamp's), else on the
+    processor (`voice_server._load_in_pytorch`). Everything around it is as it was: it's off unless someone sets up
+    the voice's own Python and points Luma at it (`LUMA_VOICE_PYTHON`), it's kept only when it makes speech faster
+    than it's spoken (0.9 s for each second said, or the classic voice keeps talking), a crash is only that process,
+    and the male voice is taught the same way. Tested with stand-ins for the model (`tests/test_voice_on_a_lamp.py`).
+    One recording job on GitHub loads the real model through this path and times it (`chatterbox-turbo-luma`); a
+    GitHub machine is a processor with no graphics chip, so that number says the path works and how slow a processor
+    alone is, nothing about a lamp. **Not proven: a real lamp.** Its 8 GB also has to hold the brain.
+    A commit can now ask the audition for only some voices ("[only: name]", `scripts/which_voices.py`), so the
+    recordings the owner picked from aren't made again; every voice's notes say how long it took to make.
   - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
     Apple Silicon Mac Luma speaks in the newer voice (Chatterbox-Turbo, in its own voice), which the owner picked by
     ear on Nov 21 over the classic voice as it was, and which can't be mixed. Having that voice copy the classic one

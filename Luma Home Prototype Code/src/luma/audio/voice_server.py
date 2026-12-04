@@ -1,7 +1,8 @@
 """Luma's expressive voice, in a process of its own.
 
 Runs with the voice's own Python (it has mlx-audio, the open-source speech library for Apple
-Silicon) and talks to Luma over stdin/stdout, one JSON request per line:
+Silicon; off a Mac, the same Chatterbox-Turbo model in PyTorch, for a lamp's NVIDIA chip) and talks
+to Luma over stdin/stdout, one JSON request per line:
 
   {"id": 1, "op": "load", "engine": "expressive", "ref": "/path/luma-ref.wav", "ref_text": "..."}
   {"id": 2, "op": "say", "text": "Not gonna lie, that's crazy [laugh]"}
@@ -45,7 +46,11 @@ def _script(engine, text):
     text = text.replace("[sigh]", "(sighs)").replace("[cough]", "(coughs)")
     return text if text.lstrip().startswith("[S1]") else "[S1] " + text
 
-state = {"model": None, "engine": None, "repo": None, "ref": None, "ref_text": None, "rate": 24000, "conds": False}
+state = {"model": None, "engine": None, "repo": None, "ref": None, "ref_text": None, "rate": 24000, "conds": False, "device": None}
+
+# Off a Mac there is no mlx. The voice the owner likes best (Chatterbox-Turbo, Resemble AI, MIT) also comes in PyTorch,
+# which runs on an NVIDIA graphics chip (a lamp's) or on the processor. Only that voice; the others stay the Mac's.
+PYTORCH = {"expressive": "ResembleAI/chatterbox-turbo (PyTorch)"}
 
 # How many audio steps each model makes per second of speech, to cap how long it can go on.
 STEPS_PER_SECOND = {"expressive": 25, "studio": 12.5, "dia": 86}
@@ -82,7 +87,9 @@ def reply(message):
 
 
 def _device():
-    """Where mlx is running it: the Mac's GPU, or its CPU."""
+    """Where it's running: the Mac's GPU or its CPU (mlx), a lamp's graphics chip or its processor (PyTorch)."""
+    if state.get("device"):
+        return state["device"]
     try:
         import mlx.core as mx
         return str(mx.default_device())
@@ -107,12 +114,58 @@ def _processor_if_no_graphics():
             pass
 
 
+class _Said:
+    def __init__(self, audio, rate):
+        self.audio, self.sample_rate = audio, rate
+
+
+class _InPyTorch:
+    """Chatterbox-Turbo's PyTorch build, answering the two calls mlx-audio's models answer here."""
+
+    def __init__(self, model, torch):
+        self.model, self.torch = model, torch
+        self.sample_rate = int(getattr(model, "sr", 24000) or 24000)
+
+    def prepare_conditionals(self, ref):
+        self.model.prepare_conditionals(ref)
+
+    def generate(self, text, ref_audio=None, **_):
+        with self.torch.inference_mode():
+            wave = self.model.generate(text, audio_prompt_path=ref_audio) if ref_audio else self.model.generate(text)
+        yield _Said(wave.squeeze().detach().cpu().numpy(), self.sample_rate)
+
+
+def _load_in_pytorch(engine, ref, ref_text, repos):
+    if engine not in PYTORCH:
+        raise RuntimeError("That voice only runs through mlx-audio, on a Mac.")
+    if repos:
+        raise RuntimeError("There's no smaller build of this voice off a Mac.")
+    try:
+        import torch
+        from chatterbox.tts_turbo import ChatterboxTurboTTS
+    except ImportError:
+        raise RuntimeError("The voice's tools aren't here: mlx-audio on a Mac, or chatterbox-tts with PyTorch anywhere else.")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = _InPyTorch(ChatterboxTurboTTS.from_pretrained(device=device), torch)
+    state.update(model=model, engine=engine, repo=PYTORCH[engine], ref=ref, ref_text=ref_text, conds=False, rate=model.sample_rate, device=device)
+    if ref and os.path.exists(ref):  # it learns the voice once up front, as on a Mac
+        try:
+            model.prepare_conditionals(ref)
+            state["conds"] = True
+        except Exception:
+            state["conds"] = False
+    return {"engine": engine, "repo": PYTORCH[engine], "tags": ENGINES[engine]["tags"], "rate": state["rate"], "device": device}
+
+
 def load(engine, ref=None, ref_text=None, repos=None):
-    _processor_if_no_graphics()
-    from mlx_audio.tts.utils import load_model
     spec = ENGINES.get(engine)
     if not spec:
         raise ValueError("Unknown voice engine.")
+    try:
+        from mlx_audio.tts.utils import load_model
+    except ImportError:
+        return _load_in_pytorch(engine, ref, ref_text, repos)
+    _processor_if_no_graphics()
     errors = []
     for repo in repos or spec["repos"]:
         try:
@@ -120,7 +173,7 @@ def load(engine, ref=None, ref_text=None, repos=None):
         except Exception as error:  # this one isn't on the hub (or won't load here): try the next
             errors.append(f"{repo}: {str(error).splitlines()[0][:160] if str(error) else type(error).__name__}")
             continue
-        state.update(model=model, engine=engine, repo=repo, ref=ref, ref_text=ref_text, conds=False,
+        state.update(model=model, engine=engine, repo=repo, ref=ref, ref_text=ref_text, conds=False, device=None,
                      rate=int(getattr(model, "sample_rate", 24000) or 24000))
         # Chatterbox learns the voice once up front, instead of on every sentence.
         if ref and os.path.exists(ref) and hasattr(model, "prepare_conditionals"):

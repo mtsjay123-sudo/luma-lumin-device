@@ -2,7 +2,8 @@
 # (Luma Home Prototype Code/scripts/voice_audition.py). GitHub's machines can fetch the models; the cloud session that
 # writes Luma's code can't. Each voice is one job; the recordings are committed to demo/voices/ on the branch it ran
 # on, with [skip ci]. Free machines; nothing is billed. It runs when the script or this file changes on the working
-# branch (a dispatch needs the file on main, which doesn't move).
+# branch (a dispatch needs the file on main, which doesn't move). A commit that says "[only: name, name]" records just
+# those voices and leaves the other recordings as they are.
 name: Voice audition
 
 on:
@@ -21,14 +22,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which voices this run records: all of them, unless the commit says "[only: name, name]" (scripts/which_voices.py).
+  # The newer voices sample, so the recordings the owner picked from aren't made again for the sake of one more.
+  which:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      engines: ${{ steps.pick.outputs.engines }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          # mix-*: voices mixed in code from the classic voice's own (luma.audio.tts.MIXES), for the owner's ear
+          # chatterbox-turbo-luma: the newer voice through Luma's own voice process, the way a lamp would run it, timed
+          ALL: kokoro chatterbox chatterbox-turbo chatterbox-turbo-cut chatterbox-turbo-ends chatterbox-turbo-whole chatterbox-turbo-luma chatterbox-turbo-male-a chatterbox-turbo-male-b chatterbox-turbo-male-c mix-ember mix-tide mix-hearth mix-dusk
+        run: python3 "Luma Home Prototype Code/scripts/which_voices.py" >> "$GITHUB_OUTPUT"
+
   say:
+    needs: which
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        # mix-*: voices mixed in code from the classic voice's own (luma.audio.tts.MIXES), for the owner's ear
-        engine: [kokoro, chatterbox, chatterbox-turbo, chatterbox-turbo-cut, chatterbox-turbo-ends, chatterbox-turbo-whole, chatterbox-turbo-male-a, chatterbox-turbo-male-b, chatterbox-turbo-male-c, mix-ember, mix-tide, mix-hearth, mix-dusk]
+        engine: ${{ fromJSON(needs.which.outputs.engines) }}
     defaults:
       run:
         working-directory: "Luma Home Prototype Code"
