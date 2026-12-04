@@ -1,4 +1,4 @@
-<title>Luma Voice Mixes</title>
+<title>/*TITLE*/</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
@@ -97,16 +97,16 @@ h1 { margin: 6px 0 0; font: 400 clamp(38px, 11vw, 54px)/1.02 var(--display); let
 <div class="wrap">
   <header>
     <p class="eyebrow">Luma's voice, by ear</p>
-    <h1>Five voices. Which one is Luma?</h1>
+    <h1>/*HEAD*/</h1>
   </header>
-  <p class="lead">Eight lines, each said in five voices. One of the five is Luma's classic voice, the one the lamp speaks in today. The other four were made in code by blending voices together, so each belongs to no one. Which is which is shown only after you've answered everything.</p>
+  <p class="lead">/*LEAD*/</p>
 
   <section class="booth" id="booth" aria-label="Listening booth">
     <div class="steps" id="steps" aria-hidden="true"></div>
     <p class="count" id="count"></p>
     <p class="said" id="said"></p>
     <div class="voices" id="voices" role="group" aria-label="Hear this line in each voice"></div>
-    <button class="play" id="play" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><span id="play-word">Play A to E</span></button>
+    <button class="play" id="play" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><span id="play-word">Play</span></button>
     <p class="ask" id="ask"></p>
     <div class="answers" id="answers" role="group" aria-label="Your pick"></div>
     <div class="nav">
@@ -132,7 +132,9 @@ h1 { margin: 6px 0 0; font: 400 clamp(38px, 11vw, 54px)/1.02 var(--display); let
 <script>
 const DATA = /*DATA*/;
 
-const LETTERS = ["a", "b", "c", "d", "e"];
+const LETTERS = "abcde".slice(0, DATA.order_n).split("");
+const ALL = LETTERS.length === 2 ? "both" : "all " + ["", "", "", "three", "four", "five"][LETTERS.length];
+const TO = LETTERS.length === 2 ? "A, then B" : "A to " + LETTERS[LETTERS.length - 1].toUpperCase();
 const N = DATA.lines.length, LAST = N;          // step N is the one last question
 const el = (id) => document.getElementById(id);
 const audio = new Audio();
@@ -148,11 +150,11 @@ function who() {   // which letter is which voice: read only once everything is 
 }
 
 function loadLocal() {
-  try { const s = JSON.parse(localStorage.getItem("luma-mixes") || "null"); if (Array.isArray(s) && s.length === N + 1) return s; } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(DATA.keep) || "null"); if (Array.isArray(s) && s.length === N + 1) return s; } catch (e) {}
   return null;
 }
 function keep() {
-  try { localStorage.setItem("luma-mixes", JSON.stringify(picks)); } catch (e) {}
+  try { localStorage.setItem(DATA.keep, JSON.stringify(picks)); } catch (e) {}
   if (!store || !uid) return;
   clearTimeout(saver);
   saver = setTimeout(async () => {
@@ -168,6 +170,8 @@ const firstOpen = () => { const i = picks.findIndex((p) => !p); return i < 0 ? L
 const allHeard = () => LETTERS.every((l) => heard[l]);
 
 function build() {
+  for (const id of ["voices", "answers"]) el(id).style.gridTemplateColumns = "repeat(" + LETTERS.length + ", minmax(0, 1fr))";
+  el("voices").style.maxWidth = (LETTERS.length * 96) + "px";
   for (let i = 0; i <= N; i++) { const d = document.createElement("i"); if (i === N) d.className = "last"; el("steps").appendChild(d); }
   LETTERS.forEach((l) => {
     const v = document.createElement("button");
@@ -203,8 +207,8 @@ function show() {
   });
   el("pick-none").textContent = last ? "None of them stands out" : "No difference on this line";
   el("ask").textContent = last ? "Tap a voice to hear it once more. It says the line where Luma says what it is."
-    : can ? "Which one would you want to hear this from?" : "Hear all five, then choose.";
-  el("play-word").textContent = speaking ? "Playing" : last ? "Play A to E once more" : allHeard() ? "Play all five again" : "Play A to E";
+    : can ? "Which one would you want to hear this from?" : "Hear " + ALL + ", then choose.";
+  el("play-word").textContent = speaking ? "Playing" : last ? "Play " + TO + " once more" : allHeard() ? "Play " + ALL + " again" : "Play " + TO;
   LETTERS.forEach((l) => {
     el("voice-" + l).classList.toggle("heard", Boolean(heard[l]));
     el("voice-" + l).classList.toggle("speaking", speaking === l);
@@ -281,9 +285,9 @@ function showResult() {
   picks.slice(0, N).forEach((p) => { if (count[p] !== undefined) count[p] += 1; });
   const overall = picks[LAST], chosen = key[overall];
   el("headline").textContent = overall === "-" ? "None of the five stood out to you." : "You chose " + overall.toUpperCase() + ": " + DATA.voices[chosen].name + ".";
-  const todays = LETTERS.find((l) => key[l] === "today");
+  const todays = LETTERS.find((l) => key[l] === DATA.base);
   const none = picks.slice(0, N).filter((p) => p === "-").length;
-  el("verdict").textContent = "Line by line, the classic voice (" + todays.toUpperCase() + ") was your pick on " + count[todays] + " of " + N
+  el("verdict").textContent = "Line by line, " + DATA.base_words + " (" + todays.toUpperCase() + ") was your pick on " + count[todays] + " of " + N
     + (none ? ", and " + none + " had no difference." : ".");
   const list = el("key"); list.textContent = "";
   LETTERS.forEach((l) => {
@@ -332,7 +336,7 @@ go(firstOpen(), false);
     if (snap.exists && typeof snap.data().lines === "string") {
       saved = snap.data().lines.split(" ").concat([snap.data().overall || "?"]).map((p) => (p === "?" ? "" : p));
     }
-    if (saved && saved.length === N + 1 && saved.filter(Boolean).length > answered()) { picks = saved; try { localStorage.setItem("luma-mixes", JSON.stringify(picks)); } catch (e) {} go(firstOpen(), false); }
+    if (saved && saved.length === N + 1 && saved.filter(Boolean).length > answered()) { picks = saved; try { localStorage.setItem(DATA.keep, JSON.stringify(picks)); } catch (e) {} go(firstOpen(), false); }
     else if (answered()) keep();
     el("kept").textContent = "Your picks are saved to this page as you go.";
   } catch (e) {}

@@ -29,7 +29,8 @@ def recording(folder: Path, stem: str, pitch: float):
     rate, samples = 16000, []
     for i, (_, seconds, _) in enumerate(SAID):
         for n in range(int(seconds * rate)):
-            inside = i == 2 and 0.5 * rate < n < 0.9 * rate               # a pause inside a line isn't a gap between lines
+            inside = (i == 2 and 0.5 * rate < n < 0.9 * rate) or (i == 6 and 0.3 * rate < n < 1.3 * rate and pitch > 300)
+            # a pause inside a line isn't a gap between lines, even a long breath of a second (one voice takes one)
             samples.append(0 if inside else int(9000 * math.sin(2 * math.pi * pitch * n / rate)))
         samples += [0] * int(1.2 * rate)
     with wave.open(str(folder / f"{stem}.wav"), "wb") as out:
@@ -42,7 +43,7 @@ def recording(folder: Path, stem: str, pitch: float):
 
 class ThePage(unittest.TestCase):
     def test_what_each_voice_is_made_of_is_what_the_code_mixes(self):
-        self.assertEqual(sorted(voices_page.VOICES), sorted(["today", *tts.MIXES]))
+        self.assertEqual(sorted(voices_page.PAGES["mixes"]["voices"]), sorted(["today", *tts.MIXES]))
         for name, parts in tts.MIXES.items():
             total = sum(parts.values())
             want = []
@@ -51,10 +52,16 @@ class ThePage(unittest.TestCase):
             self.assertEqual(voices_page.VOICES[name]["made"], ", ".join(want), name)
             self.assertEqual(voices_page.VOICES[name]["file"], f"mix-{name}")
 
+    def test_a_sound_one_voice_makes_isnt_a_different_line(self):
+        with tempfile.TemporaryDirectory() as temp:
+            notes = Path(temp) / "v.md"
+            notes.write_text("- **friend** (7.3 s): That one's actually really good [laugh]\n- **hello** (2.7 s): Hey. It's good to hear you.\n")
+            self.assertEqual(voices_page.lines(notes), [("friend", 7.3, "That one's actually really good"), ("hello", 2.7, "Hey. It's good to hear you.")])
+
     def test_the_letters_never_move_and_the_key_isnt_readable_at_a_glance(self):
         order = voices_page.shuffled()
         self.assertEqual(order, voices_page.shuffled())
-        self.assertEqual(sorted(order), sorted(voices_page.VOICES))
+        self.assertEqual(sorted(order), sorted(voices_page.PAGES["mixes"]["voices"]))
         key = voices_page.hidden(order)
         for name in voices_page.VOICES:
             self.assertNotIn(name, key)
@@ -84,7 +91,24 @@ class ThePage(unittest.TestCase):
             page = (out / "index.html").read_text()
             data = json.loads(re.search(r"const DATA = (\{.*?\});\n", page, re.S).group(1))
             self.assertEqual([line["text"] for line in data["lines"]], [t for _, _, t in SAID])
-            self.assertEqual(sorted(data["voices"]), sorted(voices_page.VOICES))
+            self.assertEqual(sorted(data["voices"]), sorted(voices_page.PAGES["mixes"]["voices"]))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg isn't here")
+    def test_the_page_for_a_mac_has_two_voices_and_its_own_letters(self):
+        self.assertEqual(sorted(voices_page.shuffled("mac")), ["dusk", "turbo"])
+        self.assertEqual(voices_page.shuffled("mac"), voices_page.shuffled("mac"))
+        with tempfile.TemporaryDirectory() as temp:
+            voices, out = Path(temp) / "voices", Path(temp) / "out"
+            voices.mkdir()
+            for i, name in enumerate(voices_page.PAGES["mac"]["voices"]):
+                recording(voices, voices_page.VOICES[name]["file"], 220.0 + 120 * i)      # the second takes a long breath mid-line
+            voices_page.main(voices, out, "mac")
+            self.assertEqual(sorted(p.name for p in (out / "audio").glob("*.mp3")), sorted(f"{letter}-{n}.mp3" for letter in "ab" for n in range(1, 9)))
+            page = (out / "index.html").read_text()
+            self.assertIn("<title>Dusk or the New Voice</title>", page)
+            self.assertNotIn("/*", page.split("<script>")[0].split("</style>")[1])       # every mark was filled in
+            data = json.loads(re.search(r"const DATA = (\{.*?\});\n", page, re.S).group(1))
+            self.assertEqual((data["order_n"], data["base"], sorted(data["voices"])), (2, "turbo", ["dusk", "turbo"]))
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg isn't here")
     def test_a_voice_that_isnt_the_same_eight_lines_stops_the_build(self):

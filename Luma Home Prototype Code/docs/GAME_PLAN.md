@@ -647,6 +647,13 @@ on day 1 and run alongside everything else:
     was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
     calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
     handed the story as well as the ask. They read the ask now; a test holds it.
+  - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
+    Apple Silicon Mac Luma speaks in the newer voice (Chatterbox-Turbo, in its own voice), which the owner picked by
+    ear on Nov 21 over the classic voice as it was, and which can't be mixed. Having that voice copy the classic one
+    is what lost both contests before, so nothing was switched. The two are on a blind page, the same eight lines as
+    A and B: https://claude.ai/artifact/47PNu6HzkkJGZciwndBTeV (`scripts/voices_page.py … mac`). The owner has
+    started the fifty pairs in dusk (7 of 50 when last looked; nothing is counted until all fifty).
+  - **The full suite on f014d0b: 2,663 passed, the 14 known failures.**
   - **A yes answers the question Luma just asked, and nothing else (a hole found by trying, and closed).** "send a
     note to mom's home: landed safe" → "Send it?" → "never mind" → "yes" (to anything, within two minutes) sent the
     note to the other home. "never mind" is answered before the readers are reached, so the question stayed open.
