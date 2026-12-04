@@ -58,8 +58,21 @@ class Kept(unittest.TestCase):
         lines = ["i left the spare key under the blue flowerpot", "mom's surgery is on the nineteenth", "the passport is in the hallway drawer"]
         self.day(5, *lines)
         _, sig = timeline._index(self.store)["days"]["2026-11-29"]
-        for word in segments.words(" ".join(lines)):
-            self.assertEqual(sig & timeline._bits(word), timeline._bits(word), word)
+        for word in segments.words(" ".join(lines)):                       # by the form each word is kept under
+            self.assertEqual(sig & timeline._bits(timeline._form(word)), timeline._bits(timeline._form(word)), word)
+
+    def test_an_index_made_another_way_is_made_again_from_its_days(self):
+        """The signatures were widened and words are kept in one form since the first day's design. A month's index
+        written the old way would say no for a day that holds the word, so it's made again the first time it's read."""
+        self.day(5, "i left the spare key under the blue flowerpot")
+        month = self.store.get(timeline.INDEX, "tl:2026-11")
+        self.assertEqual(month["made"], timeline.MADE)
+        old = {"month": "2026-11", "days": {day: [count, parts, "0"] for day, (count, parts, _) in month["days"].items()}}   # no "made", no bits
+        self.store.put(timeline.INDEX, old, id="tl:2026-11")
+        self.store.close()
+        self.store = Store(self.root / "s.db", self.root / "k")
+        self.assertIn("flowerpot", timeline.find(self.store, "where did i leave the spare key")[0]["you"])
+        self.assertEqual(self.store.get(timeline.INDEX, "tl:2026-11")["made"], timeline.MADE)
 
     def test_found_by_its_words_among_years_of_days_and_only_a_few_days_are_opened(self):
         for back in range(1, 400):
@@ -214,6 +227,122 @@ class InLuma(unittest.TestCase):
             self.agent.set_presence("diary_days", 365)
 
 
+class AskedInOtherWords(unittest.TestCase):
+    """A thing is asked about later in other words than it was said in. The pairs are in tests/timeline_lines.py, written
+    before anything was changed to read them (same hand, same hour, and after Luma's own list of everyday equivalents
+    had been looked at, so both sets are kinder than a stranger's lines would be). Each set is planted in a year of
+    ordinary talk, forty things a day, and asked at the end of it.
+
+    Built on: found first 17 → 20 of 20. Measured once: 16 → 17 of 20. Two of its three misses were faults and were
+    fixed afterwards (a nearly-the-same word said every day buried the word itself; a day named in a question about
+    how things are was taken for last Friday), which makes it 19 today; "the piano tuning" for "the piano tuner" is
+    still missed. The floors below are today's, so it can't get worse without a test saying so."""
+
+    @staticmethod
+    def year(pairs, seed=11, days=365, a_day=40):
+        import random
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import timeline_eval
+        temp = tempfile.TemporaryDirectory()
+        store = Store(Path(temp.name) / "l.db", Path(temp.name) / "k.key")
+        rng = random.Random(seed)
+        start = datetime.datetime(2026, 12, 4, tzinfo=datetime.timezone.utc) - datetime.timedelta(days=days)
+        where = dict(zip(rng.sample(range(5, days - 5), len(pairs)), pairs))
+        planted = []
+        for d in range(days):
+            day = start + datetime.timedelta(days=d)
+            rows = [[(day + datetime.timedelta(seconds=30000 + i * 400)).timestamp(), timeline_eval.sentence(rng), timeline_eval.sentence(rng, 7), "room"] for i in range(a_day)]
+            if d in where:
+                at = rng.randrange(a_day)
+                rows[at][1], rows[at][2] = where[d][0], "Got it."
+                planted.append((where[d][1], rows[at][0]))
+            timeline.add_day(store, day.strftime("%Y-%m-%d"), rows)
+        return temp, store, planted
+
+    def first(self, pairs):
+        temp, store, planted = self.year(pairs)
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(store.close)
+        now = datetime.datetime(2026, 12, 4, 12, tzinfo=datetime.timezone.utc).timestamp()
+        got = [timeline.find(store, question, now=now, zone=datetime.timezone.utc, limit=5) for question, _ in planted]
+        return sum(bool(found) and found[0]["at"] == round(at, 3) for found, (_, at) in zip(got, planted))
+
+    def test_the_lines_it_was_built_on(self):
+        import timeline_lines
+        self.assertEqual(self.first(timeline_lines.BUILT_ON), 20)
+
+    def test_the_lines_measured_once(self):
+        import timeline_lines
+        self.assertGreaterEqual(self.first(timeline_lines.MEASURED_ONCE), 19)      # numbers only: 17 when it was counted
+
+    def test_a_word_is_kept_under_one_form(self):
+        for forms in ("left leave leaving", "finish finished finishing", "plan planned planning", "save saved saving", "bury buried burying",
+                      "hide hid hidden", "bought buy buying", "story stories"):
+            words = [next(iter(timeline._said(w))) for w in forms.split()]
+            self.assertEqual(len(set(words)), 1, forms)
+
+    def test_a_moment_that_holds_a_word_spells_it_one_of_the_ways_looked_for(self):
+        """Moments that can't hold what's asked are skipped by their letters, before they're read word by word. That's
+        only safe if a moment that does hold the word always has one of its spellings in it."""
+        import timeline_lines
+        lines = [said for said, _ in timeline_lines.BUILT_ON + timeline_lines.MEASURED_ONCE] + [asked for _, asked in timeline_lines.BUILT_ON + timeline_lines.MEASURED_ONCE]
+        lines += ["she left and never came back", "we went and got it, i knew it, i thought so", "stories and berries and parties", "the keys' ring, mom's car"]
+        for line in lines:
+            for form in timeline._said(line):
+                self.assertTrue(any(way in line.lower() for way in timeline._spelled(form)), (form, line))
+
+    def test_the_same_person_by_another_everyday_word(self):
+        temp, store, _ = self.year([("grandma's soup recipe uses two bay leaves and a parmesan rind", "")], days=40)
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(store.close)
+        found = timeline.find(store, "what goes in my grandmother's soup")
+        self.assertIn("parmesan rind", found[0]["you"])
+
+    def test_a_nearly_the_same_word_said_every_day_doesnt_bury_the_word_itself(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Store(Path(temp.name) / "l.db", Path(temp.name) / "k.key")
+        self.addCleanup(store.close)
+        for back in range(1, 120):
+            said = "my boss wants the quarterly report by the fifteenth" if back == 77 else "my boss was in a mood again today"
+            timeline.add(store, T0 - back * 86400, said, "Okay.", "room", Z)
+        found = timeline.find(store, "when is the report due for my manager", T0, Z)
+        self.assertIn("quarterly report", found[0]["you"])
+
+    def test_a_day_named_in_a_question_about_how_things_are_isnt_last_friday(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Store(Path(temp.name) / "l.db", Path(temp.name) / "k.key")
+        self.addCleanup(store.close)
+        timeline.add(store, T0 - 40 * 86400, "the daycare closes early on fridays, at four", "Okay.", "room", Z)
+        timeline.add(store, T0 - 7 * 86400, "i made soup and went to bed early", "Okay.", "room", Z)      # last Friday
+        found = timeline.find(store, "what time does daycare close on friday", T0, Z)
+        self.assertIn("at four", found[0]["you"])
+        # a day they name still keeps it to that day when that day holds it
+        timeline.add(store, T0 - 7 * 86400 + 60, "daycare called, noor has a fever", "Okay.", "room", Z)
+        found = timeline.find(store, "what did i say about daycare on friday", T0, Z)
+        self.assertEqual([m["you"] for m in found], ["daycare called, noor has a fever"])
+        # and a day with nothing said about anything is still nothing
+        self.assertEqual(timeline.find(store, "what did we talk about on tuesday", T0, Z), [])
+
+    def test_forgetting_a_subject_takes_every_word_that_starts_with_it(self):
+        """Found while changing how words are kept: forgetting skipped the days whose signature didn't hold the word,
+        and a signature only knows whole words. "Forget about the interview" left "the interviewer was rude"."""
+        import re
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        store = Store(Path(temp.name) / "l.db", Path(temp.name) / "k.key")
+        self.addCleanup(store.close)
+        timeline.add(store, T0 - 9 * 86400, "the interviewer was rude to me", "Okay.", "room", Z)
+        timeline.add(store, T0 - 5 * 86400, "i have two interviews next week", "Okay.", "room", Z)
+        timeline.add(store, T0 - 3 * 86400, "i planted tulips by the gate", "Okay.", "room", Z)
+        gone = timeline.forget_matching(store, lambda t: bool(re.search(r"\binterview", t.lower())), ["interview"])
+        self.assertEqual(gone, 2)
+        self.assertEqual([m["you"] for m in timeline.between(store, 0, T0 + 1, Z)], ["i planted tulips by the gate"])
+        self.assertEqual(timeline.find(store, "the interviewer"), [])
+
+
 class AsItGrows(unittest.TestCase):
     def test_a_small_run_of_the_measurement(self):
         spec = importlib.util.spec_from_file_location("timeline_eval", ROOT / "scripts" / "timeline_eval.py")
@@ -222,7 +351,9 @@ class AsItGrows(unittest.TestCase):
         got = module.measure(0.5, 20)
         self.assertEqual(got["in_five"], got["asked"])                       # every planted moment comes back
         self.assertGreater(got["asked"], 10)
-        self.assertLess(got["index_kb"], 200)
+        # About a kilobyte a day held in memory. It was half that (and this said 200) until the signatures were doubled
+        # on purpose, the day it was found that one word in four hundred couldn't pick its own day out.
+        self.assertLess(got["index_kb"], 240)
 
 
 if __name__ == "__main__":

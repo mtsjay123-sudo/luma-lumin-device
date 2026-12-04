@@ -13,7 +13,7 @@ Not people's data. What a company can own in memory is the thing that makes a mo
 lets people hand it their lives:
 
 1. **A memory that never ends and stays fast.** Everything said, in order, to the minute, found in milliseconds after
-   ten years on a $250 device. Built (section 3).
+   ten years. Built (section 3); measured on a cloud machine, not yet on a lamp.
 2. **A memory that's right about time.** What's true now against what used to be true, what was said since, what was
    never said. Luma already has this (`memory/index.py`, `facts.py`, `when.py`: "never told", "what's still true").
 3. **A memory nobody else can read.** Sealed at home, and sealed a second time before it's kept anywhere else, with a
@@ -45,27 +45,46 @@ assistants, where they bring the model and we bring the memory, with the same ru
 Until Dec 4 the diary kept at most 5,000 turns for at most 90 days, and answered a question by opening every one.
 
 Now a day is the unit. A day's moments are sealed together (parts of 200). Beside them, one small sealed record a
-month holds each day's count and a signature of its words (4,096 bits; a word turns on two). Every day's signature is
-held in memory: half a kilobyte a day. A question's words are looked up in the signatures, which says which days
+month holds each day's count and a signature of its words (8,192 bits; a word turns on three). Every day's signature is
+held in memory: about a kilobyte a day. A question's words are looked up in the signatures, which says which days
 could hold them without opening one; only the best few are opened. A signature can say yes for a day that doesn't
 hold the word (that day is opened and nothing is found). It can never say no for a day that does. A question that
-names a time ("yesterday", "on Tuesday", "on December 4", "in March", "three weeks ago") goes straight to those days.
+names a time ("yesterday", "on Tuesday", "on December 4", "in March", "three weeks ago") goes straight to those days,
+and if those days hold nothing of what's asked about, every day is looked in.
 
 It's the diary's new choice, "Keep it all". It's off as Luma comes, like the diary always was.
+
+**Asked in other words.** People ask later in other words than they used at the time. A word is kept under one form
+("left", "leave" and "leaving" are one word; so are "finish" and "finished"), the same person by another everyday word
+is the same person ("my mother" for "mom"), and Luma's list of everyday words for one thing counts for a little less
+("manager" for "boss"). Forty pairs were written before any of that (`tests/timeline_lines.py`), each set planted in a
+year of ordinary talk: found first 17 → 20 of 20 on the set it was built on, and 16 → 17 of 20 on the set counted once.
+Two of that set's misses were faults and were fixed afterwards (19 today); "the piano tuning" for "the piano tuner" is
+still missed. Same hand, same hour, and written after looking at Luma's list of equivalents, so these are kind numbers.
+What isn't done is meaning: "what can't my sister eat" finds "allergic to shellfish" only because "sister" is in both.
+
+**Forgetting is exact before it's fast.** Forgetting a subject opens every day (0.8 s on ten years), because what's
+forgotten is matched by how a word starts ("interview" takes "the interviewer") and a signature only knows whole words.
 
 Measured through the real sealed store (`PYTHONPATH=src python3 scripts/timeline_eval.py --years 1,10,50`), a made-up
 person saying 60 things a day, with one moment to find again in every tenth day, on this cloud machine:
 
 | Kept | Moments | On disk | Ready after a start | Index in memory | A question (the middle one; the slow one) | Found first | One more moment |
 |---|---|---|---|---|---|---|---|
-| 1 year | 21,950 | 5 MB | 3 ms | 0.2 MB | 6 ms; 9 ms | 37 of 37 | 10 ms |
-| 10 years | 219,050 | 50 MB | 32 ms | 2.3 MB | 7 ms; 9 ms | 200 of 200 | 8 ms |
-| 50 years | 1,095,050 | 239 MB | 250 ms | 11.6 MB | 25 ms; 42 ms | 200 of 200 | 10 ms |
+| 1 year | 21,950 | 6 MB | 11 ms | 0.4 MB | 2 ms; 2 ms | 37 of 37 | 6 ms |
+| 10 years | 219,050 | 55 MB | 108 ms | 4.2 MB | 11 ms; 16 ms | 200 of 200 | 5 ms |
+| 50 years | 1,095,050 | 263 MB | 375 ms | 21 MB | 58 ms; 85 ms | 200 of 200 | 8 ms |
 
 Read that honestly. The questions are easy: each planted moment has a number in it that's said once, and the talk
 around it is made from a hundred ordinary words. It shows the structure holds its speed as it grows; it doesn't show
-how well it finds a thing said in other words than the question's. That's what meaning is for (below), and what the
-memory test's held-out lives are for. A lamp is slower than this machine; nothing here was run on one.
+how well it finds a thing said in other words than the question's (that's the forty pairs above, and the memory
+test's held-out lives). A lamp is slower than this machine; nothing here was run on one.
+
+The first day's design had 4,096 bits and two a word. At fifty years it lost one planted moment in two hundred: about
+one word in four hundred had both its bits among the ones ordinary words turn on every day, so it looked present in
+every day and couldn't pick its own day out. Doubling the signature and lighting three bits makes that one word in
+tens of thousands, for a kilobyte a day in memory where it was half. An index made the old way is made again from its
+days the first time it's read.
 
 ## 4. The database: what leaves a home, and how
 
@@ -104,7 +123,7 @@ Read on Dec 4. Vendors' numbers disagree with each other, so none is taken as a 
 - **No model at question time.** The fast systems answer a look-up with word search, meaning search and a walk over
   what's linked, and spend their model calls when a thing is kept, not when it's asked for; the reported figure is
   about 300 ms for the slow one in twenty, from the vendor, with no method published. Luma's look-up already uses no
-  model, and the timeline's is 7 to 42 ms above. ([Graphiti](https://github.com/getzep/graphiti),
+  model, and the timeline's is 11 to 85 ms above. ([Graphiti](https://github.com/getzep/graphiti),
   [Neo4j's write-up](https://neo4j.com/blog/developer/graphiti-knowledge-graph-memory/))
 - **Two times for every fact:** when it was true and when it was said, with an old fact marked ended, not deleted.
   Luma keeps the day each thing was said and whether it's still true; it doesn't yet keep "true from" apart from

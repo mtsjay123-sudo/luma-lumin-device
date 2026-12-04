@@ -7,8 +7,13 @@ order, down to the small details.
 How it's kept. A day is the unit. Each day's moments (when, what they said, what Luma said, where it was said) are
 sealed together in parts of at most PART moments, so a day costs a few records however much was said. Beside the days
 is a small index, sealed too, one record a month: for each day, how many moments it holds and a signature of the words
-in it (SIG bits; a word turns on two of them). The signatures of every day ever kept are held in memory when they're
-first needed: half a kilobyte a day, so ten years is under two megabytes and a lifetime is twenty.
+in it (SIG bits; a word turns on LIT of them). The signatures of every day ever kept are held in memory when they're
+first needed: a kilobyte a day, so ten years is under four megabytes and a lifetime is twenty.
+
+Why that many bits. With 4,096 and two a word (the first day's design), about one word in four hundred had both its
+bits among the ones ordinary words turn on every day, so it looked present in every day and couldn't pick its own day
+out: at fifty years, one planted moment in two hundred was lost that way. With 8,192 and three, it's one in tens of
+thousands.
 
 How it's found. A question's words are looked up in the signatures, which says which days could hold them without
 opening one. Days are ranked by how many of the question's words they could hold, rare words counting most, and only
@@ -24,6 +29,7 @@ forgotten can be found by its words either.
 Nothing here sends anything anywhere. See docs/MEMORY.md for what leaves a home, when, and sealed how."""
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 import weakref
@@ -32,8 +38,13 @@ from datetime import datetime, timedelta, timezone
 from luma.memory import segments
 
 PART = 200            # moments in one sealed record
-SIG = 4096            # bits in a day's signature
+SIG = 8192            # bits in a day's signature
+LIT = 3               # bits a word turns on
+# How the signatures are made. A month's index written another way (fewer bits, words kept in another form) is made
+# again from its days the first time it's read: a signature made the old way would say no for a day that holds the word.
+MADE = 2
 OPEN = 8              # days opened for one question
+NEARLY = 0.6          # what a nearly-the-same word counts for, beside the word itself
 SEGMENT, INDEX = "moments", "tlindex"
 # words in a question that ask, and don't name the thing asked about
 ASKING = segments.words("say said saying talk talked talking tell told telling mention mentioned mentioning speak spoke talking chat chatted "
@@ -48,17 +59,94 @@ _DAY = re.compile(r"\b(?:(?P<rel>yesterday|today|the day before yesterday)|(?:on
 _held = weakref.WeakKeyDictionary()   # store -> {"days": {day: [moments, signature]}, "parts": {day: parts}}
 
 
+# A thing is asked about later in another form of the word it was said in: "where did i leave it" for "i left it",
+# "which book did i finish" for "i finished it". A word is kept and looked for by the form under all of them.
+_PAST = {}
+for _base, _forms in (("leave", "left"), ("hide", "hid hidden"), ("lend", "lent"), ("buy", "bought"), ("bring", "brought"), ("tell", "told"),
+                      ("go", "went gone"), ("take", "took taken"), ("give", "gave given"), ("make", "made"), ("get", "got gotten"), ("pay", "paid"),
+                      ("find", "found"), ("lose", "lost"), ("keep", "kept"), ("meet", "met"), ("sell", "sold"), ("send", "sent"),
+                      ("write", "wrote written"), ("eat", "ate eaten"), ("drink", "drank drunk"), ("drive", "drove driven"), ("fly", "flew flown"),
+                      ("run", "ran"), ("see", "saw seen"), ("come", "came"), ("know", "knew known"), ("think", "thought"), ("feel", "felt"),
+                      ("begin", "began begun"), ("break", "broke broken"), ("choose", "chose chosen"), ("forget", "forgot forgotten"),
+                      ("grow", "grew grown"), ("hear", "heard"), ("hold", "held"), ("mean", "meant"), ("ride", "rode ridden"), ("sing", "sang sung"),
+                      ("sit", "sat"), ("sleep", "slept"), ("spend", "spent"), ("stand", "stood"), ("swim", "swam swum"), ("teach", "taught"),
+                      ("throw", "threw thrown"), ("wake", "woke woken"), ("wear", "wore worn"), ("win", "won"), ("build", "built"),
+                      ("catch", "caught"), ("fall", "fell fallen"), ("steal", "stole stolen"), ("speak", "spoke spoken"), ("freeze", "froze frozen"),
+                      ("dig", "dug"), ("feed", "fed"), ("fight", "fought"), ("sweep", "swept"), ("tear", "tore torn"), ("lay", "laid")):
+    for _f in _forms.split():
+        _PAST[_f] = _base
+_DOUBLED = re.compile(r"([bdgklmnprt])\1$")
+
+
+@functools.lru_cache(maxsize=50000)
+def _form(word):
+    """The form a word is kept and looked for under: "left", "leave", "leaving" are one; so are "plan" and "planned"."""
+    word = _PAST.get(word, word)
+    if len(word) > 4 and word.endswith("ied"):
+        word = word[:-3] + "y"
+    elif len(word) > 5 and word.endswith("ing"):
+        word = word[:-3]
+    elif len(word) > 4 and word.endswith("ed"):
+        word = word[:-2]
+    word = _DOUBLED.sub(r"\1", word)
+    if len(word) > 3 and word.endswith("e"):
+        word = word[:-1]
+    return word
+
+
+_DROPPED = re.compile(r"\b(?:" + "|".join(sorted(w for w in _PAST if w in segments.STOP)) + r")\b") if any(w in segments.STOP for w in _PAST) else None
+
+
+def _said(text):
+    """The words of something said, each in the form it's kept under. A past form the everyday reader drops as too
+    common to matter ("left") still counts here when its plain form doesn't ("leave"): "i left my umbrella at the
+    dentist's" has to be found by "where did i leave my umbrella"."""
+    out = {_form(word) for word in segments.words(text)}
+    if _DROPPED:
+        out |= {_form(w) for w in _DROPPED.findall(str(text or "").lower()) if _PAST[w] not in segments.STOP}
+    return out
+
+
+@functools.lru_cache(maxsize=50000)
 def _bits(word):
-    digest = hashlib.blake2b(word.encode(), digest_size=4).digest()
-    return (1 << (int.from_bytes(digest[:2], "big") % SIG)) | (1 << (int.from_bytes(digest[2:], "big") % SIG))
+    digest = hashlib.blake2b(word.encode(), digest_size=2 * LIT).digest()
+    out = 0
+    for n in range(LIT):
+        out |= 1 << (int.from_bytes(digest[2 * n:2 * n + 2], "big") % SIG)
+    return out
 
 
 def _signature(rows):
     sig = 0
     for row in rows:
-        for word in segments.words(f"{row[1]} {row[2]}"):
+        for word in _said(f"{row[1]} {row[2]}"):
             sig |= _bits(word)
     return sig
+
+
+_SURFACES = {}
+for _f, _base in _PAST.items():
+    _SURFACES.setdefault(_form(_base), set()).add(_f)
+
+
+def _spelled(form):
+    """Every way a kept form can be spelled in what was said: itself (a word's form is how the word starts), "stori" for
+    "story" ("stories"), and the past forms that don't look like it ("left" for "leav"). A moment that holds a word in
+    this form has one of these in it, letter for letter, so a moment with none of them needn't be read word by word."""
+    return {form} | ({form[:-1] + "i"} if form.endswith("y") else set()) | _SURFACES.get(form, set())
+
+
+def _asked(query):
+    """What a question's words could have been said as: {the word's form: (the forms that are the same thing, the forms
+    that are nearly it)}. The same thing is the same person by another everyday word ("my mother" for "mom"); nearly it
+    is Luma's list of everyday words for one thing ("manager" for "boss"), which counts for less."""
+    from luma.memory import index
+    out = {}
+    for word in segments.words(query) - ASKING:
+        same = {_form(word)} | {_form(w) for kin in index.KIN.get(word, []) for w in segments.words(kin)}
+        near = {_form(w) for w in index.SAME.get(word, ())} - same
+        out[_form(word)] = (same, near)
+    return out
 
 
 def _day_of(t, zone):
@@ -70,11 +158,18 @@ def _index(store):
     held = _held.get(store)
     if held is None:
         held = {"days": {}, "parts": {}}
+        stale = []
         for month in store.all(INDEX, 10 ** 6):
+            if month.get("made") != MADE:
+                stale.append(month["month"])
             for day, (count, parts, sig) in month["days"].items():
                 held["days"][day] = [count, int(sig, 16)]
                 held["parts"][day] = parts
         _held[store] = held
+        for month in stale:
+            for day in [d for d in held["days"] if d.startswith(month)]:
+                held["days"][day][1] = _signature(_rows(store, day))
+            _write_month(store, month)
     return held
 
 
@@ -82,7 +177,7 @@ def _write_month(store, month):
     held = _index(store)
     days = {day: [held["days"][day][0], held["parts"][day], format(held["days"][day][1], "x")] for day in held["days"] if day.startswith(month)}
     if days:
-        store.put(INDEX, {"month": month, "days": days}, id=f"tl:{month}")
+        store.put(INDEX, {"month": month, "days": days, "made": MADE}, id=f"tl:{month}")
     elif store.get(INDEX, f"tl:{month}"):
         store.delete(INDEX, f"tl:{month}")
 
@@ -160,27 +255,45 @@ def between(store, start, end, zone=timezone.utc, limit=10 ** 6):
 
 def find(store, query, now=None, zone=timezone.utc, limit=5, start=None, end=None):
     """The moments that best answer a question, best first. A time in the question ("last Tuesday", "in March") or
-    start and end keep it to those days; with a time and no other word that matters, the first moments of that time."""
-    from luma.memory import when
-    held = _index(store)
-    if start is None and now is not None:
+    start and end keep it to those days; with a time and no other word that matters, the first moments of that time.
+    A day named in a question about how things are ("what time does daycare close on friday") isn't last Friday: when
+    the days named hold nothing of what's asked about, every day is looked in."""
+    named = start is None and now is not None
+    if named:
         start, end, query = _asked_about(query, now, zone)
-    first = _day_of(start, zone) if start is not None else ""
-    last = _day_of(max(start or 0, end - 1), zone) if end is not None else "9999"
-    days = [day for day in held["days"] if first <= day <= last]
-    terms = {word: _bits(word) for word in segments.words(query) - ASKING}
+    terms = _asked(query)
     if not terms:
         if start is None:
             return []
         said = between(store, start, end if end is not None else float("inf"), zone)
         return [m for m in said if not RECALL.match(m["you"])][:limit]
-    could = {word: [day for day in days if held["days"][day][1] & bits == bits] for word, bits in terms.items()}
-    weight = {word: 1.0 / (1 + len(hits)) for word, hits in could.items()}                     # a word in few days says more
+    found = _look(store, terms, start, end, zone, limit)
+    if not found and named and start is not None:
+        found = _look(store, terms, None, None, zone, limit)
+    return found
+
+
+def _look(store, terms, start, end, zone, limit):
+    held = _index(store)
+    first = _day_of(start, zone) if start is not None else ""
+    last = _day_of(max(start or 0, end - 1), zone) if end is not None else "9999"
+    days = [day for day in held["days"] if first <= day <= last]
+    def holds(forms):
+        masks = [_bits(form) for form in forms]
+        return {day for day in days if any(held["days"][day][1] & b == b for b in masks)}
+    exact = {word: holds(same) for word, (same, near) in terms.items()}
+    nearly = {word: holds(near) - exact[word] if near else set() for word, (same, near) in terms.items()}
+    # A word in few days says more. A word's own rarity is what counts: "report" said once isn't made common by "boss",
+    # a nearly-the-same word, being said every day.
+    weight = {word: 1.0 / (1 + (len(exact[word]) or len(nearly[word]))) for word in terms}
     score = {}
-    for word, hits in could.items():
-        for day in hits:
+    for word in terms:
+        for day in exact[word]:
             score[day] = score.get(day, 0.0) + weight[word]
+        for day in nearly[word]:
+            score[day] = score.get(day, 0.0) + weight[word] * NEARLY
     found, held_it = [], 0
+    spelled = sorted(set().union(*(_spelled(form) for same, near in terms.values() for form in same | near)))
     ranked = sorted(sorted(score, reverse=True), key=lambda d: -score[d])                    # best first; of equals, the newest
     for day in ranked[:OPEN * 3]:
         if held_it >= OPEN:
@@ -189,8 +302,12 @@ def find(store, query, now=None, zone=timezone.utc, limit=5, start=None, end=Non
         for row in _rows(store, day):
             if start is not None and not (start <= row[0] < (end if end is not None else float("inf"))):
                 continue
-            said = segments.words(f"{row[1]} {row[2]}")
-            hit = sum(weight[word] for word in terms if word in said)
+            text = f"{row[1]} {row[2]}"
+            low = text.lower()
+            if not any(way in low for way in spelled):
+                continue
+            said = _said(text)
+            hit = sum(weight[word] * (1.0 if same & said else NEARLY if near & said else 0.0) for word, (same, near) in terms.items())
             if hit and not RECALL.match(row[1]):
                 found.append((hit, row[0], _moment(day, row)))
         held_it += len(found) > before                                                       # a signature can say yes for nothing
@@ -232,13 +349,12 @@ def forget_day(store, day):
 
 
 def forget_matching(store, matches, keys=()):
-    """Every moment matches() says yes to, gone, and its day's signature made again from what's left. keys: words every
-    such moment has, when they're known, so only the days that could hold them are opened."""
+    """Every moment matches() says yes to, gone, and its day's signature made again from what's left. Every day is
+    opened: forgetting has to be right before it's fast. (The signatures could say which days hold a word, but what's
+    being forgotten is matched by how a word starts, "interview" taking "the interviewer" with it, and a signature only
+    knows whole words: a day skipped on its say-so would keep what they asked to have forgotten.) keys isn't used."""
     held, gone = _index(store), 0
-    need = [_bits(word) for word in segments.words(" ".join(keys))]
     for day in sorted(held["days"]):
-        if any(held["days"][day][1] & bits != bits for bits in need):
-            continue
         rows = _rows(store, day)
         kept = [row for row in rows if not matches(f"{row[1]} {row[2]}")]
         if len(kept) < len(rows):

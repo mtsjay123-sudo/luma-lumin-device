@@ -562,7 +562,8 @@ on day 1 and run alongside everything else:
     store, a made-up person saying 60 things a day (`scripts/timeline_eval.py`): ten years is 219,050 moments in
     50 MB, ready 32 ms after a start, a question answered in 7 ms (the slow ones 9 ms), 200 of 200 planted moments
     found first; fifty years is 1,095,050 moments in 239 MB, 25 ms (42 ms), 200 of 200. An easy set (each planted
-    moment has a number said once), on this cloud machine, not a lamp. Forgetting a moment, a subject, a day or
+    moment has a number said once), on this cloud machine, not a lamp. (Those were the first design's numbers. See
+    the next line but one for what changed the same day.) Forgetting a moment, a subject, a day or
     everything reaches it; kids mode, a moment the safety readers read and a full device never write to it.
   - **The vault** (`src/luma/memory/vault.py`, `api/_lib/luma-vault.js`, table `luma_memory_vault`). A home's days,
     locked a second time with a key made from the home's own and put in a box only that home can sign for. The
@@ -580,6 +581,16 @@ on day 1 and run alongside everything else:
     news ahead is off until the owner switches it on (`news_ahead`), never with the web switch off or in kids mode.
     Asked for the news, Luma reads it then. Lost with it off: headlines ready for ordinary talk, and the morning's
     news card. Whether that's worth the 17 hosts is the owner's: it's one setting.
+  - **Asked in other words, and what measuring it again showed.** Forty pairs written first (`tests/timeline_lines.py`:
+    something said, and how it's asked about months later), each set planted in a year of talk. A word is now kept
+    under one form ("left", "leave"), "my mother" is "mom", and Luma's everyday equivalents count for a little less:
+    found first 17 → 20 of 20 built on, 16 → 17 of 20 counted once (19 after two faults it showed were fixed). Kind
+    numbers: same hand, same hour, written after looking at Luma's own list of equivalents. Measuring fifty years
+    again then lost one planted moment in two hundred, and the cause was the first design: with 4,096 bits and two a
+    word, one word in four hundred looks present in every day. Now 8,192 bits and three a word: ten years is 55 MB,
+    11 ms a question (16 ms), 200 of 200; fifty years is 263 MB, 58 ms (85 ms), 200 of 200. And forgetting a subject
+    opens every day now (0.8 s on ten years): going by the signatures, "forget about the interview" left "the
+    interviewer was rude".
   - **Not done:** the table isn't made in the real database and nothing is deployed (the owner's); the yes screen
     isn't in the apps; no record has crossed a network; the nightly tidy doesn't read the timeline yet; a question
     in other words than the moment's isn't found (that needs a meaning for each day).
