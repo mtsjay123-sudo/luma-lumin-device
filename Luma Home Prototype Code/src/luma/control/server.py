@@ -475,7 +475,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 self.send_response(200)
                 kind = {'.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
                         '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                        '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.wav': 'audio/wav'}.get(target.suffix, 'application/octet-stream')
+                        '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.wav': 'audio/wav', '.ics': 'text/calendar; charset=utf-8'}.get(target.suffix, 'application/octet-stream')
                 safe = ''.join(c for c in row['name'] if c.isalnum() or c in '-_.') or 'luma-file'
                 headers = {'Content-Type': kind, 'Content-Length': str(len(data)), 'Content-Disposition': f'attachment; filename="{safe}"',
                            'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
