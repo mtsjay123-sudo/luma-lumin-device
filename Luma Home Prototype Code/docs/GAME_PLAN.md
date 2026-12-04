@@ -647,6 +647,24 @@ on day 1 and run alongside everything else:
     was so long but anyway luma, put dentist on my calendar for friday at 3pm") wasn't read: it got "Connect your
     calendar right here". The readers that go by their words as said (an ex, an appointment, home to home) were
     handed the story as well as the ask. They read the ask now; a test holds it.
+  - **The owner answered it: the Mac's voice, 8 of 8.** Heard blind against dusk on the same eight lines, they picked
+    the voice a Mac speaks in (Chatterbox-Turbo, its own voice) on every line and overall: "the best of all voices".
+    So nothing changes on a Mac, and dusk is what the lamp speaks only because nothing has run the other voice on a
+    lamp. That is now the voice question that matters: whether a lamp can run it fast enough, which needs a lamp.
+    Two things they asked for the same hour, recorded for their ear and switched on for nobody:
+    **(1) better pitch at the ends of lines.** Luma hands that voice a reply a piece at a time (an opener, a breath
+    before "because", a trailing-off, a laugh each make a cut), and a piece cut from the middle of a sentence came
+    with nothing to say the sentence goes on, while a last piece could lose its full stop to a laugh. Two fixes:
+    tell each piece how it ends (a comma or a full stop), or say each sentence whole. Eight lines Luma cuts, said
+    the three ways. Of the eight lines they'd heard, two were cut this way; if the ends sounded off on the other six
+    too, the cause is somewhere else and this won't be the whole fix.
+    **(2) a male version.** That voice has one stock speaker and learns another from ten seconds of sound. With no
+    man recorded, three references were made in code from the classic voice's male voices. A copy of a made-up voice
+    is what lost before; a minute of a real man who agrees (`docs/VOICE_DONOR.md`) is the better road.
+    Both are recorded and on blind pages: how a line ends (three ways, eight lines Luma cuts),
+    https://claude.ai/artifact/U7jQyDv4YqtHpwrUDXB9ra; three male voices, https://claude.ai/artifact/WGCS1QzfUXxULP7rrjYZV1.
+    Four of the twelve recording jobs stalled installing packages on GitHub's machines and were run again; the
+    install step now gives up after six minutes so a stall fails fast.
   - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
     Apple Silicon Mac Luma speaks in the newer voice (Chatterbox-Turbo, in its own voice), which the owner picked by
     ear on Nov 21 over the classic voice as it was, and which can't be mixed. Having that voice copy the classic one

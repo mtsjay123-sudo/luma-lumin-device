@@ -206,7 +206,7 @@ function show() {
     el("pick-" + l).setAttribute("aria-pressed", String(picks[at] === v));
   });
   el("pick-none").textContent = last ? "None of them stands out" : "No difference on this line";
-  el("ask").textContent = last ? "Tap a voice to hear it once more. It says the line where Luma says what it is."
+  el("ask").textContent = last ? "Tap a voice to hear the last line in it once more."
     : can ? "Which one would you want to hear this from?" : "Hear " + ALL + ", then choose.";
   el("play-word").textContent = speaking ? "Playing" : last ? "Play " + TO + " once more" : allHeard() ? "Play " + ALL + " again" : "Play " + TO;
   LETTERS.forEach((l) => {

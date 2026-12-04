@@ -41,6 +41,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: What every voice needs
+        timeout-minutes: 6   # the package mirrors stall now and then: fail fast, so the job can be run again
         run: |
           python -m pip install --upgrade pip
           python -m pip install --prefer-binary "cryptography>=44" python-dotenv tzdata

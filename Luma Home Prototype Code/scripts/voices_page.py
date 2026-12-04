@@ -21,7 +21,15 @@ VOICES = {
     "tide": {"file": "mix-tide", "name": "Tide", "made": "50% the classic voice, 30% Nicole, 20% Aoede"},
     "hearth": {"file": "mix-hearth", "name": "Hearth", "made": "55% the classic voice, 25% Sarah, 20% Emma"},
     "dusk": {"file": "mix-dusk", "name": "Dusk", "made": "60% the classic voice, 40% Fenrir"},
-    "turbo": {"file": "chatterbox-turbo", "name": "The new voice", "made": "what Luma speaks in on a Mac today"},
+    "turbo": {"file": "chatterbox-turbo", "name": "The Mac's voice", "made": "what Luma speaks in on a Mac today, and the one you picked"},
+    # the same voice, three ways of ending a line (voice_audition.ENDS_LINES)
+    "cut": {"file": "chatterbox-turbo-cut", "name": "As it is today", "made": "each piece said on its own"},
+    "told": {"file": "chatterbox-turbo-ends", "name": "Told how it ends", "made": "a comma where the sentence goes on, a full stop where it ends"},
+    "whole": {"file": "chatterbox-turbo-whole", "name": "Said whole", "made": "each sentence in one go"},
+    # that voice, learning a male voice made in code (voice_audition.MALE)
+    "male-a": {"file": "chatterbox-turbo-male-a", "name": "Male, first", "made": "learned from Michael"},
+    "male-b": {"file": "chatterbox-turbo-male-b", "name": "Male, second", "made": "learned from half Fenrir, half Michael"},
+    "male-c": {"file": "chatterbox-turbo-male-c", "name": "Male, third", "made": "learned from Puck"},
 }
 # The pages: which voices are on each, what it's called and what it says at the top. "base" is the voice the count at
 # the end is told against. Each page's letters are shuffled once and never move.
@@ -34,6 +42,15 @@ PAGES = {
             "lead": "Eight lines, each said in two voices. One is Dusk, the voice you picked for the lamp. The other is the voice Luma speaks in on a Mac "
                     "today. Which is which is shown only after you've answered everything.",
             "base": "turbo", "base_words": "the voice a Mac speaks in today", "seed": "dusk or the new voice, dec 4", "keep": "luma-mac-voice"},
+    "ends": {"voices": ["cut", "told", "whole"], "title": "How a Line Ends", "head": "Three ways to end a line. Which one lands?",
+             "lead": "Eight lines in the voice you picked, each said three ways. One is how Luma says it today. The other two change only how the "
+                     "voice is told a line ends, so listen to the ends: does it sound finished when it's finished, and still going when it isn't? "
+                     "Which is which is shown only after you've answered everything.",
+             "base": "cut", "base_words": "the way it's said today", "seed": "how a line ends, dec 4", "keep": "luma-line-ends"},
+    "male": {"voices": ["male-a", "male-b", "male-c"], "title": "A Male Voice for Luma", "head": "Three male voices. Is one of them Luma?",
+             "lead": "Eight lines, each said in three male voices. Each is the voice you picked, taught a male voice that was made in code, so none "
+                     "of them is a real person. If none is right, say so on the last question: a minute of a real man's voice would do better.",
+             "base": "male-a", "base_words": "the first male voice", "seed": "a male voice for luma, dec 4", "keep": "luma-male-voice"},
 }
 LINE = re.compile(r"- \*\*(\w+)\*\* \(([\d.]+) s\): (.+)")
 QUIET = re.compile(r"silence_(start|end): (-?[\d.]+)")
@@ -45,6 +62,11 @@ def lines(md: Path):
 
 
 GAP = 0.8      # the quiet the audition leaves after each line (voice_audition.py), on top of the line's own last pause
+
+
+def same_words(text):
+    """The words of a line with its punctuation set aside: two ways of ending a line are still the same line."""
+    return re.sub(r"[^a-z0-9']+", " ", text.lower()).strip()
 
 
 def cuts(mp3: Path, lengths):
@@ -104,7 +126,7 @@ def main(voices_dir: Path, out: Path, page="mixes"):
         if len(told) != 8:
             raise SystemExit(f"{stem}.md: {len(told)} lines, not 8")
         said = said or told
-        if [t[2] for t in told] != [t[2] for t in said]:
+        if [same_words(t[2]) for t in told] != [same_words(t[2]) for t in said]:
             raise SystemExit(f"{stem}: not the same eight lines")
         for i, (a, b) in enumerate(cuts(voices_dir / f"{stem}.mp3", [t[1] for t in told])):
             clip = out / "audio" / f"{letter}-{i + 1}.mp3"

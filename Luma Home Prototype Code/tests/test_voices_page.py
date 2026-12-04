@@ -58,6 +58,20 @@ class ThePage(unittest.TestCase):
             notes.write_text("- **friend** (7.3 s): That one's actually really good [laugh]\n- **hello** (2.7 s): Hey. It's good to hear you.\n")
             self.assertEqual(voices_page.lines(notes), [("friend", 7.3, "That one's actually really good"), ("hello", 2.7, "Hey. It's good to hear you.")])
 
+    def test_every_page_names_voices_the_audition_records_and_keeps_its_own_letters(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("voice_audition", ROOT / "scripts" / "voice_audition.py")
+        audition = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audition)
+        for name, page in voices_page.PAGES.items():
+            self.assertLessEqual(len(page["voices"]), 5, name)
+            self.assertIn(page["base"], page["voices"], name)
+            for voice in page["voices"]:
+                self.assertIn(voices_page.VOICES[voice]["file"], audition.ENGINES, voice)
+            self.assertEqual(sorted(voices_page.shuffled(name)), sorted(page["voices"]))
+        self.assertEqual(len({page["keep"] for page in voices_page.PAGES.values()}), len(voices_page.PAGES))
+        self.assertEqual(voices_page.same_words("on a Sunday... because you care."), voices_page.same_words("on a Sunday, because you care"))
+
     def test_the_letters_never_move_and_the_key_isnt_readable_at_a_glance(self):
         order = voices_page.shuffled()
         self.assertEqual(order, voices_page.shuffled())
