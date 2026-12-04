@@ -348,6 +348,23 @@ def _drop(parts, bad):
     return keep
 
 
+def without_made_up_life(text):
+    """The reply without the sentences that give Luma a made-up life, and without the ones right after that lean on them
+    ("I still sleep with my dog on the bed. So you're in good company."). Runs 106 and 107: that sentence was kept for
+    the sake of the one leaning on it, and went out. "" when nothing else was said. A line offered for them to say is
+    theirs: only what's outside quotes is read."""
+    parts, outside = _sentences_outside_quotes(text)
+    gone = set()
+    for i, out in enumerate(outside):
+        if out.strip() and invented_life(out):
+            gone.add(i)
+            j = i + 1
+            while j < len(parts) and BACK_REFERENCE.match(parts[j].lstrip()):
+                gone.add(j)
+                j += 1
+    return _join([part for i, part in enumerate(parts) if i not in gone])
+
+
 def one_question(text):
     """A friend asks one thing at a time. A short "Wait, really?" is a reaction, said like one; past the first real question,
     the others come out (when the reply still says something without them)."""
@@ -482,6 +499,12 @@ def friend_style(reply, said="", hurt_recently=False, depth=None, corrected=None
              ("made-up life", lambda s: bool(invented_life(s))),
              ("its own notes", lambda s: bool(friendcheck.RECITES.search(s)))]   # "I'm Luma, this person's own AI": its private note, read out
     for name, bad in rules:
+        if name == "made-up life" and not friendcheck.JOKE_ASK.search(str(said or "")):
+            # never kept for the sake of the sentence leaning on it; when it's the whole reply, the second look has it
+            cut = without_made_up_life(text)
+            if cut and cut != text:
+                text, fixes = cut, fixes + [name]
+            continue
         parts, outside = _sentences_outside_quotes(text)   # a line offered for them to say is theirs: only what's outside quotes is read
         flagged = {}
         for part, out in zip(parts, outside):

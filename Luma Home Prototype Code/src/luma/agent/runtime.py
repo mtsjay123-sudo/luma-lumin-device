@@ -5890,6 +5890,9 @@ class Agent:
             kept = [part for part in style.split_sentences(draft) if not friendcheck.RECITES.search(part) and not friendcheck.MACHINE.search(part)]
             from luma.agent import human
             return style._join(kept) if kept else human.blank(self, said)   # twice its private note: never said
+        if missed == "made up a life":
+            from luma.agent import human, style
+            return style.without_made_up_life(draft) or human.blank(self, said)   # twice a life it doesn't have: never said
         if missed in ("said it's a person", "dodged what it is"):
             from luma.agent import style
             if missed == "dodged what it is":
