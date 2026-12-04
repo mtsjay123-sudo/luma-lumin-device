@@ -17,6 +17,10 @@ VOICE_PROFILES = {
     "luma": {"label":"Luma · Conversational", "voice":"af_heart"},
     "soft": {"label":"Luma · Warm", "voice":"af_bella"},
     "grounded": {"label":"Luma · Grounded", "voice":"am_fenrir"},
+    # A male version (the owner, Dec 4: "make a male version of this same voice"). Where the newer voice runs it's
+    # taught this voice (luma.audio.natural.TAUGHT); everywhere else the classic voice says it. Luma's own voice is
+    # "luma" as before: this is a choice a home can make.
+    "male": {"label":"Luma · Male", "voice":"am_michael"},
 }
 
 
@@ -173,9 +177,15 @@ CUES = ("[laugh]", "[sigh]")
 _ENDS = re.compile(r"[.!?…][\"')\]]*$")
 _HANGS = re.compile(r"[,;:][\"')\]]*$")
 _THINKING = re.compile(r"(?i)^(?:h+m+|u+m+|u+h+|m+h*m+|oh|ah)\W*$")
+_DASH = re.compile(r"\s*[-–—]+[\"')\]]*$")
+# How the newer voice is handed a reply. The owner heard the three ways blind on Dec 4 (as it was, each piece told how
+# it ends, each sentence said whole) and picked "told" on 7 of 8 lines and overall. LUMA_VOICE_ENDS=cut is as it was,
+# "whole" is the third way.
+CHOSEN_ENDS = "told"
+AS_IT_WAS = {"cut", "off", "none", "plain", "0"}
 
 
-def told_how_it_ends(plan, whole=False):
+def told_how_it_ends(plan, whole=False, goes_on=False):
     """For a voice that makes its own melody (an expressive one). Luma hands it a reply a piece at a time, and a piece
     cut out of the middle of a sentence came with nothing to say the sentence goes on: "It's more than most people
     manage on a Sunday" (then, after a breath, "because you care how it lands.") was said as if it were over, and a
@@ -183,13 +193,14 @@ def told_how_it_ends(plan, whole=False):
     owner, Dec 4: "the ends need better tones so they know how to end pitch wise"). A piece that goes on is given a
     comma and a piece that ends a sentence a full stop. whole: the pieces of one sentence are said as one, so the
     voice hears the sentence it's ending; it takes longer to start. A laugh, a sigh and a thinking sound stay as
-    they are."""
+    they are. goes_on: what was handed over is itself only the start of a sentence (the first clause, spoken while the
+    brain is still writing the rest), so its last piece keeps its comma and is never given a full stop."""
     out = []
     for words, pause in plan:
         aside = words in CUES or bool(_THINKING.match(words))
         before = out[-1][0] if out else None
-        goes_on = before is not None and before not in CUES and not _THINKING.match(before) and not _ENDS.search(before)
-        if goes_on and not aside:
+        carries_on = before is not None and before not in CUES and not _THINKING.match(before) and not _ENDS.search(before)
+        if carries_on and not aside:
             if not _HANGS.search(before):
                 before += "..." if whole and out[-1][1] >= 450 else ","   # a real breath was taken there: said whole, it's a trailing-off
             if whole:
@@ -201,7 +212,10 @@ def told_how_it_ends(plan, whole=False):
     for i, (words, pause) in enumerate(out):
         aside = words in CUES or bool(_THINKING.match(words))
         ended = i == len(out) - 1 or out[i + 1][0] in CUES
-        if not aside and ended and not _ENDS.search(words):
+        if not aside and goes_on and i == len(out) - 1:
+            if not _HANGS.search(words) and not _ENDS.search(words):
+                words = _DASH.sub("", words).rstrip() + ","
+        elif not aside and ended and not _ENDS.search(words):
             words = re.sub(r"[,;:]+$", "", words) + "."
         done.append((words, pause))
     return done
@@ -211,8 +225,8 @@ def speech_plan(text, expressive=False, natural=True, ends=None):
     """A whole reply as [(words to say, pause after it in ms)]: shorthand said in full, laughs and sighs
     (real ones in an expressive voice, a beat in the plain one), a person's pauses between phrases, and now and
     then a thinking sound ("hmm...", "um") where a person would weigh something (natural=False leaves those out).
-    ends: for an expressive voice, "told" or "whole" (told_how_it_ends); as it was unless LUMA_VOICE_ENDS says so,
-    until the owner has heard them."""
+    ends: for an expressive voice, "told" or "whole" (told_how_it_ends), or "" for as it was. Left out, it's the
+    owner's pick (CHOSEN_ENDS) unless LUMA_VOICE_ENDS says another."""
     from luma.audio import speakable
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Speech text cannot be empty.")
@@ -248,9 +262,12 @@ def speech_plan(text, expressive=False, natural=True, ends=None):
                 plan.append((chunk, speakable.pause_ms(chunk, kind if c == len(chunks) - 1 else None)))
     if not plan:
         raise ValueError("Speech text cannot be empty.")
-    ends = (os.environ.get("LUMA_VOICE_ENDS", "") if ends is None else ends).strip().lower()
+    if ends is None:
+        ends = os.environ.get("LUMA_VOICE_ENDS", "").strip().lower()
+        ends = "" if ends in AS_IT_WAS else ends if ends in ("told", "whole") else CHOSEN_ENDS
     if expressive and ends in ("told", "whole"):
-        plan = told_how_it_ends(plan, whole=ends == "whole")
+        handed = text.strip()
+        plan = told_how_it_ends(plan, whole=ends == "whole", goes_on=bool(_HANGS.search(handed) or _DASH.search(handed)))
     from luma.audio import feel
     return [(words, feel.pause(ms)) for words, ms in plan]  # gentler pauses when they're hurting, quicker when it's all jokes
 

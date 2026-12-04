@@ -665,6 +665,18 @@ on day 1 and run alongside everything else:
     https://claude.ai/artifact/U7jQyDv4YqtHpwrUDXB9ra; three male voices, https://claude.ai/artifact/WGCS1QzfUXxULP7rrjYZV1.
     Four of the twelve recording jobs stalled installing packages on GitHub's machines and were run again; the
     install step now gives up after six minutes so a stall fails fast.
+  - **The owner answered both (Dec 4).** How a line ends: they picked "each piece told how it ends" on 7 of 8 lines
+    and overall, so that's how the newer voice is handed a reply now (`tts.CHOSEN_ENDS`; `LUMA_VOICE_ENDS=cut` is as
+    it was, `whole` the third way). Making it the default showed one thing the recordings couldn't: while a brain is
+    still writing, the first thing spoken can be the reply's first clause ("Oh no,"), and told how it ends, that
+    clause got a full stop, said as if the sentence were over. A clause handed over unfinished keeps its comma now
+    (`goes_on`; a test feeds a reply in as a brain writes it). The classic voice is never touched.
+    A male version: they picked the first of the three (the newer voice taught the classic voice's Michael) on 6 of 8
+    lines and overall. It's a voice a home can choose ("Luma · Male" in the picker; `natural.TAUGHT`), and Luma's own
+    voice is as it was. Where the newer voice runs it's taught from about fifteen seconds made in code, the same
+    lines the same way as the recording they heard; a person's own voice brought in with their agreement still comes
+    first; everywhere else the classic voice's Michael says it. Not heard: either pick on a Mac (the recordings were
+    made on GitHub's machines by the same model in another build), in a conversation, or on a hard moment.
   - **One voice question is still the owner's: what Luma speaks in on a Mac.** Dusk is the lamp's voice now. On an
     Apple Silicon Mac Luma speaks in the newer voice (Chatterbox-Turbo, in its own voice), which the owner picked by
     ear on Nov 21 over the classic voice as it was, and which can't be mixed. Having that voice copy the classic one

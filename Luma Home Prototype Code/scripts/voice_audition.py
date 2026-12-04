@@ -104,10 +104,11 @@ def male_reference(which, folder):
     return path
 
 
-def chatterbox(turbo=False, ends="", male=None):
+def chatterbox(turbo=False, ends=None, male=None):
     import torch
     torch.set_num_threads(max(1, torch.get_num_threads()))
-    os.environ["LUMA_VOICE_ENDS"] = ends          # how a piece is told it ends (luma.audio.tts.told_how_it_ends); "" is as it was
+    if ends is not None:
+        os.environ["LUMA_VOICE_ENDS"] = ends      # how a piece is told it ends (luma.audio.tts.told_how_it_ends); "cut" is as it was, left out is as Luma comes
     if turbo:
         from chatterbox.tts_turbo import ChatterboxTurboTTS as Model
     else:
@@ -126,9 +127,9 @@ def chatterbox(turbo=False, ends="", male=None):
 
 MIXED = ("dusk", "ember", "hearth", "tide")   # luma.audio.tts.MIXES, by name (a test keeps the two the same)
 ENGINES = {"kokoro": kokoro, "chatterbox": chatterbox, "chatterbox-turbo": lambda: chatterbox(turbo=True),
-           "chatterbox-turbo-cut": lambda: chatterbox(turbo=True), "chatterbox-turbo-ends": lambda: chatterbox(turbo=True, ends="told"),
+           "chatterbox-turbo-cut": lambda: chatterbox(turbo=True, ends="cut"), "chatterbox-turbo-ends": lambda: chatterbox(turbo=True, ends="told"),
            "chatterbox-turbo-whole": lambda: chatterbox(turbo=True, ends="whole"),
-           **{f"chatterbox-turbo-male-{which}": (lambda which=which: chatterbox(turbo=True, male=which)) for which in MALE},
+           **{f"chatterbox-turbo-male-{which}": (lambda which=which: chatterbox(turbo=True, ends="cut", male=which)) for which in MALE},
            **{f"mix-{name}": (lambda name=name: kokoro(name)) for name in MIXED}}
 
 LINES_FOR = {name: ENDS_LINES for name in ("chatterbox-turbo-cut", "chatterbox-turbo-ends", "chatterbox-turbo-whole")}   # everything else says LINES

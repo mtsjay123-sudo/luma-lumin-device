@@ -58,11 +58,52 @@ def learns_the_classic_voice(engine):
     return engine not in OWN_VOICE or os.environ.get("LUMA_VOICE_REFERENCE", "").strip().lower() == "classic"
 
 
-def learns_a_voice(engine):
-    """Whether this engine is handed a recording to learn from: the classic voice, or a person's own once it's been
-    brought in with their agreement (luma.audio.donor). With a person's voice, every engine learns it."""
+# A voice the newer voice has to be taught, because its own stock voice is one speaker. "male": the owner asked for a male
+# version of the voice they like best (Dec 4) and heard three, blind, each taught a male voice made in code by the
+# classic voice (scripts/voice_audition.py, MALE). They picked the one taught am_michael on 6 of 8 lines and overall.
+# Heard as recorded on GitHub's machines only: not on a Mac, where this voice runs, and not in a conversation.
+TAUGHT = {"male"}
+TAUGHT_LINES = 5           # how many of the donor's lines the made-in-code recording says (about fifteen seconds)
+TAUGHT_GAP = 0.35          # seconds of quiet between them
+
+
+def learns_a_voice(engine, voice="luma"):
+    """Whether this engine is handed a recording to learn from: the classic voice, a picked voice it can't speak as
+    itself (TAUGHT), or a person's own once it's been brought in with their agreement (luma.audio.donor). With a
+    person's voice, every engine learns it."""
     from luma.audio import donor
-    return learns_the_classic_voice(engine) or donor.reference() is not None
+    return learns_the_classic_voice(engine) or voice in TAUGHT or donor.reference() is not None
+
+
+def reference_text(voice="luma"):
+    """The words in the recording a voice is taught from (some models need them beside the sound)."""
+    if voice in TAUGHT:
+        from luma.audio import donor
+        return " ".join(donor.SCRIPT[:TAUGHT_LINES])
+    return REF_TEXT
+
+
+def _write(path, samples, rate=24000):
+    pcm = (np.clip(np.asarray(samples, dtype=np.float32), -1.0, 1.0) * 32767).astype("<i2")
+    with wave.open(str(path), "w") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(pcm.tobytes())
+
+
+def _taught_recording(voice, path):
+    """About fifteen seconds of a picked voice, said by the classic voice itself and never through the newer one: the
+    same lines, the same way, as the recording the owner's pick was taught from."""
+    from luma.audio import donor, tts
+    from luma.config import VOICE_SPEED
+    engine = tts._get_kokoro()
+    style = tts.VOICE_PROFILES[voice]["voice"]
+    said, rate = [], 24000
+    for line in donor.SCRIPT[:TAUGHT_LINES]:
+        samples, rate = engine.create(line, voice=style, speed=VOICE_SPEED, lang="en-us")
+        said += [np.asarray(samples, dtype=np.float32).reshape(-1), np.zeros(int(TAUGHT_GAP * rate), dtype=np.float32)]
+    _write(path, np.concatenate(said), rate)
 # Smaller (quantized) builds of each model: a little less detail, a lot faster. Tried when the full one can't keep up.
 FASTER = {"expressive": ["mlx-community/chatterbox-turbo-8bit", "mlx-community/chatterbox-turbo-4bit"],
           "studio": ["mlx-community/Qwen3-TTS-12Hz-0.6B-Base-8bit"],
@@ -227,6 +268,11 @@ class NaturalVoice:
             return given
         home = _home()
         home.mkdir(parents=True, exist_ok=True)
+        if voice in TAUGHT:
+            path = home / f"luma-taught-1-{voice}.wav"
+            if not (path.exists() and _seconds(path) >= REF_SECONDS):
+                _taught_recording(voice, path)
+            return path
         path = home / f"luma-ref-2-{voice}.wav"
         if path.exists() and _seconds(path) >= REF_SECONDS:
             return path
@@ -285,8 +331,8 @@ class NaturalVoice:
             best = None
             for repos in [None] + ([FASTER[candidate]] if FASTER.get(candidate) else []):  # the full model, then its smaller builds
                 try:
-                    copy = ref if learns_a_voice(candidate) else None
-                    result = self._call("load", timeout, engine=candidate, ref=str(copy) if copy else None, ref_text=REF_TEXT if copy else None,
+                    copy = ref if learns_a_voice(candidate, voice) else None
+                    result = self._call("load", timeout, engine=candidate, ref=str(copy) if copy else None, ref_text=reference_text(voice) if copy else None,
                                         **({"repos": repos} if repos else {}))
                     self._call("say", 300, text="Okay, I'm here.")  # the first sentence warms it up
                     timed = self._call("say", 300, text=SPEED_LINE)
