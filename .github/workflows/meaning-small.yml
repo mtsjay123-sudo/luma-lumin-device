@@ -60,3 +60,11 @@ jobs:
         env:
           CLOSE: ${{ github.event.inputs.close || '0.35,0.4,0.45,0.55' }}
         run: python -I scripts/meaning_small_eval.py --model "$RUNNER_TEMP/meaning-small" --close "$CLOSE" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The timeline's search by meaning (tests/timeline_meaning_lines.py): a thing said once in a year of ordinary talk,
+      # asked about with no word of it in the question, and things never said. Set A at several settings, to choose one.
+      - name: The timeline by meaning, set A at each setting (counts only)
+        run: python -I scripts/meaning_small_eval.py --model "$RUNNER_TEMP/meaning-small" --timeline a --close "0.3,0.35,0.4,0.45,0.5,0.55" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Set B is counted once, at the setting Luma uses, and only when a commit asks for it by saying [timeline-b].
+      - name: The timeline by meaning, set B once at the setting Luma uses (counts only)
+        if: contains(github.event.head_commit.message, '[timeline-b]')
+        run: python -I scripts/meaning_small_eval.py --model "$RUNNER_TEMP/meaning-small" --timeline b | tee -a "$GITHUB_STEP_SUMMARY"

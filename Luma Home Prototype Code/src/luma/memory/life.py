@@ -194,4 +194,10 @@ def sleep(store, now, zone=timezone.utc, summarize=None):
     resealed = store.reseal()
     written = write_episodes(store, now, zone, summarize=summarize)
     file(store)
-    return {"merged": merged, "resealed": resealed, "episodes": written}
+    meant = 0
+    try:   # where a meaning model is switched on and days are kept: the moments that have no meaning yet get one
+        from luma.memory import meaning, timeline
+        meant = timeline.catch_up(store, most=20000 if meaning.engine() != "big" else 1500)
+    except Exception:
+        pass
+    return {"merged": merged, "resealed": resealed, "episodes": written, "meant": meant}

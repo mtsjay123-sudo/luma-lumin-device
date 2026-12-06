@@ -32,11 +32,99 @@ SAME = ["my eye doctor is Dr. Marchetti", "who do i see about my glasses", "the 
         "I keep my passport in the fireproof box under the bed", "hello there", "ok", "¿dónde está mi pasaporte?", "it's 7:42, I'm late again!!"]
 
 
+def ordinary_talk(rng):
+    """One ordinary thing someone says: a sentence shape from Luma's stock of everyday talk with its blanks filled in.
+    (Only the shapes whose blanks are everyday's own: nothing from a pack, half of which is held out.)"""
+    import re
+    from luma.agent.friendtalk import everyday
+    frames = [f for f in everyday.FRAMES if not any(b in everyday.BORROWED for b in re.findall(r"\{(\w+)\}", f))]
+    return re.sub(r"\{(\w+)\}", lambda m: rng.choice(everyday.SLOTS.get(m.group(1), [m.group(1)])), rng.choice(frames))
+
+
+def a_year(pairs, seed=23, days=365, a_day=30):
+    """A year of ordinary talk through the real sealed store, with each pair's first half said once on a day of its own."""
+    import random
+    import tempfile
+    from datetime import datetime, timedelta, timezone
+    from luma.memory import timeline
+    from luma.memory.store import Store
+    temp = tempfile.TemporaryDirectory()
+    store = Store(Path(temp.name) / "l.db", Path(temp.name) / "k.key")
+    rng = random.Random(seed)
+    start = datetime(2026, 12, 4, tzinfo=timezone.utc) - timedelta(days=days)
+    where = dict(zip(rng.sample(range(5, days - 5), len(pairs)), pairs))
+    planted = []
+    for d in range(days):
+        day = start + timedelta(days=d)
+        rows = [[(day + timedelta(seconds=30000 + i * 400)).timestamp(), ordinary_talk(rng), "Okay.", "room"] for i in range(a_day)]
+        if d in where:
+            at = rng.randrange(a_day)
+            rows[at][1] = where[d][0]
+            planted.append((where[d][1], rows[at][0]))
+        timeline.add_day(store, day.strftime("%Y-%m-%d"), rows)
+    return temp, store, planted
+
+
+def timeline_part(args, meaning, real_available):
+    """The timeline's search by meaning with the real small model (tests/timeline_meaning_lines.py): something said once in
+    a year of ordinary talk, asked about with no word of it in the question; and things never said, which must find
+    nothing. Counts only."""
+    import time
+    from datetime import datetime, timezone
+    import numpy as np
+    import timeline_meaning_lines as lines
+    from luma.memory import timeline
+    pairs, never = (lines.A, lines.NEVER_A) if args.timeline == "a" else (lines.B, lines.NEVER_B)
+    now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc).timestamp()
+    temp, store, planted = a_year(pairs)
+    try:
+        def count(label):
+            first = five = wrong = 0
+            for question, at in planted:
+                got = timeline.find(store, question, now=now, zone=timezone.utc, limit=5)
+                first += bool(got) and got[0]["at"] == round(at, 3)
+                five += any(m["at"] == round(at, 3) for m in got)
+            for question in never:
+                wrong += bool(timeline.by_meaning(store, question))
+            print(f"  {label:26} found first {first}/{len(planted)}, in the first five {five}/{len(planted)}; never said, and something found by meaning {wrong}/{len(never)}")
+
+        meaning.available = lambda store=None: False
+        count("words alone")
+        meaning.available = real_available
+        began = time.perf_counter()
+        done = timeline.catch_up(store, most=10 ** 9)
+        print(f"  {done:,} moments' meanings worked out in {time.perf_counter() - began:.1f} s")
+        if args.timeline == "a":
+            # how close the right moment is, and how close the closest wrong one is to a thing never said: what a setting has to sit between
+            right = []
+            for (said, asked), _ in zip(pairs, planted):
+                right.append(float(np.dot(meaning._embed(said), meaning._embed(meaning.asking(asked)))))
+            wrong = []
+            for question in never:
+                best = timeline.by_meaning(store, question, limit=1, close=-1.0)
+                wrong.append(best[0]["close"] if best else 0.0)
+            print("  how close the right moment is to its question, lowest first: " + " ".join(f"{c:.2f}" for c in sorted(right)))
+            print("  how close the closest moment is to a thing never said, highest first: " + " ".join(f"{c:.2f}" for c in sorted(wrong, reverse=True)))
+            for close in [float(x) for x in args.close.split(",")]:
+                meaning.SMALL_CLOSE = close
+                count(f"small model @ {close}")
+        else:
+            count(f"small model @ {meaning.close_enough()}")
+        began = time.perf_counter()
+        for question, _ in planted:
+            timeline.by_meaning(store, question)
+        print(f"  a question by meaning: {(time.perf_counter() - began) / len(planted) * 1000:.0f} ms, over {timeline.stats(store)['moments']:,} moments")
+    finally:
+        store.close()
+        temp.cleanup()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="a folder holding the static model's files")
     ap.add_argument("--close", default="0.35,0.4,0.45,0.55", help="how close a memory has to be to count (cosine), one run for each")
     ap.add_argument("--size", type=int, default=1000)
+    ap.add_argument("--timeline", choices=["a", "b"], help="only the timeline's search by meaning: set a at each --close, or set b once at the setting Luma uses")
     args = ap.parse_args()
 
     import numpy as np
@@ -77,6 +165,9 @@ def main():
             print(f"against the package the model was made with, on {len(SAME)} sentences: the furthest apart any number is, {worst:.6f}")
         except ImportError:
             print("(model2vec isn't here, so Luma's reader isn't checked against it)")
+
+        if args.timeline:
+            return timeline_part(args, meaning, real_available)
 
         def report(label):
             plain, other, never = crowd.asked(crowd.BUILT_ON)

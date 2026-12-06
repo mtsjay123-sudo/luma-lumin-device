@@ -109,7 +109,7 @@ def space(agent):
         {"key": "browser_cache", "label": "Browser cache", "detail": "Pictures and pages saved to load faster. You stay signed in.",
          "bytes": sum(folder_size(d) for d in _browser_dirs(agent))},
         {"key": "diary", "label": "My diary of our days", "detail": f"{len(diary) + moments} entr{'ies' if len(diary) + moments != 1 else 'y'}.",
-         "bytes": sum(_bytes(d) for d in diary) + sum(sizes.get(k, {}).get("bytes", 0) for k in ("moments", "tlindex"))},
+         "bytes": sum(_bytes(d) for d in diary) + sum(sizes.get(k, {}).get("bytes", 0) for k in ("moments", "tlindex", "tlmeaning"))},
     ]
     options = [o for o in options if o["bytes"] > 0]
     options.sort(key=lambda o: -o["bytes"])

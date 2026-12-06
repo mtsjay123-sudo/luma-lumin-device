@@ -26,6 +26,8 @@ password or a card number (the store refuses them; a long number is kept masked)
 everything that mentions a thing, or all of it, and the day's signature is made again from what's left, so nothing
 forgotten can be found by its words either.
 
+By meaning too, where a meaning model is switched on: see "By meaning" below.
+
 Nothing here sends anything anywhere. See docs/MEMORY.md for what leaves a home, when, and sealed how."""
 from __future__ import annotations
 
@@ -46,6 +48,9 @@ MADE = 2
 OPEN = 8              # days opened for one question
 NEARLY = 0.6          # what a nearly-the-same word counts for, beside the word itself
 SEGMENT, INDEX = "moments", "tlindex"
+MEANT = "tlmeaning"   # a day's moments, each as 256 bits of what it means (only where a meaning model is switched on)
+LOOKS = 40            # moments looked at closely for one question asked by meaning
+CAUGHT_UP = 600       # moments whose meaning is worked out on the way to answering a question; the rest wait for the night
 # words in a question that ask, and don't name the thing asked about
 ASKING = segments.words("say said saying talk talked talking tell told telling mention mentioned mentioning speak spoke talking chat chatted "
                         "conversation discuss discussed bring brought time day days week weeks month months year years ago last yesterday "
@@ -206,9 +211,10 @@ def _put_day(store, day, rows):
         held["days"].pop(day, None)
         held["parts"].pop(day, None)
     _write_month(store, day[:7])
-    if was:   # a day written again is a day something was forgotten from: a story made from it goes too
+    if was:   # a day written again is a day something was forgotten from: what was made from it goes too
         from luma.memory import life
         life.story_goes(store, [day])
+        _unmean(store, [day])
 
 
 def add(store, t, you, luma="", channel="", zone=timezone.utc):
@@ -273,7 +279,154 @@ def find(store, query, now=None, zone=timezone.utc, limit=5, start=None, end=Non
     found = _look(store, terms, start, end, zone, limit)
     if not found and named and start is not None:
         found = _look(store, terms, None, None, zone, limit)
-    return found
+    return _with_meaning(store, query, found, start, end, zone, limit)
+
+
+# ── By meaning ────────────────────────────────────────────────────────────────────────────────────────────────────
+# Words find "i left my umbrella at the dentist's" from "where did i leave my umbrella". They can't find "i twisted my
+# ankle stepping off the curb" from "how did i hurt my foot": no word is shared. Where a meaning model is switched on
+# (luma.memory.meaning: the 16 GB one, or the lamp's small one, which is a download and off until the owner says so),
+# each moment's meaning is kept as 256 bits, a day to a record, sealed like the day itself. A question is turned into
+# the same bits, every moment is compared at once (a million of them is 32 MB and tens of milliseconds), and the
+# closest few are opened and looked at properly. What's close in meaning is put first, then what only words found. Never sent anywhere; thrown away with the day when
+# anything in that day is forgotten, and worked out again from what's left.
+
+_meant = weakref.WeakKeyDictionary()   # store -> {"model": tag, "days": {day: array (moments, 32) of bytes}, "stack": None}
+_POP = None
+
+
+def _numpy():
+    global _POP
+    import numpy as np
+    if _POP is None:
+        _POP = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint16)
+    return np
+
+
+def _as_bits(vector):
+    np = _numpy()
+    return np.packbits(np.asarray(vector).reshape(-1)[:256] > 0)
+
+
+def _meanings(store):
+    """Every day's bits kept for the model that's here now, read once."""
+    from luma.memory import meaning
+    np, tag = _numpy(), meaning.tag()
+    held = _meant.get(store)
+    if held is None or held["model"] != tag:
+        import base64
+        held = {"model": tag, "days": {}, "stack": None}
+        for record in store.all(MEANT, 10 ** 6):
+            if record.get("model") == tag and record.get("bits"):
+                bits = np.frombuffer(base64.b64decode(record["bits"]), dtype=np.uint8)
+                if bits.size == 32 * int(record.get("n") or 0):
+                    held["days"][record["day"]] = bits.reshape(-1, 32)
+        _meant[store] = held
+    return held
+
+
+def _unmean(store, days):
+    """These days changed (something was forgotten): their bits go, so nothing forgotten can be found by what it meant."""
+    held = _meant.get(store)
+    for day in days:
+        store.delete(MEANT, f"tl:{day}:m")
+        if held is not None:
+            held["days"].pop(day, None)
+    if held is not None:
+        held["stack"] = None
+
+
+def catch_up(store, most=CAUGHT_UP):
+    """Work out the meaning of moments that don't have one yet, the newest days first, at most `most` of them. Returns
+    how many were worked out; 0 when no meaning model is switched on."""
+    from luma.memory import meaning
+    if not meaning.available(store):
+        return 0
+    import base64
+    np, index, held, done = _numpy(), _index(store), _meanings(store), 0
+    for day in sorted(index["days"], reverse=True):
+        have = held["days"].get(day)
+        count = index["days"][day][0]
+        if have is not None and len(have) == count:
+            continue
+        if done >= most:
+            break
+        rows = _rows(store, day)
+        keep = have if have is not None and len(have) < len(rows) else np.zeros((0, 32), dtype=np.uint8)
+        fresh = []
+        for row in rows[len(keep):]:
+            vector = meaning._embed(row[1])
+            fresh.append(_as_bits(vector) if vector is not None else np.zeros(32, dtype=np.uint8))   # nothing to read in it: no bits
+        bits = np.vstack([keep] + fresh) if fresh else keep
+        store.put(MEANT, {"day": day, "model": held["model"], "n": int(len(bits)), "bits": base64.b64encode(bits.tobytes()).decode()}, id=f"tl:{day}:m")
+        held["days"][day], held["stack"] = bits, None
+        done += len(fresh)
+    return done
+
+
+def _stack(held):
+    np = _numpy()
+    if held["stack"] is None:
+        days = sorted(held["days"])
+        if not days:
+            return None
+        held["stack"] = (np.vstack([held["days"][d] for d in days]), [d for d in days for _ in range(len(held["days"][d]))],
+                         [i for d in days for i in range(len(held["days"][d]))])
+    return held["stack"]
+
+
+def by_meaning(store, query, limit=5, start=None, end=None, zone=timezone.utc, close=None):
+    """The moments closest in meaning to a question, closest first, each with how close ("close", a cosine). Only the
+    ones close enough to count. Nothing when no meaning model is switched on."""
+    from luma.memory import meaning
+    if not meaning.available(store) or not stats(store)["moments"]:
+        return []
+    asked = meaning._embed(meaning.asking(query))
+    if asked is None:
+        return []
+    np = _numpy()
+    catch_up(store)
+    stack = _stack(_meanings(store))
+    if stack is None:
+        return []
+    bits, days, places = stack
+    apart = _POP[np.bitwise_xor(bits, _as_bits(asked))].sum(axis=1)
+    apart = np.where(bits.any(axis=1), apart, 256)                                             # a moment with no bits is never close
+    close = meaning.close_enough() if close is None else close
+    exact = meaning.engine() in ("small", "test")       # the big model is too slow to read forty moments again for one question
+    found, opened = [], {}
+    for at in np.argsort(apart, kind="stable")[:LOOKS]:
+        guess = float(np.cos(np.pi * float(apart[at]) / 256.0))
+        if not exact and guess < close:
+            break
+        day, place = days[int(at)], places[int(at)]
+        rows = opened.setdefault(day, _rows(store, day))
+        if place >= len(rows):
+            continue
+        row = rows[place]
+        if RECALL.match(row[1]) or (start is not None and not (start <= row[0] < (end if end is not None else float("inf")))):
+            continue
+        how = guess
+        if exact:
+            vector = meaning._embed(row[1])
+            how = float(np.dot(vector, asked)) if vector is not None else 0.0
+        if how >= close:
+            found.append((how, row[0], {**_moment(day, row), "close": round(how, 3)}))
+    return [m for _, _, m in sorted(found, key=lambda f: (-f[0], -f[1]))[:limit]]
+
+
+def _with_meaning(store, query, found, start, end, zone, limit):
+    """What words found, with what they missed added by meaning. What's close in meaning comes first, the closest first,
+    whether or not a word of it is in the question; then what only words found. A common word shared by accident ("my
+    foot fell asleep") shouldn't outrank what was meant ("i twisted my ankle")."""
+    try:
+        meant = by_meaning(store, query, limit, start, end, zone)
+    except Exception:
+        meant = []
+    if not meant:
+        return found
+    have = {(m["day"], m["at"]) for m in meant}
+    return (meant + [m for m in found if (m["day"], m["at"]) not in have])[:limit]
 
 
 def _look(store, terms, start, end, zone, limit):
@@ -402,6 +555,7 @@ def forget_all(store):
             store.delete(SEGMENT, f"tl:{day}:{part}")
     for month in {day[:7] for day in held["days"]}:
         store.delete(INDEX, f"tl:{month}")
+    _unmean(store, list(held["days"]))
     _held.pop(store, None)
     return gone
 

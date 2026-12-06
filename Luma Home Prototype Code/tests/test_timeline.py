@@ -441,6 +441,118 @@ class AskedInOtherWords(unittest.TestCase):
         self.assertEqual(timeline.find(store, "the interviewer"), [])
 
 
+class ByMeaning(unittest.TestCase):
+    """A thing asked about with no word of it in the question ("how did i hurt my foot" for "i twisted my ankle stepping
+    off the curb"). Where a meaning model is switched on, each moment's meaning is kept as 256 bits beside its day and a
+    question finds the moments that mean the same. These tests use a stand-in for the model (words that mean one thing
+    point one way), so they prove what's kept, found, forgotten and never sent; how well the real small model does it
+    is counted on GitHub's machines (scripts/meaning_small_eval.py, tests/timeline_meaning_lines.py)."""
+
+    SAME = ["hurt twisted sprained injured", "foot ankle", "dog greyhound puppy", "name called", "rent apartment cost", "herb cilantro",
+            "hate stand", "instrument violin", "tattoo ink", "motorcycle bike"]
+
+    @classmethod
+    def stand_in(cls):
+        import hashlib
+        import numpy as np
+        way = {}
+        for group in cls.SAME:
+            for word in group.split():
+                way[word] = group
+
+        def point(key):
+            seed = int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "big")
+            return np.random.default_rng(seed).standard_normal(256).astype(np.float32)
+
+        def embed(text):
+            words = [w for w in segments.words(str(text).split("Query:")[-1])]
+            if not words:
+                return None
+            return sum(point(way.get(w, "w:" + w)) * (1.0 if w in way else 0.25) for w in words)
+        return embed
+
+    def setUp(self):
+        from luma.memory import meaning
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.store = Store(self.root / "s.db", self.root / "k")
+        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(lambda: self.store.close())
+        self.meaning = meaning
+        self.was = meaning.embedder
+        self.addCleanup(lambda: setattr(meaning, "embedder", self.was))
+        for back in range(1, 120):
+            timeline.add(self.store, T0 - back * 86400, f"work was busy and lunch was late on day {back}", "That sounds like a lot.", "room", Z)
+        timeline.add(self.store, T0 - 40 * 86400 + 60, "i twisted my ankle stepping off the curb outside the bakery", "Ouch.", "room", Z)
+        timeline.add(self.store, T0 - 70 * 86400 + 60, "we adopted a greyhound from the shelter and called him comet", "Aw.", "room", Z)
+
+    def on(self):
+        self.meaning.embedder = self.stand_in()
+
+    def test_as_luma_comes_there_is_no_model_and_nothing_about_meaning_is_kept(self):
+        self.assertEqual(timeline.find(self.store, "how did i hurt my foot", T0, Z), [])
+        self.assertEqual(timeline.by_meaning(self.store, "how did i hurt my foot"), [])
+        self.assertEqual(self.store.count(timeline.MEANT), 0)
+
+    def test_found_by_what_it_means_with_no_word_shared(self):
+        self.on()
+        found = timeline.find(self.store, "how did i hurt my foot", T0, Z)
+        self.assertIn("twisted my ankle", found[0]["you"])
+        self.assertGreaterEqual(found[0]["close"], self.meaning.close_enough())
+        self.assertIn("greyhound", timeline.find(self.store, "what's my dog's name", T0, Z)[0]["you"])
+        self.assertGreater(self.store.count(timeline.MEANT), 100)                     # a record a day, sealed like the day
+
+    def test_what_was_never_said_finds_nothing(self):
+        self.on()
+        for never in ("what did i say about my tattoo", "where did i park the motorcycle"):
+            self.assertEqual(timeline.by_meaning(self.store, never), [], never)
+
+    def test_what_was_meant_comes_before_a_word_shared_by_accident(self):
+        self.on()
+        timeline.add(self.store, T0 - 3 * 86400, "my foot fell asleep during the meeting", "Ha.", "room", Z)       # newer, and has the word
+        found = timeline.find(self.store, "how did i hurt my foot", T0, Z)
+        self.assertIn("twisted my ankle", found[0]["you"])
+        self.assertIn("fell asleep", " ".join(m["you"] for m in found[1:]))
+
+    def test_forgetting_a_moment_takes_what_it_meant(self):
+        self.on()
+        self.assertTrue(timeline.by_meaning(self.store, "how did i hurt my foot"))
+        timeline.forget_matching(self.store, lambda t: "ankle" in t)
+        self.assertIsNone(self.store.get(timeline.MEANT, "tl:2026-10-25:m"))          # the day's bits went with it, at once
+        self.assertEqual(timeline.by_meaning(self.store, "how did i hurt my foot"), [])
+        self.assertIn("greyhound", timeline.by_meaning(self.store, "what's my dog's name")[0]["you"])
+        timeline.forget_all(self.store)
+        self.assertEqual(self.store.count(timeline.MEANT), 0)
+
+    def test_the_bits_are_read_back_after_a_restart_not_worked_out_again(self):
+        self.on()
+        timeline.by_meaning(self.store, "how did i hurt my foot")
+        self.store.close()
+        self.store = Store(self.root / "s.db", self.root / "k")
+        real, asked = self.meaning.embedder, []
+        self.meaning.embedder = lambda text: asked.append(text) or real(text)
+        found = timeline.by_meaning(self.store, "how did i hurt my foot")
+        self.assertIn("twisted my ankle", found[0]["you"])
+        self.assertLess(len(asked), 60)                      # the question, and the few moments looked at closely: not 121 days
+
+    def test_another_models_bits_are_never_read_as_this_ones(self):
+        self.on()
+        timeline.by_meaning(self.store, "how did i hurt my foot")
+        with mock.patch.object(self.meaning, "tag", lambda: "another-model"):
+            self.assertEqual(timeline._meanings(self.store)["days"], {})
+            self.assertIn("twisted my ankle", timeline.by_meaning(self.store, "how did i hurt my foot")[0]["you"])     # worked out again for it
+            self.assertEqual({r["model"] for r in self.store.all(timeline.MEANT, 1000)}, {"another-model"})
+
+    def test_the_night_works_out_what_the_day_left_and_none_of_it_goes_to_the_vault(self):
+        from luma.memory import life, vault
+        self.on()
+        done = life.sleep(self.store, T0, Z)["meant"]
+        self.assertEqual(done, 121)
+        self.assertEqual(life.sleep(self.store, T0 + 86400, Z)["meant"], 0)
+        self.assertNotIn(timeline.MEANT, vault.KINDS)
+        self.assertFalse([name for name, _ in self.store.names(vault.KINDS) if name.endswith(":m")])
+
+
 class AsItGrows(unittest.TestCase):
     def test_a_small_run_of_the_measurement(self):
         spec = importlib.util.spec_from_file_location("timeline_eval", ROOT / "scripts" / "timeline_eval.py")
