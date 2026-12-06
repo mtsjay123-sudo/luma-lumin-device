@@ -206,6 +206,9 @@ def _put_day(store, day, rows):
         held["days"].pop(day, None)
         held["parts"].pop(day, None)
     _write_month(store, day[:7])
+    if was:   # a day written again is a day something was forgotten from: a story made from it goes too
+        from luma.memory import life
+        life.story_goes(store, [day])
 
 
 def add(store, t, you, luma="", channel="", zone=timezone.utc):
@@ -391,6 +394,9 @@ def forget_last(store, within, now, zone=timezone.utc):
 def forget_all(store):
     held = _index(store)
     gone = sum(count for count, _ in held["days"].values())
+    if gone:
+        from luma.memory import life
+        life.story_goes(store, list(held["days"]))            # a story made from what was said goes with it
     for day, parts in list(held["parts"].items()):          # by name, so nothing is opened to be thrown away
         for part in range(parts):
             store.delete(SEGMENT, f"tl:{day}:{part}")

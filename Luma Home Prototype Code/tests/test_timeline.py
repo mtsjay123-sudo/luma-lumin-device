@@ -227,6 +227,104 @@ class InLuma(unittest.TestCase):
             self.agent.set_presence("diary_days", 365)
 
 
+class InTheNightlyTidy(unittest.TestCase):
+    """The day's story (luma.memory.life) was made only from what became a memory, so most of what someone told Luma in
+    a day was never in it ("the bus was late so i walked home in the rain" is a passing thing, not a card). Where
+    they've chosen to have every day kept, it's made from everything they told Luma that day; forgetting a moment takes
+    the story made from it, and the next night it's written again from what's left."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.store = Store(self.root / "s.db", self.root / "k")
+        self.now = [T0 - 2 * 86400]
+        self.agent = Agent(store=self.store, use_model=False)
+        self.agent.clock, self.agent.zone = (lambda: self.now[0]), Z
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def say(self, *lines):
+        for line in lines:
+            self.agent.chat(line)
+            self.now[0] += 300
+
+    def story(self, day="2026-12-02"):
+        return self.store.get("episode", "episode:" + day)
+
+    DAY = ("i burned the rice again tonight and the whole flat smells like smoke",
+           "what time is it in ohio",
+           "set a timer for ten minutes",
+           "the bus was late so i walked home in the rain and my shoes are ruined")
+
+    def test_as_luma_comes_the_story_is_only_what_became_a_memory(self):
+        from luma.memory import life
+        self.say(*self.DAY)
+        life.sleep(self.store, T0, Z)
+        story = self.story()
+        self.assertIn("burned the rice", story["text"])
+        self.assertNotIn("walked home in the rain", story["text"])         # said, and never a memory: not in the day
+        self.assertEqual(story["moments"], [])
+
+    def test_with_every_day_kept_the_story_is_what_they_told_luma_that_day(self):
+        from luma.memory import life
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say(*self.DAY)
+        life.sleep(self.store, T0, Z)
+        story = self.story()
+        self.assertIn("burned the rice", story["text"])
+        self.assertIn("walked home in the rain", story["text"])
+        self.assertNotIn("ohio", story["text"].lower())                    # a question isn't the day's story
+        self.assertNotIn("timer", story["text"].lower())                   # nor is something for Luma to do
+        self.assertEqual(story["text"].count("burned the rice"), 1)        # what a memory holds is said once
+        self.assertEqual([m[0] for m in story["moments"]], ["2026-12-02"])
+
+    def test_what_a_memory_already_holds_is_said_once(self):
+        from luma.memory import life
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say("my sister dana is moving to denver in the spring and i am going to miss her")
+        life.sleep(self.store, T0, Z)
+        story = self.story()
+        if story:
+            self.assertLessEqual(story["text"].lower().count("denver"), 1)
+
+    def test_forgetting_a_moment_takes_the_story_and_the_next_night_writes_it_from_whats_left(self):
+        import re
+        from luma.memory import life
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say(*self.DAY)
+        life.sleep(self.store, T0, Z)
+        self.assertIn("walked home in the rain", self.story()["text"])
+        timeline.forget_matching(self.store, lambda t: bool(re.search(r"\bbus\b", t.lower())))
+        self.assertIsNone(self.story())                                    # gone at once, not at night
+        life.sleep(self.store, T0 + 86400, Z)
+        again = self.story()
+        self.assertNotIn("bus", again["text"])
+        self.assertIn("burned the rice", again["text"])
+
+    def test_forgetting_everything_kept_takes_every_story_made_from_it(self):
+        from luma.memory import life
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say(*self.DAY)
+        life.sleep(self.store, T0, Z)
+        self.assertIn("walked home in the rain", self.story()["text"])
+        timeline.forget_all(self.store)
+        self.assertIsNone(self.story())
+        life.sleep(self.store, T0 + 86400, Z)
+        self.assertNotIn("bus", self.story()["text"])                      # written again from the memories alone
+
+    def test_a_story_made_from_memories_alone_stays_when_a_moment_is_forgotten(self):
+        from luma.memory import life
+        self.store.put("memory", {"text": "We flew to Lisbon for the week", "source": "said", "created": T0 - 2 * 86400 + 60, "category": "life"})
+        timeline.add(self.store, T0 - 2 * 86400 + 120, "set a timer for ten minutes", "Okay.", "room", Z)
+        timeline.add(self.store, T0 - 2 * 86400 + 180, "what time is it in ohio", "It's noon.", "room", Z)
+        life.sleep(self.store, T0, Z)
+        self.assertEqual(self.story()["moments"], [])
+        timeline.forget_matching(self.store, lambda t: "timer" in t)
+        self.assertIn("Lisbon", self.story()["text"])
+
+
 class AskedInOtherWords(unittest.TestCase):
     """A thing is asked about later in other words than it was said in. The pairs are in tests/timeline_lines.py, written
     before anything was changed to read them (same hand, same hour, and after Luma's own list of everyday equivalents

@@ -4,12 +4,14 @@
   going on with each, what they love, what they can't eat. It's made of what's true *now* (a newer fact has taken the
   place of an older one), kept short, and rebuilt whenever anything Luma remembers changes. The cloud brain reads it at
   the start of every turn; a small local brain gets the few memories that fit the message instead.
-- **Episodes** are a short story of each day, made from what was said that day, then one of each month.
+- **Episodes** are a short story of each day, made from what was said that day, then one of each month. Where they've
+  chosen to have every day kept (the timeline), a day's story is made from everything they told Luma that day, not
+  only from what became a memory.
 - **Sleep** is the tidy Luma does at night: the same sentence kept twice becomes one, older memories get a key of their
   own, yesterday gets its episode, and the life file is refreshed.
 
-Everything here is built from memories and says which ones ("from"), so forgetting a memory takes what was built from
-it too (luma.memory.store).
+Everything here says what it was built from (memories in "from", moments of the timeline in "moments"), so forgetting
+a memory or a moment takes what was built from it too (luma.memory.store, luma.memory.timeline).
 """
 from __future__ import annotations
 
@@ -60,7 +62,8 @@ def _day_span(day, zone):
 
 
 def _story(memories, summarize=None, most=LINES_A_DAY):
-    """A few lines that say what a day (or a month) held: the moments that mattered first."""
+    """A few lines that say what a day (or a month) held: the moments that mattered first. Returns the story and what
+    it was made from."""
     ranked = sorted(memories, key=lambda m: (-facts.weight(m.get("text"), m.get("source") or "said"), m.get("created") or 0))[:most]
     ranked.sort(key=lambda m: m.get("created") or 0)
     lines = [" ".join(str(m.get("text") or "").split()).rstrip(".") + "." for m in ranked if m.get("text")]
@@ -68,10 +71,41 @@ def _story(memories, summarize=None, most=LINES_A_DAY):
         try:
             better = summarize(lines)
             if isinstance(better, str) and better.strip():
-                return better.strip()[:400], [m["id"] for m in ranked]
+                return better.strip()[:400], ranked
         except Exception:
             pass
-    return " ".join(lines)[:400], [m["id"] for m in ranked]
+    return " ".join(lines)[:400], ranked
+
+
+def _same(text):
+    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+
+
+def _moments(store, start, end, zone, held=()):
+    """What they told Luma in a span of time, from the timeline (luma.memory.timeline), when they've chosen to have every
+    day kept: the things said about their own life. Never a question, something for Luma to do, or a line a memory of
+    that time already holds. With no days kept there are none, and a story is made from memories alone, as before."""
+    from luma.agent import rapport
+    from luma.memory import timeline
+    try:
+        if not timeline.stats(store)["moments"]:
+            return []
+        said = timeline.between(store, start, end, zone)
+    except Exception:
+        return []
+    have, out = {_same(m.get("text")) for m in held}, []
+    for moment in said:
+        text = " ".join(str(moment["you"]).split())
+        if rapport.telling(text) and not timeline.RECALL.match(text) and _same(text) not in have:
+            have.add(_same(text))
+            out.append({"text": text, "created": moment["at"], "source": "said", "moment": [moment["day"], moment["at"]]})
+    return out
+
+
+def _made_from(used):
+    """What a story was built from, kept with it, so forgetting any of it takes the story too: memories by their ids
+    ("from": luma.memory.store), moments by their day and time ("moments": luma.memory.timeline)."""
+    return {"from": [m["id"] for m in used if m.get("id")], "moments": [m["moment"] for m in used if m.get("moment")]}
 
 
 def _day(key):
@@ -80,23 +114,41 @@ def _day(key):
 
 
 def _write_day(store, day, zone, summarize):
-    said = [m for m in store.said_between(*_day_span(day, zone)) if m.get("source") in ("said", "log")]
-    text, used = _story(said, summarize) if said else ("", [])
+    start, end = _day_span(day, zone)
+    said = [m for m in store.said_between(start, end) if m.get("source") in ("said", "log")]
+    said += _moments(store, start, end, zone, said)
+    # a brain that tells the day's story is handed more of the day than the three lines Luma would pick itself
+    text, used = _story(said, summarize, most=LINES_A_DAY if summarize is None else 12) if said else ("", [])
     if text:
-        store.put("episode", {"day": day.isoformat(), "span": "day", "text": text, "from": used, "created": _day_span(day, zone)[0]},
-                  "episode:" + day.isoformat())
+        store.put("episode", {"day": day.isoformat(), "span": "day", "text": text, **_made_from(used), "created": start}, "episode:" + day.isoformat())
     return bool(text)
 
 
 def _write_month(store, first, zone, summarize):
     last_day = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     start, end = _day_span(first, zone)[0], _day_span(last_day, zone)[1]
-    said = [m for m in store.said_between(start, end) if facts.weight(m.get("text"), m.get("source") or "") in (1, 2)]
+    kept = store.said_between(start, end)
+    said = [m for m in kept + _moments(store, start, end, zone, kept) if facts.weight(m.get("text"), m.get("source") or "") in (1, 2)]
     text, used = _story(said, summarize, most=5) if said else ("", [])
     if text:
-        store.put("episode", {"day": first.strftime("%Y-%m"), "span": "month", "text": text, "from": used, "created": start},
+        store.put("episode", {"day": first.strftime("%Y-%m"), "span": "month", "text": text, **_made_from(used), "created": start},
                   "episode:" + first.strftime("%Y-%m"))
     return bool(text)
+
+
+def story_goes(store, days):
+    """Something said on these days was forgotten from the timeline: a story made from what was said then (the day's, the
+    month's) goes with it, and is written again from what's left the next night. A story made from memories alone stays."""
+    days, taken = set(days), []
+    for key in sorted(days | {day[:7] for day in days}):
+        story = store.get("episode", "episode:" + key)
+        if story and any(moment[0] in days for moment in story.get("moments") or ()):
+            store.delete("episode", "episode:" + key)
+            taken.append(key)
+    if taken:
+        redo = [d for d in (store.setting("stories_to_redo", []) or []) if d not in taken] + taken
+        store.set_setting("stories_to_redo", redo[-2000:])
+    return taken
 
 
 def write_episodes(store, now, zone=timezone.utc, days=BACKFILL_DAYS, summarize=None):
