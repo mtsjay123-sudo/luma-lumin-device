@@ -30,6 +30,7 @@
       "main.js",
       "preload.js",
       "setup.js",
+      "keepalive.js",
       "splash.html",
       "splash.css",
       "splash.js",

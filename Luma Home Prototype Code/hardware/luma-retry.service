@@ -1,0 +1,9 @@
+# After luma.service has stopped five times in five minutes it rests. This starts it again (the owner, Dec 6: "it
+# should work 24/7"). Run by luma-retry.timer every quarter of an hour; does nothing while Luma is up.
+# A design, like the rest of hardware/: no lamp has been built, so this has been read by a test, never run.
+[Unit]
+Description=Start Luma again after it has rested
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl is-active --quiet luma.service || { systemctl reset-failed luma.service; systemctl start luma.service; }'

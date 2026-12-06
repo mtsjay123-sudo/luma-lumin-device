@@ -121,20 +121,27 @@ def _said(text):
 
 
 @functools.lru_cache(maxsize=50000)
-def _bits(word):
+def _places(word):
+    """Where a word's bits sit in a day's signature: three small numbers. Until Dec 6 the cache held each word's whole
+    8,192-bit mask, up to a kilobyte a word, so a Luma that had heard 50,000 words held tens of megabytes for it
+    (found by a month-long soak with every day kept)."""
     digest = hashlib.blake2b(word.encode(), digest_size=2 * LIT).digest()
+    return tuple(int.from_bytes(digest[2 * n:2 * n + 2], "big") % SIG for n in range(LIT))
+
+
+def _bits(word):
     out = 0
-    for n in range(LIT):
-        out |= 1 << (int.from_bytes(digest[2 * n:2 * n + 2], "big") % SIG)
+    for place in _places(word):
+        out |= 1 << place
     return out
 
 
 def _signature(rows):
-    sig = 0
+    places = set()
     for row in rows:
         for word in _said(f"{row[1]} {row[2]}"):
-            sig |= _bits(word)
-    return sig
+            places.update(_places(word))
+    return sum(1 << place for place in places)
 
 
 _SURFACES = {}

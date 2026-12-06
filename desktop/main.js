@@ -7,13 +7,14 @@
 // Closing the window doesn't stop Luma: it stays in the menu bar (or the system
 // tray on Windows) and starts at login, so your Goals keep running.
 "use strict";
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, globalShortcut, ipcMain, Notification, session, powerSaveBlocker, net, systemPreferences } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, dialog, globalShortcut, ipcMain, Notification, session, powerSaveBlocker, powerMonitor, net, systemPreferences } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const setup = require("./setup");
+const keepalive = require("./keepalive");
 
 const PORT = Number(process.env.LUMA_PORT || 8095);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -127,6 +128,26 @@ function fetchVisionInBackground() {
   }, 3000);
 }
 
+const alwaysOn = () => readConfig().alwaysOn !== false;
+const onBattery = () => { try { return powerMonitor.isOnBatteryPower(); } catch { return false; } };
+
+// A Luma that's there but doesn't answer is stuck: stop it, and onRuntimeExit brings it back (keepalive.afterCheck).
+let misses = 0;
+let startedAt = 0;
+function watchForAStuckLuma() {
+  setInterval(async () => {
+    const child = runtime;
+    const answered = child ? await ping() : true;
+    const next = keepalive.afterCheck(misses, answered, { running: Boolean(child && child.exitCode === null), startedAt, now: Date.now() });
+    misses = next.misses;
+    if (!next.restart || child !== runtime) return;
+    misses = 0;
+    try { fs.appendFileSync(runtimeLog(), `\n[Luma Desktop] Luma didn't answer for two minutes; restarting it. ${new Date().toISOString()}\n`); } catch { /* the log is best effort */ }
+    child.kill("SIGTERM");
+    setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 15000);
+  }, keepalive.CHECK_EVERY);
+}
+
 function keepAwakeWhileWorking() {
   setInterval(() => {
     // With the window's own sign-in cookie, the same way Luma's page asks.
@@ -138,8 +159,10 @@ function keepAwakeWhileWorking() {
         let busy = false;
         // Working on something, an email or reminder is due soon, or this computer is a Luma device's hands: don't let it doze off.
         try { const d = JSON.parse(body); busy = ["running", "paused"].includes(d.activity?.state) || d.due_soon === true || d.keep_awake === true; } catch { /* not ready */ }
-        if (busy && awake === null) awake = powerSaveBlocker.start("prevent-app-suspension");
-        if (!busy && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+        // "Keep Luma On All the Time" (on as it comes): plugged in, this computer doesn't go to sleep under Luma.
+        const want = keepalive.stayAwake({ busy, alwaysOn: alwaysOn(), onBattery: onBattery() });
+        if (want && awake === null) awake = powerSaveBlocker.start("prevent-app-suspension");
+        if (!want && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
       });
     });
     req.on("error", () => {});
@@ -160,12 +183,12 @@ function onRuntimeExit(child, code, signal) {
   runtime = null;
   if (quitting || !lastStart) return;
   const now = Date.now();
-  stops = stops.filter((t) => now - t < 120000).concat(now);
+  const next = keepalive.afterStop(stops, now);
+  stops = next.stops;
   writeConfig({ lastStop: { at: now, code, signal, tail: logTail(30) } });
-  if (stops.length >= 5) {
-    if (win && !win.isDestroyed()) splash("failed", "Luma keeps stopping on this computer. Help → Runtime Log shows why, or use Repair below.");
-    return;
-  }
+  // Stopping over and over: rest five minutes, then try again, as often as it takes. Until Dec 6 this gave up until
+  // someone opened the app again, so a computer left on overnight could lose Luma for good.
+  if (next.resting && win && !win.isDestroyed()) splash("failed", "Luma keeps stopping on this computer, so it's resting for five minutes and will try again. Help → Runtime Log shows why, or use Repair below.");
   setTimeout(async () => {
     if (quitting || runtime || (await ping())) return;
     const again = await startRuntime(lastStart.dir, lastStart.python, lastStart.extraEnv);
@@ -173,7 +196,7 @@ function onRuntimeExit(child, code, signal) {
       if (!win.webContents.getURL().startsWith(ORIGIN)) win.loadURL(HOME_URL);
       else win.webContents.send("luma:restarted", { code, signal });
     }
-  }, Math.min(10000, 800 * stops.length));
+  }, next.wait);
 }
 
 // `luma` in Terminal: the same Luma from the command line (luma work "...", luma projects, luma work --device "...").
@@ -211,6 +234,8 @@ function installTerminalCommand(dir, python, extraEnv = {}) {
 async function startRuntime(dir, python = pythonFor(dir), extraEnv = {}) {
   lastStart = { dir, python, extraEnv };
   if (await ping()) return { ok: true };
+  startedAt = Date.now();
+  misses = 0;
   const log = fs.openSync(runtimeLog(), "a");
   runtime = spawn(python, ["-m", "luma.cli", "serve", "--port", String(PORT)], {
     // PYTHONPATH lets it run straight from the folder even without an installed .venv.
@@ -566,6 +591,8 @@ function createTray() {
     { label: "Goals", click: showView("goals") },
     { type: "separator" },
     ...(canStartAtLogin ? [{ label: "Start Luma When I Log In", type: "checkbox", checked: startsAtLogin(), click: (item) => { setStartAtLogin(item.checked); refresh(); } }] : []),
+    // Plugged in, the computer doesn't sleep under Luma; on battery it sleeps as it would (keepalive.stayAwake).
+    { label: "Keep Luma On All the Time", type: "checkbox", checked: alwaysOn(), click: (item) => { writeConfig({ alwaysOn: item.checked }); refresh(); } },
     { type: "separator" },
     { label: "Quit Luma", click: () => app.quit() },
   ]));
@@ -599,6 +626,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", summon);
   app.whenReady().then(() => {
     keepAwakeWhileWorking();
+    watchForAStuckLuma();
     fetchVisionInBackground();
     app.setName("Luma");
     buildMenu();

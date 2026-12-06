@@ -1,0 +1,10 @@
+# Every quarter of an hour: if Luma isn't up, start it again (luma-retry.service).
+[Unit]
+Description=Check on Luma every quarter of an hour
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

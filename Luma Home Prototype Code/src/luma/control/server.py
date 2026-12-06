@@ -1504,6 +1504,12 @@ def serve(agent,port,phone_host=None,phone_port=8096):
     if threading.current_thread() is threading.main_thread():
         for signum in (signal.SIGTERM, signal.SIGINT):
             previous_signals[signum] = signal.signal(signum, stop_on_signal)
+    # On the lamp: tell systemd Luma is up, then keep saying it's still answering (luma.control.watchdog). A Luma that
+    # stops answering is restarted by systemd; elsewhere this does nothing.
+    try:
+        from luma.control import watchdog
+        watchdog.start(server.server_port, ctx.stop)
+    except Exception as error: print(f'LUMA watchdog not started: {error}',flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally:

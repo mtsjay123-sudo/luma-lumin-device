@@ -1,18 +1,24 @@
 # Luma on its own lamp: started at power-on, and started again if it stops (docs/PRESENCE_MASTER_PROMPT.md, section 9:
 # "It's always there: luma.service restarts it on a crash, at a bounded rate").
 #
-# Install on the lamp:   sudo cp luma.service /etc/systemd/system/ && sudo systemctl enable --now luma
+# Install on the lamp:   sudo cp luma.service luma-retry.service luma-retry.timer /etc/systemd/system/
+#                        sudo systemctl enable --now luma luma-retry.timer
 # A design, like the rest of hardware/: no lamp has been built, so this has only been read by a test, never run.
 [Unit]
 Description=Luma, a presence in this home
 After=network.target sound.target
-# Bounded: five starts in five minutes, then it stays down instead of spinning. Something is wrong that a restart
-# doesn't fix, and a lamp that restarts forever wears its storage and helps nobody.
+# Bounded: five starts in five minutes, then it rests instead of spinning. Something is wrong that a restart doesn't
+# fix, and a lamp that restarts in a loop wears its storage and helps nobody. It doesn't stay down for good:
+# luma-retry.timer starts it again a quarter of an hour later, and again after that, as long as it takes.
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]
-Type=simple
+# Luma tells systemd when it's up, and every 30 seconds that its own page still answers (luma.control.watchdog). Two
+# minutes with no word and systemd stops it and starts it again: a Luma that hangs comes back like one that crashed.
+Type=notify
+NotifyAccess=main
+WatchdogSec=120
 User=luma
 Group=luma
 WorkingDirectory=/opt/luma
