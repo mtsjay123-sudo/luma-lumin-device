@@ -144,13 +144,16 @@ rows of that table:
 
 What the relay can still see: how many records a home has, about how big each is, and when each was written.
 
-Not done: the table isn't made in the real database and nothing is deployed (the owner's); the yes screen isn't drawn
-in either app (its route, `/api/vault`, is built); no record has crossed a real network; nothing is priced, and `storage.more()` still says there's nothing
-to buy. Tests: `tests/test_vault.py`, `tests/luma-vault.test.mjs` (from the top of the repo).
+Where it stands (Dec 6): the relay's routes are live (the site repo's pull request 6, production deploy ready); the yes
+screen is in both apps (a Vault row); a round has gone end to end through the relay's real code on one machine
+(`tests/test_vault_relay.py`). Not done: the database's tables. The live relay's health check says `database: false`,
+so no Luma can sign in and no record has crossed a real network. `supabase/LUMA_CLOUD.sql` at the top of the repo
+makes all of them in one paste. Nothing is priced, and `storage.more()` still says there's nothing to buy. Tests:
+`tests/test_vault.py`, `tests/test_vault_relay.py`, `tests/luma-vault.test.mjs` (from the top of the repo).
 
 ## Not done
 
-- **More room in Luma Cloud.** The vault is built and tested on one machine; not deployed, not priced, no screen.
+- **More room in Luma Cloud.** The vault is built, its routes are live and its screen is in both apps; the database's tables aren't made (one paste: `supabase/LUMA_CLOUD.sql`), and it isn't priced.
 - **A backup from the app.** It's a command today (`scripts/backup.py`); there's no button and no schedule.
 - **Photos and video.** Luma doesn't keep them yet, so they aren't on the bar.
 - **A device that fills up with other people's files.** On a shared computer the drive can fill for reasons that

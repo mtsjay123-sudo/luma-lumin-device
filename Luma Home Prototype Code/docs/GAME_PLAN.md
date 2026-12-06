@@ -551,6 +551,27 @@ on day 1 and run alongside everything else:
     evening's talk, and the same talk at five to midnight, one, noon and six.
   - **Amazon Ergo** (out Dec 1): looked at because the owner asked. Not for Luma; see C3 below.
 
+- **Dec 6: the five things the memory work left undone (the owner: "do all of this now").**
+  - **Deployed, as far as code goes.** The live relay is in `mtsjay123-sudo/lumin-holdings-site`. The vault's and
+    home to home's routes were ported there (97 tests pass, 51 before), merged (pull request 6) and are in
+    production. **The database is the gap, and it's bigger than the vault:** the live relay's health check says
+    `database: false`. None of Luma Cloud's tables were ever made, so no Luma can sign in to it at all.
+    `supabase/LUMA_CLOUD.sql` makes all of them in one paste (ran clean twice on a local Postgres 16). That paste is
+    the owner's: nothing here holds a way into the database.
+  - **The yes screen.** A Vault row in both apps; its sheet shows the words, "Yes, keep a locked copy", "Keep all my
+    days" and "Stop, and delete the copy", and says what's true in every state. The round runs in its own thread
+    (five minutes apart while days are waiting), and a Luma gets its relay credential on the yes, never before.
+    Through the relay's real code on one machine (`tests/test_vault_relay.py`): a copy, forgetting, a restore onto a
+    new device, another home shut out.
+  - **The nightly tidy reads the timeline.** A day's story is made from everything they told Luma that day, where
+    days are kept; forgetting a moment takes the story and the next night writes it again.
+  - **Search by meaning: built, counted, and switched off for the model that failed.** With the lamp's real small
+    model the right moment came first 0 times in 12 and something was "found" for a thing never said 4 to 11 times
+    in 12, at every setting. It's kept out by name. The bigger model
+    (Qwen3-Embedding-0.6B) is being counted the same way and is kept out until that's read.
+  - **The memory kit** (`docs/MEMORY_KIT.md`): the same memory behind one class and a small local service, for
+    another company's assistant. No company has used it; price and license are the owner's.
+
 - **Dec 4: memory that doesn't end, and a database a home can keep a second copy in (the owner: "we want to own
   memory", "endless timelined memory to the micro details", "all devices always send data to the database").**
   The whole of it is in `docs/MEMORY.md`: what owning memory can mean, the pipeline, the research, and the decision

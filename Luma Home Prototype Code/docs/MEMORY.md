@@ -34,11 +34,12 @@ assistants, where they bring the model and we bring the memory, with the same ru
 | Refuse | Kids mode, a moment the safety readers read, a full device; a long run of digits (a card number) is masked, and what the store refuses as a secret isn't kept | `_write_diary`, `timeline.add` | built |
 | Keep | The turn goes onto the end of its day, sealed; a long day is kept in parts | `memory/timeline.py` | built |
 | Index | Each day gets a signature of its words; a month's days are one sealed record | `timeline._index` | built |
-| Distill | Facts, people, what's true now, a short story of each day and month | `memory/facts.py`, `index.py`, `life.py` | built before; reads memories, not yet the timeline |
+| Distill | Facts, people, what's true now, a short story of each day and month | `memory/facts.py`, `index.py`, `life.py` | built; since Dec 6 a day's story is made from everything they told Luma that day, where days are kept |
 | Recall | By words, by time, or both; only the few days that could hold it are opened | `timeline.find`, `Agent.diary_recall` | built |
 | Forget | A moment, a subject, a day, before a date, everything | `timeline.forget_*`, `Agent.forget_about`, `forget_everything` | built |
-| Leave home | Each sealed day is locked again and put in the home's box in Luma's database | `memory/vault.py`, `api/_lib/luma-vault.js` | built, not deployed, off until a yes |
+| Leave home | Each sealed day is locked again and put in the home's box in Luma's database | `memory/vault.py`, `api/_lib/luma-vault.js` | built; the relay's routes are live (Dec 6); the database's tables aren't made; off until a yes |
 | Come back | A Luma restored from the owner's backup opens the box and has its days again | `vault.pull` | built |
+| Plug in | The same memory behind one class and a small local service, for another company's assistant | `memory/kit.py`, `scripts/memory_service.py`, `docs/MEMORY_KIT.md` | built (Dec 6); no company has used it |
 
 ## 3. The timeline: what was built and what was measured
 
@@ -108,8 +109,18 @@ The relay's half is four routes and one table (`luma_memory_vault`: box, name, l
 account). The device's round runs once an hour, only with the yes on record and only signed in.
 `scripts/egress_check.py` stays at 0 hosts as Luma comes.
 
-**Not done:** the table isn't made in the real database and nothing is deployed (the owner's, like home to home). The
-yes screen isn't drawn in the apps (the route it will call is built: `/api/vault`). No two machines have exchanged a record over a network. Nothing has been priced.
+**Where it stands (Dec 6).** The relay's routes are live: the site repo's pull request 6 is merged and its
+production deploy is ready. The yes screen is in both apps (a Vault row; its sheet shows the words, the yes, "Keep all
+my days", and "Stop, and delete the copy"). A round has gone end to end through the relay's real code on one machine
+(`tests/test_vault_relay.py`): a Luma's credential on the strength of the yes, a locked copy, forgetting, a new device
+getting its days back, another home shut out.
+
+**What isn't done: the tables.** The live relay's health check says `database: false`. None of Luma Cloud's tables
+were ever made in the real database, so no Luma can sign in to it and no record has crossed a real network. One paste
+makes all of them: `supabase/LUMA_CLOUD.sql` at the top of the repo (Supabase dashboard, SQL Editor, paste, Run). It ran
+clean twice on a local Postgres 16. Until then a home that says yes is told "Couldn't reach the vault just now. Luma
+keeps trying." Also: a device whose clock is more than two minutes off can't reach its box, and nothing has been
+priced.
 
 ## 5. What the research says about making it faster and better
 
@@ -163,13 +174,41 @@ If the owner wants every device to send by default, the honest version of that i
 (one screen, on the first day), which most people will say yes to if the words are true. That's a change to one
 screen and no change to a rule.
 
-## 7. The order of work
+## 7. Search by meaning: built, counted, and switched off for the model that failed
 
-1. The owner: say A, B or C (section 6); make the table (`supabase/migrations/20261204120000_luma_memory_vault.sql`)
-   and deploy the relay, as with home to home.
-2. The yes screen in both apps, and "Keep it all" beside it; walked in a browser.
-3. One real round between a device and the deployed relay, and a restore onto a second machine.
-4. The timeline's days into the nightly tidy, so facts and the day's story are made from everything said.
-5. "True from" kept apart from "said on" (`facts.py`), then events inside a day.
-6. A meaning for each day, and the public sets (LongMemEval, LoCoMo) run through Luma under one written protocol.
-7. A lamp: the same measurements on the real device.
+Words can't find "i twisted my ankle stepping off the curb" from "how did i hurt my foot". On Dec 6 the timeline got a
+search by meaning: each moment as 256 bits of what it means, a day to a sealed record, every moment compared at once
+(ten years: 13 MB of bits, about 50 ms a question), thrown away with the day when anything in it is forgotten, never
+sent to the vault.
+
+Then it was counted with the lamp's real small model (potion-base-8M) on GitHub's machines. The lines were written
+before the search existed (`tests/timeline_meaning_lines.py`, set A: twelve things said once in a year of ordinary
+talk and asked about with no word in common, and twelve things never said):
+
+| How close a moment has to be | The right moment first | In the first five | Never said, and something "found" |
+|---|---|---|---|
+| words alone | 0 of 12 | 0 of 12 | 0 of 12 |
+| 0.30 | 0 of 12 | 1 of 12 | 11 of 12 |
+| 0.40 (what memories use) | 0 of 12 | 1 of 12 | 9 of 12 |
+| 0.50 | 0 of 12 | 0 of 12 | 4 of 12 |
+
+The right moment sat 0.11 to 0.51 from its question; the closest piece of ordinary talk sat 0.31 to 0.84 from a
+question about something never said. No setting separates them. A row of numbers a word-piece, averaged, puts "how
+did i hurt my foot" nearer to any talk about feet than to an ankle. With this model Luma would say, with a date,
+things that were never said. So it's kept out by name (`timeline.MEANT_WITH`), and no model is let in until it has been
+counted the same way and tells the two apart.
+
+The bigger meaning model (Qwen3-Embedding-0.6B, the one Luma uses for memories on a computer with 16 GB) is being
+counted the same way on GitHub's machines (`meaning-small.yml`, the job `big`). It isn't in `MEANT_WITH` either until
+that count is read.
+
+## 8. The order of work
+
+1. The owner: paste `supabase/LUMA_CLOUD.sql` into the database. Then one real round from a device, and a restore
+   onto a second machine.
+2. The owner: say whether every device asks for the vault's yes on its first day (section 6).
+3. A meaning model that earns its place in the timeline, counted on set A and then once on set B.
+4. "True from" kept apart from "said on" (`facts.py`), then events inside a day.
+5. The public sets (LongMemEval, LoCoMo) run through Luma under one written protocol.
+6. A lamp: the same measurements on the real device.
+7. The kit: a price, a license, and one company that isn't us.

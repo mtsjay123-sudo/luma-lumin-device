@@ -22,7 +22,7 @@ The **phone app** needs only Supabase (step 4) and the merge: phones pair with a
 | 1 | Stripe | Luma Plus product + $9.99/mo price | **Done** (`price_1UMMsMHupQXO7siRSIB6U6z3`) |
 | 2 | Stripe | Billing portal for cancel/card/invoices | **Done** (`bpc_1UMY6oHupQXO7siRRIf19lm0`) |
 | 3 | Stripe | Webhook to `/api/luma/stripe-webhook` | **Created, switched off** (`we_1UMY6xHupQXO7siRLbmiIXYu`); turn it on in step 8 |
-| 4 | Supabase | SQL Editor → paste `supabase/migrations/20261013120000_luma_cloud.sql` from the **site repo** → Run | Tested on Postgres here; safe to run twice; every table locked to the server |
+| 4 | Supabase | SQL Editor → paste `supabase/LUMA_CLOUD.sql` (top of this repo: Luma Cloud's tables, home to home and the memory vault in one file) → Run | **Not done (Dec 6): the live site's `/api/luma/health` says `database: false`, so no Luma can sign in.** The file ran clean twice on a local Postgres 16; safe to run twice; every table locked to the server |
 | 5 | Twilio | Make an account, then run `node tools/twilio-setup.mjs --site https://<your-site> --area 919` | Script tested against a pretend Twilio |
 | 6 | Twilio | Carrier registration (A2P 10DLC): see below | You; about 1–3 weeks for approval |
 | 7 | Vercel | Paste the variables (list below), then redeploy | You |
