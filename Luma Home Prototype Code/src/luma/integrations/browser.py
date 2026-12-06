@@ -53,7 +53,10 @@ SNAPSHOT_JS = r"""
     if (alt && visible(img)) images.push(alt.slice(0, 220));
   }
   const text = (document.body ? document.body.innerText : '').replace(/\n{3,}/g, '\n\n');
-  return {title: document.title, url: location.href, text, items, images,
+  // A check that a person is there ("I'm not a robot"): it's the owner's to answer, never Luma's (PERSON_CHECK).
+  const checking = !!document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],iframe[src*="turnstile"],' +
+    'iframe[src*="arkoselabs"],iframe[src*="funcaptcha"],.g-recaptcha,.h-captcha,.cf-turnstile,#challenge-form,#cf-challenge-running');
+  return {title: document.title, url: location.href, text, items, images, checking,
           scroll: {y: Math.round(scrollY), height: document.documentElement.scrollHeight, viewport: innerHeight}};
 }
 """
@@ -89,6 +92,28 @@ def check_url(url, allow_local=False):
         if any(a.is_private or a.is_loopback or a.is_link_local or a.is_reserved for a in addresses):
             raise ValueError("I don't open devices on your home network from the browser.")
     return url
+
+
+# "I'm not a robot" and the checks like it ask whether a person is at the keyboard. Luma isn't a person and never says
+# it is (CLAUDE.md, rule 1), and getting past one by software is breaking into the site's own lock, which can get the
+# owner's account shut. So Luma never clicks or types into one: it stops and hands it to the owner to tap.
+PERSON_CHECK = re.compile(r"\bi'?\s?a?m not a robot\b|\bnot a robot\b|\bare you (?:a )?(?:human|robot)\b|\bverify (?:that )?you(?:'re| are) (?:a )?human\b|"
+                          r"\bconfirm you(?:'re| are) (?:a )?human\b|\bcaptcha\b|\brecaptcha\b|\bhcaptcha\b|\bhuman verification\b|"
+                          r"\bprove you(?:'re| are) (?:a )?human\b|\bsecurity check\b.*\bhuman\b|\bpress and hold\b", re.I)
+HANDED_OVER = ("This page wants to check that a person is there, so that one's yours to tap. On your computer, open the Browser "
+               "page in Luma, press Take over, tap it, and tell me when it's done. I'll pick up from there.")
+
+
+def checks_for_a_person(snapshot=None, item=None):
+    """The page (a snapshot), or one control on it, is a check that a person is there."""
+    if item is not None:
+        words = " ".join(str(item.get(k, "")) for k in ("label", "name", "placeholder", "href", "form_action"))
+        return bool(PERSON_CHECK.search(words))
+    snapshot = snapshot or {}
+    if snapshot.get("checking"):
+        return True
+    head = (str(snapshot.get("title") or "") + "\n" + str(snapshot.get("text") or "")[:1500])
+    return bool(PERSON_CHECK.search(head)) or any(checks_for_a_person(item=i) for i in (snapshot.get("elements") or [])[:60])
 
 
 def classify(item, *, submit=False, typing=False):
@@ -253,7 +278,7 @@ class BrowserSession:
         except Exception:
             pass
         return {"title": data["title"][:200], "url": data["url"], "text": text, "article": article if len(article) >= 300 else "",
-                "images": data["images"], "elements": data["items"], "scroll": data["scroll"]}
+                "images": data["images"], "elements": data["items"], "scroll": data["scroll"], "checking": bool(data.get("checking"))}
 
     def _do_open(self, page, url):
         url = check_url(url, self.allow_local)
@@ -635,6 +660,8 @@ def page_for_model(snapshot, limit_elements=45):
     scroll = snapshot.get("scroll") or {}
     if scroll:
         lines.append(f"Scroll position {scroll.get('y')} of {scroll.get('height')} px.")
+    if checks_for_a_person(snapshot):
+        lines.append("THIS PAGE IS CHECKING THAT A PERSON IS THERE. Don't click or type on it. Tell them it's theirs to tap, then wait.")
     lines.append("--- visible text ---")
     lines.append(snapshot.get("text", "").strip()[:7000])
     if snapshot.get("images"):

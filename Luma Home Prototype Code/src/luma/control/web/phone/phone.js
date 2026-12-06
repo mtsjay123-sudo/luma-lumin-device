@@ -625,15 +625,16 @@
   // What Luma may do without asking, and the sign-ins it holds. Everything here can be taken back with a tap.
   async function openYes() {
     const wrap = el("div", "lock");
-    openSheet("Without asking", wrap);
+    openSheet("Passwords", wrap);
     let page;
     try { page = (await api("/api/yes")).yes; } catch (e) { wrap.append(el("p", "hint", e.message)); return; }
     const send = async (body, done) => { try { await api("/api/yes", body); toast(done); openYes(); refresh(); } catch (e) { toast(e.message); } };
-    wrap.append(el("p", "hint", "Luma asks before it sends, books or signs in. These are the times you've told it not to."));
+    wrap.append(el("p", "hint", "Your sign-ins, sealed on this Luma and typed only on their own site, and what Luma does without asking you first."));
     const list = el("ul", "yes-list");
     for (const y of page.standing) {
       const li = el("li"), text = el("span");
-      text.append(el("b", null, y.kind === "signin" ? `Sign you in to ${y.site}` : `${y.kind === "email" ? "Email" : "Text"} ${y.who}`), el("small", null, y.words ? `You said: “${y.words}”` : "Set in the app"));
+      text.append(el("b", null, y.kind === "signin" ? `Sign you in to ${y.site}` : y.kind === "site" ? `Do what you ask on ${y.site}` : `${y.kind === "email" ? "Email" : "Text"} ${y.who}`),
+        el("small", null, y.words ? `You said: “${y.words}”` : "Set in the app"));
       const back = el("button", "pill", "Take back"); back.type = "button";
       back.addEventListener("click", () => send({ action: "take_back", id: y.id }, "Taken back. Luma asks first again."), { once: true });
       li.append(text, back); list.append(li);
@@ -648,7 +649,7 @@
       gone.addEventListener("click", () => send({ action: "forget_signin", id: s.id }, "Forgotten."), { once: true });
       li.append(text, gone); kept.append(li);
     }
-    if (!page.signins.length) kept.append(el("li", null, "None. Add one and Luma can type it after you say so and confirm here."));
+    if (!page.signins.length) kept.append(el("li", null, "None yet. Add one below. Luma types it only on that site."));
     wrap.append(kept);
     const field = (label, placeholder, type) => {
       const l = el("label", null, label), i = el("input");
@@ -656,9 +657,18 @@
       l.append(i); wrap.append(l); return i;
     };
     const site = field("Site", "chase.com"), name = field("What you call it", "my bank"), user = field("Your name there", "jay01"), secret = field("Password", "", "password");
+    // Ticked here, your tap is the yes: no saying it out loud, no confirm afterwards.
+    const tick = (words) => {
+      const b = el("button", "pill tick", words); b.type = "button"; b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")));
+      wrap.append(b); return b;
+    };
+    const always = tick("Sign me in whenever I ask"), acts = tick("Do what I ask on this site without checking");
+    wrap.append(el("p", "hint", "Even ticked, Luma checks with you before deleting an account, changing a password, moving money or placing an order."));
     const actions = el("div", "actions"), add = el("button", "pill primary", "Keep it at home");
     add.type = "button";
-    add.addEventListener("click", () => send({ action: "signin", site: site.value.trim(), label: name.value.trim(), user: user.value.trim(), secret: secret.value },
+    add.addEventListener("click", () => send({ action: "signin", site: site.value.trim(), label: name.value.trim(), user: user.value.trim(), secret: secret.value,
+      standing: always.getAttribute("aria-pressed") === "true", acts: acts.getAttribute("aria-pressed") === "true" },
       "Kept, sealed at home. Luma types it only on that site."));
     actions.append(add); wrap.append(actions);
   }

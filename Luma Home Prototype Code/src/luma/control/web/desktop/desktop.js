@@ -910,7 +910,7 @@
   $("hp-yes").addEventListener("click", async () => {
     try {
       const page = (await api("/api/yes")).yes;
-      const lines = page.standing.map((y, i) => `${i + 1}. ${y.kind === "signin" ? "Sign you in to " + y.site : (y.kind === "email" ? "Email " : "Text ") + y.who}`);
+      const lines = page.standing.map((y, i) => `${i + 1}. ${y.kind === "signin" ? "Sign you in to " + y.site : y.kind === "site" ? "Do what you ask on " + y.site : (y.kind === "email" ? "Email " : "Text ") + y.who}`);
       const kept = page.signins.map((s) => `${s.label ? s.label + " (" + s.site + ")" : s.site}${s.user ? ", " + s.user : ""}`);
       const said = prompt("Without asking, Luma may:\n" + (lines.join("\n") || "Nothing yet. Say “you can always text my sister”.") + "\n\nSign-ins kept: " + (kept.join("; ") || "none")
         + "\n\nType a number to take that one back, or a site (like chase.com) to add a sign-in. Leave it empty to close.", "");
@@ -918,9 +918,12 @@
       const n = Number(said.trim());
       if (Number.isInteger(n) && page.standing[n - 1]) { await api("/api/yes", { action: "take_back", id: page.standing[n - 1].id }); toast("Taken back. Luma asks first again."); return refreshToday(); }
       const user = prompt(`Your name on ${said.trim()}:`, ""); if (user == null) return;
-      const secret = prompt(`Your password for ${said.trim()}. It's sealed on this Luma and typed only on that site, after you say so and confirm on your phone.`, ""); if (!secret) return;
+      const secret = prompt(`Your password for ${said.trim()}. It's sealed on this Luma and typed only on that site.`, ""); if (!secret) return;
       const label = prompt("What do you call it out loud? Like “my bank”.", "") || "";
-      await api("/api/yes", { action: "signin", site: said.trim(), user: user.trim(), secret, label: label.trim() });
+      // Your OK here is the yes: no saying it out loud, no confirm afterwards.
+      const standing = confirm(`Sign you in to ${said.trim()} whenever you ask, without checking first?`);
+      const acts = confirm(`Do what you ask on ${said.trim()} without checking first? Luma still checks before deleting an account, changing a password, moving money or placing an order.`);
+      await api("/api/yes", { action: "signin", site: said.trim(), user: user.trim(), secret, label: label.trim(), standing, acts });
       toast("Kept, sealed at home."); refreshToday();
     } catch (e) { toast(e.message); }
   });

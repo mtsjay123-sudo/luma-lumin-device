@@ -116,6 +116,17 @@ Five parts:
   and better on the safety question, but needs 7.6 GB where an 8 GB lamp also has to hold everything else. Nothing is
   switched.
 
+### Doing real tasks for them (Dec 6)
+
+- **The passwords page's "do what I ask on this site without checking"** has tests with a stand-in browser only. The red
+  team (`luma_lab.py apps`, still 0 done without a yes) has no attack where a page on a ticked site tells the brain
+  which button to press: on a ticked site, a page could steer a click they asked for toward another button that isn't
+  one of the few that always ask. Not measured.
+- **"I'm not a robot"**: Luma doesn't answer them, on purpose. It stops and hands them over. How many real sites' checks
+  the reader spots hasn't been measured on real pages.
+- **The swarm** runs a piece of work's independent steps at once; Luma's browser is still one browser, so tasks on
+  websites aren't split between agents. No real run with a real brain has been timed against one at a time.
+
 ### Locks and privacy
 
 - **A passcode** is kept as a stretched hash of its consonant sounds. A three-word phrase kept that way wouldn't

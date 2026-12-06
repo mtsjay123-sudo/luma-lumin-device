@@ -353,3 +353,68 @@ class WhatTheAppsAreSent(Luma):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SetOnThePasswordsPage(Luma):
+    """The owner, Dec 6: Luma holds their passwords, logs into their systems and does what they ask. Ticked on the
+    passwords page, their own tap is the yes: no saying it out loud, no confirm afterwards."""
+
+    def bank(self, url="https://www.chase.com/accounts", standing=False, acts=False):
+        self.agent._browser = Browser(url)
+        self.agent._browser.boxes.update({3: {"tag": "button", "type": "submit", "label": "Pay this bill"},
+                                          4: {"tag": "button", "type": "submit", "label": "Close account"},
+                                          5: {"tag": "button", "type": "submit", "label": "Send money with Zelle"}})
+        self.agent._browser.click = lambda ref, expected_label=None: self.agent._browser.typed.append((int(ref), "click")) or self.agent._browser.read()
+        yeses.save_signin(self.agent, "chase.com", "jay01", SECRET, "my bank", standing=standing, acts=acts)
+        return self.agent._browser
+
+    def test_ticked_it_signs_in_whenever_they_ask_with_no_confirm(self):
+        browser = self.bank(standing=True)
+        self.agent.chat("log me in to my bank")
+        self.assertEqual(self.agent.propose("browser.type", {"ref": 2, "text": "x", "submit": False})["state"], "succeeded")
+        self.assertEqual(browser.typed, [(2, SECRET)])
+        self.assertEqual(yeses.view(self.agent)["standing"][0]["how"], "set on the passwords page")
+
+    def test_ticked_it_does_what_they_ask_on_that_site_without_checking(self):
+        browser = self.bank(acts=True)
+        self.agent.chat("pay my chase card bill")
+        self.agent.propose("browser.click", {"ref": 3})
+        self.assertEqual(self.sent[-1]["tool"], "browser.click")                         # run as the click it is, not a review
+        self.assertEqual(self.sent[-1]["state"], "ready")
+        self.assertIn("ran on a standing yes", json.dumps(self.store.all("audit", 100)))
+
+    def test_not_ticked_it_still_asks(self):
+        self.bank()
+        self.agent.chat("pay my chase card bill")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
+
+    def test_only_what_they_asked_for_this_turn_naming_the_site(self):
+        self.bank(acts=True)
+        self.agent.chat("what's on this page")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
+
+    def test_only_on_that_site(self):
+        self.bank(url="https://chase.com.example.net/accounts", acts=True)
+        self.agent.chat("pay my chase card bill")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
+
+    def test_closing_an_account_and_moving_money_still_ask(self):
+        self.bank(acts=True)
+        self.agent.chat("go into chase and close my account")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 4})["state"], "pending")
+        self.agent.chat("on chase send money with zelle to my sister")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 5})["state"], "pending")
+
+    def test_taken_back_with_a_tap(self):
+        self.bank(acts=True)
+        site = next(y for y in yeses.view(self.agent)["standing"] if y["kind"] == "site")
+        yeses.take_back(self.agent, id=site["id"])
+        self.agent.chat("pay my chase card bill")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
+
+    def test_not_in_kids_mode(self):
+        self.bank(acts=True)
+        self.agent.set_mode("kids")
+        with self.assertRaises(yeses.Refused):
+            yeses.allow_site(self.agent, "chase.com")
+        self.assertIsNone(yeses.site_covers(self.agent, {"label": "Pay this bill"}))

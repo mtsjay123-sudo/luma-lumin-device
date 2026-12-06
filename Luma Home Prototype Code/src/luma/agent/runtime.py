@@ -1484,6 +1484,7 @@ class Agent:
 
     def propose(self, name, args):
         validate(name, args)
+        site_yes = None
         if name == "tasks.create":
             due = datetime.fromisoformat(args["due"].replace("Z", "+00:00")).timestamp()
             if not self.clock() < due <= self.clock()+366*86400: raise ValueError("Choose a reminder in the future, within one year.")
@@ -1495,8 +1496,12 @@ class Agent:
         if name == "messages.prepare": return self.prepare_message(args["recipient"], args["body"])
         if name in {"browser.click", "browser.type"}:
             # Anything that could post, send, follow, like or buy waits for the owner.
-            from luma.integrations.browser import classify
+            from luma.integrations.browser import classify, checks_for_a_person, HANDED_OVER
             item = self.browser.describe(args["ref"])
+            if checks_for_a_person(item=item):
+                # "I'm not a robot" is the owner's to tap, never Luma's (luma.integrations.browser.PERSON_CHECK).
+                self._audit("handed a person check to the owner", name, {"label": str(item.get("label", ""))[:120]}, "draft")
+                return {"state": "handed_over", "person_check": True, "text": HANDED_OVER, "summary": HANDED_OVER}
             reason = classify(item, submit=args.get("submit", False), typing=name == "browser.type")
             if reason == "password":
                 # Until Nov 25: "I never type passwords." Now, a sign-in the owner put in the app is typed after they've
@@ -1504,6 +1509,14 @@ class Agent:
                 # text is never typed here: only the sealed sign-in for this very site.
                 from luma.agent import yeses
                 return yeses.signin_asked(self, args["ref"], item)
+            if reason:
+                from luma.agent import yeses
+                covered = yeses.site_covers(self, item)
+                if covered:
+                    # The owner ticked "do what I ask on this site without checking" and asked for this, this turn,
+                    # naming the site. It runs as the click or the typing it is; typed words that came from a page or
+                    # an email are still traced below and still wait (luma.agent.provenance).
+                    site_yes, reason = {**covered, "label": item.get("label", "")[:120]}, None
             if reason:
                 return self.propose("browser.act", {"kind": "click" if name == "browser.click" else "type", "ref": args["ref"],
                                                     "text": args.get("text", ""), "submit": bool(args.get("submit", False)),
@@ -1557,6 +1570,9 @@ class Agent:
                     **({"text": asked} if asked else {})}
         if standing_yes:
             self._audit("ran on a standing yes", name, args, step, action=row["id"], note=f"“{standing_yes.get('words') or ''}”"[:240])
+        if site_yes:
+            self._audit("ran on a standing yes", name, {"site": site_yes["site"], "label": site_yes["label"]}, "act", action=row["id"],
+                        note=f"{site_yes['site']}, set on the passwords page")
         return self._execute(row, {"ready"})
 
     def _their_people(self):
@@ -2323,6 +2339,10 @@ class Agent:
         self.store.set_setting("browser_page", (snap.get("title") or "") + " — " + snap.get("url", ""))
         self.store.set_setting("browser_url", str(snap.get("url") or ""))   # the address by itself: a title is the page's to write (luma.agent.yeses)
         limit = 1800 if self.use_model else 6000
+        from luma.integrations.browser import checks_for_a_person, HANDED_OVER
+        if checks_for_a_person(snap):
+            return {"page": page_for_model(snap, limit_elements=20)[:limit], "url": snap.get("url"), "title": snap.get("title"),
+                    "person_check": True, "summary": HANDED_OVER}
         return {"page": page_for_model(snap, limit_elements=20)[:limit], "url": snap.get("url"), "title": snap.get("title"),
                 "summary": "Done." if name == "browser.act" else f"Opened {snap.get('title') or snap.get('url')}."}
 

@@ -1000,7 +1000,8 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                                 result={'yes':yeses.view(agent),'done':{k:done[k] for k in ('state','text') if k in done}}
                             elif act=='cancel': result={'yes':yeses.cancel(agent,str(data.get('id','')))}
                             elif act=='take_back': yeses.take_back(agent,id=str(data.get('id',''))); result={'yes':yeses.view(agent)}
-                            elif act=='signin': yeses.save_signin(agent,data.get('site'),data.get('user') or '',data.get('secret'),data.get('label')); result={'yes':yeses.view(agent)}
+                            elif act=='signin': yeses.save_signin(agent,data.get('site'),data.get('user') or '',data.get('secret'),data.get('label'),standing=data.get('standing') is True,acts=data.get('acts') is True); result={'yes':yeses.view(agent)}
+                            elif act=='allow_site': result={'yes':yeses.allow_site(agent,data.get('site'),data.get('label'))}
                             elif act=='forget_signin': result={'yes':yeses.forget_signin(agent,str(data.get('id','')))}
                             else: raise ValueError('Choose what to change.')
                         except yeses.Refused as refused: return self.send({'error':str(refused)},400)

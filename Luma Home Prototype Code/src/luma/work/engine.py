@@ -9,7 +9,8 @@ brain instead.
 Each step: the specialist (research, data, document, design, coding or QA agent) fills in its studio's
 structured output; the studio builds real files; its checks run; anything that fails goes back to the
 specialist with the reason, and it tries again. Progress is saved after every step, so a run that's
-interrupted (Luma restarted, the laptop closed) picks up where it stopped. Steps are rebuilt from scratch
+interrupted (Luma restarted, the laptop closed) picks up where it stopped. Steps that don't need each other run at once,
+each its own specialist (`Engine._swarm`). Steps are rebuilt from scratch
 when resumed, which is safe: studios only write files inside the project. Running code needs the owner's
 OK wherever the operating system can't sandbox it.
 """
@@ -63,6 +64,7 @@ NEEDS = {"research": [], "analyze_data": [], "financial_model": ["research", "an
          "document": ["research", "analyze_data", "financial_model"], "deck": ["research", "analyze_data", "financial_model", "graphics"],
          "website": ["research", "graphics", "financial_model"], "code": ["research"], "game": [], "model3d": [], "video_edit": [], "video": ["research"], "extract": [],
          "package": None}
+WIDTH = 3   # specialists at once on one run, unless told otherwise
 STATES = ("pending", "running", "done", "attention", "waiting", "skipped", "stopped")
 
 
@@ -171,7 +173,7 @@ class Context:
 
 
 class Engine:
-    def __init__(self, projects, think=None, search=None, read=None, render=True, approver=None, clock=time.time, studios=None):
+    def __init__(self, projects, think=None, search=None, read=None, render=True, approver=None, clock=time.time, studios=None, width=None):
         self.projects = projects
         self._think = think          # (prompt, fields, name, tier, cancel) -> dict | None
         self.search = search         # (query) -> [{"title","url","snippet","excerpt"}]
@@ -183,6 +185,10 @@ class Engine:
         self.listeners = []
         self.active = {}             # project id -> cancel event
         self.lock = threading.Lock()
+        self.saving = threading.Lock()
+        # How many specialists work at once on one run (LUMA_AGENTS_AT_ONCE). A brain on this machine still answers
+        # one at a time (its own lock); what runs side by side is the searching, reading, building and checking.
+        self.width = int(width or os.environ.get("LUMA_AGENTS_AT_ONCE") or WIDTH)
 
     @staticmethod
     def _browser_ok():
@@ -270,18 +276,13 @@ class Engine:
                 run["state"] = "running"
             self._save(project_id, run)
             self.emit({"type": "plan", "project": project_id, "run": run["id"], "steps": [{k: s[k] for k in ("n", "title", "agent", "tool")} for s in run["steps"]]})
-            for step in run["steps"]:
-                if cancel.is_set():
-                    break
-                if step.get("state") in {"done", "skipped"}:
-                    continue
-                self._step(project_id, run, step, cancel)
-                if step["state"] == "waiting":
-                    run["state"] = "waiting"
-                    run["summary"] = step.get("summary")
-                    self._save(project_id, run)
-                    self.emit({"type": "waiting", "project": project_id, "run": run["id"], "step": step["n"], "message": step.get("summary")})
-                    return run
+            step = self._swarm(project_id, run, cancel)
+            if step is not None:
+                run["state"] = "waiting"
+                run["summary"] = step.get("summary")
+                self._save(project_id, run)
+                self.emit({"type": "waiting", "project": project_id, "run": run["id"], "step": step["n"], "message": step.get("summary")})
+                return run
             if cancel.is_set():
                 run["state"] = "stopped"
                 for step in run["steps"]:
@@ -298,6 +299,53 @@ class Engine:
         finally:
             with self.lock:
                 self.active.pop(project_id, None)
+
+    @staticmethod
+    def _needs(run, step):
+        """The steps this one waits for. Packaging waits for everything before it, whatever a plan says; a step saved
+        before plans said what they need waits for everything before it, as runs always did."""
+        if step["tool"] == "package" or "needs" not in step:
+            return [s["n"] for s in run["steps"] if s["n"] < step["n"]]
+        return list(step["needs"])
+
+    def _swarm(self, project_id, run, cancel):
+        """Every step whose needs are finished runs at once, each its own specialist in its own thread, up to `width`
+        at a time: the research and the spreadsheet don't wait for each other, the deck waits for both. A step that
+        waits for the owner stops new ones starting; the ones already going finish. Returns that step, or None.
+        A step counts as finished whatever its state (one that needs a look doesn't hold the rest back), as it did when
+        steps ran one by one. With width 1 the order is the one they always ran in."""
+        steps = {s["n"]: s for s in run["steps"]}
+        left = [s["n"] for s in run["steps"] if s.get("state") not in {"done", "skipped"}]
+        finished, going, waiting = set(), {}, []
+        turn = threading.Condition()
+
+        def ready(n):
+            return all(m not in left or m in finished for m in self._needs(run, steps[n]))
+
+        def work(n):
+            try:
+                self._step(project_id, run, steps[n], cancel)
+            finally:
+                with turn:
+                    finished.add(n)
+                    going.pop(n, None)
+                    if steps[n].get("state") == "waiting":
+                        waiting.append(steps[n])
+                    turn.notify_all()
+
+        with turn:
+            while True:
+                if not cancel.is_set() and not waiting:
+                    for n in left:
+                        if len(going) >= max(1, self.width):
+                            break
+                        if n not in finished and n not in going and ready(n):
+                            going[n] = threading.Thread(target=work, args=(n,), daemon=True, name=f"luma-agent-{steps[n]['agent']}-{n}")
+                            going[n].start()
+                if not going:
+                    break
+                turn.wait()
+        return waiting[0] if waiting else None
 
     def stop(self, project_id):
         event = self.active.get(project_id)
@@ -395,7 +443,17 @@ class Engine:
         return " ".join(parts)
 
     def _save(self, project_id, run):
-        self.projects.record_run(project_id, run)
+        """Saved as it stands, one save at a time: several specialists finish steps of the same run at once."""
+        with self.saving:
+            for _ in range(50):
+                try:   # another specialist can be adding a line to its own step while this one is copied
+                    snapshot = json.loads(json.dumps(run, ensure_ascii=False, default=str))
+                    break
+                except RuntimeError:
+                    time.sleep(0.002)
+            else:
+                snapshot = json.loads(json.dumps(run, ensure_ascii=False, default=str))
+            self.projects.record_run(project_id, snapshot)
 
     def _log(self, project_id, run, step, event, seconds, ok, detail):
         """One line per step in the project's run log: what ran, how long, whether it passed (for monitoring)."""

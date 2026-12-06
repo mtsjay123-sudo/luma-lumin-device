@@ -142,8 +142,10 @@ def same_site(page_host, saved_host):
     return bool(saved_host) and "." in saved_host and (page_host == saved_host or page_host.endswith("." + saved_host))
 
 
-def save_signin(agent, site, user, secret, label=None):
-    """From the apps only: the owner types it once. Kept sealed; never handed back."""
+def save_signin(agent, site, user, secret, label=None, standing=False, acts=False):
+    """From the apps only: the owner types it once. Kept sealed; never handed back. Ticked on the same page, the
+    owner's tap is the yes (the owner, Dec 6): `standing` signs them in there whenever they ask, `acts` does what they
+    ask on that site without checking first (`allow_site`)."""
     if agent.mode == "kids":
         raise Refused("Sign-ins are for grown-ups. Switch to adult mode at home.")
     host = host_of(site)
@@ -155,7 +157,70 @@ def save_signin(agent, site, user, secret, label=None):
     row = agent.store.put_secret("signin", {"host": host, "user": user.strip(), "secret": secret, "label": " ".join(str(label or "").split())[:40],
                                             "added": agent.clock()}, old["id"] if old else None)
     agent._audit("kept a sign-in", "signin.save", {"site": host}, "own")
+    if standing:
+        state = _state(agent)
+        state["standing"] = [y for y in state["standing"] if not (y["kind"] == "signin" and y.get("site") == host)]
+        state["standing"].append({"id": secrets.token_hex(4), "kind": "signin", "site": host, "who": row.get("label") or host, "words": "",
+                                  "how": "set on the passwords page", "at": agent.clock()})
+        agent.store.set_setting(KEY, state)
+        agent._audit("standing yes given", "yes.signin", {"site": host, "set": "in the app"}, "own")
+    if acts:
+        allow_site(agent, host, label)
     return _shown(row)
+
+
+# -- a site where Luma does what they ask without checking -------------------------------------------------------------
+# Set in the app only: the owner's own tap on their own phone or computer is the yes. On that site, a click or a
+# submit they asked for this turn, in their own words naming the site, runs without "want me to?". What isn't covered,
+# whatever is ticked: a password (its own steps, above), words typed that came from a page or an email (where they
+# came from still decides: luma.agent.provenance), kids mode, and the few things that can't be taken back (ALWAYS_ASKS).
+ALWAYS_ASKS = re.compile(
+    r"\b(?:delete|close|deactivate|terminate|cancel)\s+(?:my\s+|your\s+|the\s+|this\s+)?account\b|"
+    r"\b(?:change|reset|update|new)\s+(?:my\s+|your\s+|the\s+)?password\b|"
+    r"\b(?:wire|transfer|send money|send payment|zelle|venmo|withdraw)\b|"
+    r"\b(?:place|submit|complete)\s+(?:my\s+|your\s+|the\s+)?order\b|\bcheck ?out\b|\bbuy now\b|\bpay now\b|\bpurchase\b", re.I)
+
+
+def allow_site(agent, site, label=None):
+    """The owner ticked "do what I ask on this site without checking" (the passwords page)."""
+    if agent.mode == "kids":
+        raise Refused("That's for grown-ups. Switch to adult mode at home.")
+    host = host_of(site)
+    if not host:
+        raise Refused("Give me the site's address, like chase.com.")
+    state = _state(agent)
+    state["standing"] = [y for y in state["standing"] if not (y["kind"] == "site" and y.get("site") == host)]
+    state["standing"].append({"id": secrets.token_hex(4), "kind": "site", "site": host, "who": " ".join(str(label or "").split())[:40] or host,
+                              "words": "", "how": "set on the passwords page", "at": agent.clock()})
+    agent.store.set_setting(KEY, state)
+    agent._audit("standing yes given", "yes.site", {"site": host}, "own")
+    return view(agent)
+
+
+def site_covers(agent, item):
+    """The standing yes for the site the browser is on that covers clicking this control now, or None. They asked
+    this turn, in their own words naming the site; the page is that site, over https; the control isn't one of the
+    few that can't be taken back."""
+    if agent.mode == "kids":
+        return None
+    yeses = [y for y in _state(agent)["standing"] if y["kind"] == "site"]
+    if not yeses:
+        return None
+    try:
+        page = _page(agent, fresh=True)
+    except Exception:
+        return None
+    yes = next((y for y in yeses if same_site(page, y["site"])), None)
+    if not yes or not str(agent.store.setting("browser_url", "") or "").lower().startswith("https://"):
+        return None
+    words = " ".join(str((item or {}).get(k, "")) for k in ("label", "name", "placeholder", "form_action"))
+    if ALWAYS_ASKS.search(words):
+        return None
+    said = (getattr(agent, "_yes_said", "") or "").lower()
+    names = {n for n in (_name(yes.get("who") or ""), yes["site"].split(".")[0], yes["site"]) if n}
+    if not any(re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", said) for n in names):
+        return None
+    return yes
 
 
 def _shown(row):
