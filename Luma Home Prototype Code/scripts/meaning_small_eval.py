@@ -77,7 +77,8 @@ def timeline_part(args, meaning, real_available):
     pairs, never = (lines.A, lines.NEVER_A) if args.timeline == "a" else (lines.B, lines.NEVER_B)
     timeline.MEANT_WITH = ("test", "small", "big")     # for the length of this count: what's being counted is whether a model earns it
     now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc).timestamp()
-    temp, store, planted = a_year(pairs)
+    temp, store, planted = a_year(pairs, days=args.days, a_day=args.a_day)
+    print(f"  {args.days} days of ordinary talk, {args.a_day} things a day, with {len(pairs)} things said once among them", flush=True)
     try:
         def count(label):
             first = five = wrong = 0
@@ -94,7 +95,7 @@ def timeline_part(args, meaning, real_available):
         meaning.available = real_available
         began = time.perf_counter()
         done = timeline.catch_up(store, most=10 ** 9)
-        print(f"  {done:,} moments' meanings worked out in {time.perf_counter() - began:.1f} s")
+        print(f"  {done:,} moments' meanings worked out in {time.perf_counter() - began:.1f} s", flush=True)
         if args.timeline == "a":
             # how close the right moment is, and how close the closest wrong one is to a thing never said: what a setting has to sit between
             right = []
@@ -150,6 +151,8 @@ def main():
     ap.add_argument("--close", default="0.35,0.4,0.45,0.55", help="how close a memory has to be to count (cosine), one run for each")
     ap.add_argument("--size", type=int, default=1000)
     ap.add_argument("--timeline", choices=["a", "b"], help="only the timeline's search by meaning: set a at each --close, or set b once at the setting Luma uses")
+    ap.add_argument("--days", type=int, default=365, help="with --timeline: how many days of ordinary talk the things are said in")
+    ap.add_argument("--a-day", type=int, default=30, help="with --timeline: how many things are said a day")
     args = ap.parse_args()
     if args.big:
         return big_part(args)

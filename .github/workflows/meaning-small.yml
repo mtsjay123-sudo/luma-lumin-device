@@ -94,7 +94,9 @@ jobs:
           grep -i -m 3 "^license" "$RUNNER_TEMP/meaning-big/README.md" || echo "no license line on the card"
           grep -i -q -m 1 -E "^license: *(mit|apache-2\.0|bsd)" "$RUNNER_TEMP/meaning-big/README.md"
       - name: The timeline by meaning with the bigger model, set A at each setting (counts only)
-        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline a --close "0.4,0.45,0.5,0.55,0.6,0.65" | tee -a "$GITHUB_STEP_SUMMARY"
+        # 120 days, 25 things a day: the bigger model reads a few sentences a second on these machines, and a whole year
+        # of thirty a day didn't finish in an hour.
+        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline a --days 120 --a-day 25 --close "0.4,0.45,0.5,0.55,0.6,0.65" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: The timeline by meaning with the bigger model, set B once at the setting Luma uses (counts only)
         if: contains(github.event.head_commit.message, '[timeline-b]')
-        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline b | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline b --days 120 --a-day 25 | tee -a "$GITHUB_STEP_SUMMARY"
