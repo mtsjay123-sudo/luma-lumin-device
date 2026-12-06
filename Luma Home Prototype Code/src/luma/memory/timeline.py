@@ -54,8 +54,10 @@ CAUGHT_UP = 600       # moments whose meaning is worked out on the way to answer
 # Which meaning models may find a moment for a question. Not the lamp's small one: counted with the real model on
 # Dec 6 (tests/timeline_meaning_lines.py, set A, a year of ordinary talk), the right moment came first 0 times in 12 at
 # every setting, and something was "found" for a thing never said 4 to 11 times in 12. A row of numbers a word-piece,
-# averaged, puts "how did i hurt my foot" nearer to any talk about feet than to "i twisted my ankle". A model is added
-# here only when it has been counted the same way and found to tell the two apart ("test" is the tests' stand-in).
+# averaged, puts "how did i hurt my foot" nearer to any talk about feet than to "i twisted my ankle". Nor the bigger
+# one: right first 2 times in 12, and something found for a thing never said 8 to 12 times in 12 where it found anything.
+# A model is added here only when it has been counted the same way and tells the two apart ("test" is the tests'
+# stand-in). Closeness alone hasn't done it; the next try has a brain read the few closest before anything is said.
 MEANT_WITH = ("test",)
 # words in a question that ask, and don't name the thing asked about
 ASKING = segments.words("say said saying talk talked talking tell told telling mention mentioned mentioning speak spoke talking chat chatted "

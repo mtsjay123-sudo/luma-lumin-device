@@ -568,7 +568,9 @@ on day 1 and run alongside everything else:
   - **Search by meaning: built, counted, and switched off for the model that failed.** With the lamp's real small
     model the right moment came first 0 times in 12 and something was "found" for a thing never said 4 to 11 times
     in 12, at every setting. It's kept out by name. The bigger model
-    (Qwen3-Embedding-0.6B) is being counted the same way and is kept out until that's read.
+    (Qwen3-Embedding-0.6B) was counted the same way: right first 2 of 12, and something found for a thing never
+    said 8 to 12 times in 12 where it found anything. Kept out too. Set B is unread, for the first thing that gets
+    through set A; closeness alone won't, so the next try has a brain check each candidate.
   - **The memory kit** (`docs/MEMORY_KIT.md`): the same memory behind one class and a small local service, for
     another company's assistant. No company has used it; price and license are the owner's.
 

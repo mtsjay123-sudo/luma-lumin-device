@@ -52,8 +52,9 @@ Measured through the real sealed store on a cloud machine, a made-up person sayi
 
 - Not a hosted service and not a package on an index. It's a class in this repository and a small local server.
 - Not a model. It finds what was said; it doesn't write a reply.
-- Not found by meaning. A question that shares no word with the moment finds nothing. The mechanism is built, and the
-  lamp's small meaning model was counted with it and failed (0 of 12, with 4 to 11 false finds in 12), so it's off.
+- Not found by meaning. A question that shares no word with the moment finds nothing. The mechanism is built, and both
+  meaning models Luma has were counted with it and failed (the right moment first 0 and 2 times in 12, with something
+  "found" for a thing never said 4 to 12 times in 12), so it's off.
 - English word forms. One process at a time uses a folder.
 - Not priced, not licensed to anyone, and no company has used it. Those are the owner's.
 

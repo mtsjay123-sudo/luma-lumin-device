@@ -198,16 +198,32 @@ did i hurt my foot" nearer to any talk about feet than to an ankle. With this mo
 things that were never said. So it's kept out by name (`timeline.MEANT_WITH`), and no model is let in until it has been
 counted the same way and tells the two apart.
 
-The bigger meaning model (Qwen3-Embedding-0.6B, the one Luma uses for memories on a computer with 16 GB) is being
-counted the same way on GitHub's machines (`meaning-small.yml`, the job `big`). It isn't in `MEANT_WITH` either until
-that count is read.
+The bigger meaning model (Qwen3-Embedding-0.6B, the one Luma uses for memories on a computer with 16 GB) was counted
+the same way, on a shorter stretch because it reads two sentences a second on GitHub's machines (120 days of 25
+things a day, the same twelve said once among them and the same twelve never said):
+
+| How close a moment has to be | The right moment first | In the first five | Never said, and something "found" |
+|---|---|---|---|
+| 0.40 to 0.50 | 2 of 12 | 5 of 12 | 11 or 12 of 12 |
+| 0.55 | 2 of 12 | 5 of 12 | 8 of 12 |
+| 0.65 | 1 of 12 | 2 of 12 | 4 of 12 |
+
+The right moment sat 0.45 to 0.66 from its question; ordinary talk sat 0.48 to 0.69 from a thing never said. Better
+than the small model and still not apart. It also costs half a second a moment to work out and two thirds of a second
+a question on those machines. So it's kept out too. Set B hasn't been read by anyone: it's there for the first model
+that gets through set A.
+
+What this says about the next step: closeness alone won't do it with models this size. The few moments a model
+thinks are close have to be checked by something that reads them ("does this answer the question, yes or no"), which
+is a brain's job, on the handful of candidates, before anything is said with a date on it.
 
 ## 8. The order of work
 
 1. The owner: paste `supabase/LUMA_CLOUD.sql` into the database. Then one real round from a device, and a restore
    onto a second machine.
 2. The owner: say whether every device asks for the vault's yes on its first day (section 6).
-3. A meaning model that earns its place in the timeline, counted on set A and then once on set B.
+3. Finding by meaning that earns its place: candidates by closeness, each checked by a brain before it's said; counted
+   on set A and then once on set B.
 4. "True from" kept apart from "said on" (`facts.py`), then events inside a day.
 5. The public sets (LongMemEval, LoCoMo) run through Luma under one written protocol.
 6. A lamp: the same measurements on the real device.
