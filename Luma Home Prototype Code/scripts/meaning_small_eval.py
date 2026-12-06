@@ -75,6 +75,7 @@ def timeline_part(args, meaning, real_available):
     import timeline_meaning_lines as lines
     from luma.memory import timeline
     pairs, never = (lines.A, lines.NEVER_A) if args.timeline == "a" else (lines.B, lines.NEVER_B)
+    timeline.MEANT_WITH = ("test", "small", "big")     # for the length of this count: what's being counted is whether a model earns it
     now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc).timestamp()
     temp, store, planted = a_year(pairs)
     try:
@@ -106,10 +107,10 @@ def timeline_part(args, meaning, real_available):
             print("  how close the right moment is to its question, lowest first: " + " ".join(f"{c:.2f}" for c in sorted(right)))
             print("  how close the closest moment is to a thing never said, highest first: " + " ".join(f"{c:.2f}" for c in sorted(wrong, reverse=True)))
             for close in [float(x) for x in args.close.split(",")]:
-                meaning.SMALL_CLOSE = close
-                count(f"small model @ {close}")
+                meaning.SMALL_CLOSE = meaning.CLOSE = close
+                count(f"{meaning.engine()} model @ {close}")
         else:
-            count(f"small model @ {meaning.close_enough()}")
+            count(f"{meaning.engine()} model @ {meaning.close_enough()}")
         began = time.perf_counter()
         for question, _ in planted:
             timeline.by_meaning(store, question)
@@ -119,13 +120,41 @@ def timeline_part(args, meaning, real_available):
         temp.cleanup()
 
 
+def big_part(args):
+    """The timeline's count with the bigger meaning model (the one Luma uses on a computer with 16 GB), through Luma's own
+    loader. It's read from a folder of its own and nothing is switched on anywhere else."""
+    from luma.memory import meaning
+    path = Path(args.big) / meaning.FILE
+    if not path.is_file():
+        raise SystemExit(f"{meaning.FILE} isn't in that folder.")
+    kept = {name: getattr(meaning, name) for name in ("model_path", "small_path", "available", "embedder", "CLOSE")}
+    try:
+        meaning.model_path = lambda: path
+        meaning.small_path = lambda: None
+        meaning.embedder = None
+        meaning.available = lambda store=None: True
+        if meaning.engine() != "big" or meaning._embed("hello there") is None:
+            raise SystemExit("Luma couldn't load the bigger model from that folder (it needs llama-cpp-python).")
+        print(f"the bigger model, through Luma's own loader: {meaning.FILE}; a sentence is kept as {meaning.DIMS} numbers")
+        args.timeline = args.timeline or "a"
+        timeline_part(args, meaning, meaning.available)
+    finally:
+        for name, value in kept.items():
+            setattr(meaning, name, value)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, help="a folder holding the static model's files")
+    ap.add_argument("--model", help="a folder holding the static model's files")
+    ap.add_argument("--big", help="a folder holding the bigger model's file instead (Qwen3-Embedding-0.6B, the one for 16 GB computers): the timeline's count with it")
     ap.add_argument("--close", default="0.35,0.4,0.45,0.55", help="how close a memory has to be to count (cosine), one run for each")
     ap.add_argument("--size", type=int, default=1000)
     ap.add_argument("--timeline", choices=["a", "b"], help="only the timeline's search by meaning: set a at each --close, or set b once at the setting Luma uses")
     args = ap.parse_args()
+    if args.big:
+        return big_part(args)
+    if not args.model:
+        raise SystemExit("Say where the model is: --model <folder>, or --big <folder>.")
 
     import numpy as np
     import memory_eval

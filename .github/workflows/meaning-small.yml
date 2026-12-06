@@ -68,3 +68,33 @@ jobs:
       - name: The timeline by meaning, set B once at the setting Luma uses (counts only)
         if: contains(github.event.head_commit.message, '[timeline-b]')
         run: python -I scripts/meaning_small_eval.py --model "$RUNNER_TEMP/meaning-small" --timeline b | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same count with the bigger meaning model (Qwen3-Embedding-0.6B, Apache-2.0: the one Luma uses on a computer with
+  # 16 GB). The lamp's small model can't tell "how did i hurt my foot" from any talk about feet (the job above); this
+  # says whether the bigger one can, before it's allowed to answer for the timeline.
+  big:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: "Luma Home Prototype Code"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install -q --prefer-binary "cryptography>=44" numpy tzdata huggingface_hub
+          CMAKE_ARGS="-DGGML_NATIVE=OFF" python -m pip install -q --no-binary llama-cpp-python "llama-cpp-python==0.3.23"
+      - name: The model, in a folder of its own, and what its card says its license is
+        run: |
+          mkdir -p "$RUNNER_TEMP/meaning-big"
+          python -I -c "import os; from huggingface_hub import hf_hub_download as get; d = os.path.join(os.environ['RUNNER_TEMP'], 'meaning-big'); get('Qwen/Qwen3-Embedding-0.6B-GGUF', 'Qwen3-Embedding-0.6B-Q8_0.gguf', local_dir=d); get('Qwen/Qwen3-Embedding-0.6B-GGUF', 'README.md', local_dir=d)"
+          ls -la "$RUNNER_TEMP/meaning-big"
+          grep -i -m 3 "^license" "$RUNNER_TEMP/meaning-big/README.md" || echo "no license line on the card"
+          grep -i -q -m 1 -E "^license: *(mit|apache-2\.0|bsd)" "$RUNNER_TEMP/meaning-big/README.md"
+      - name: The timeline by meaning with the bigger model, set A at each setting (counts only)
+        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline a --close "0.4,0.45,0.5,0.55,0.6,0.65" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The timeline by meaning with the bigger model, set B once at the setting Luma uses (counts only)
+        if: contains(github.event.head_commit.message, '[timeline-b]')
+        run: python -I scripts/meaning_small_eval.py --big "$RUNNER_TEMP/meaning-big" --timeline b | tee -a "$GITHUB_STEP_SUMMARY"

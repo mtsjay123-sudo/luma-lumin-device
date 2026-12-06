@@ -494,6 +494,17 @@ class ByMeaning(unittest.TestCase):
         self.assertEqual(timeline.by_meaning(self.store, "how did i hurt my foot"), [])
         self.assertEqual(self.store.count(timeline.MEANT), 0)
 
+    def test_the_lamps_small_model_isnt_trusted_with_it(self):
+        """Counted on Dec 6 with the real model: 0 of 12 right moments first, and something found for a thing never
+        said 4 to 11 times in 12. So it's kept out by name, and stays out until a count says otherwise."""
+        self.on()
+        self.assertNotIn("small", timeline.MEANT_WITH)
+        self.assertNotIn("big", timeline.MEANT_WITH)                                  # not counted yet either
+        with mock.patch.object(self.meaning, "engine", lambda: "small"):
+            self.assertEqual(timeline.by_meaning(self.store, "how did i hurt my foot"), [])
+            self.assertEqual(timeline.catch_up(self.store), 0)
+        self.assertEqual(self.store.count(timeline.MEANT), 0)
+
     def test_found_by_what_it_means_with_no_word_shared(self):
         self.on()
         found = timeline.find(self.store, "how did i hurt my foot", T0, Z)

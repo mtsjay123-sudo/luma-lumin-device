@@ -51,6 +51,12 @@ SEGMENT, INDEX = "moments", "tlindex"
 MEANT = "tlmeaning"   # a day's moments, each as 256 bits of what it means (only where a meaning model is switched on)
 LOOKS = 40            # moments looked at closely for one question asked by meaning
 CAUGHT_UP = 600       # moments whose meaning is worked out on the way to answering a question; the rest wait for the night
+# Which meaning models may find a moment for a question. Not the lamp's small one: counted with the real model on
+# Dec 6 (tests/timeline_meaning_lines.py, set A, a year of ordinary talk), the right moment came first 0 times in 12 at
+# every setting, and something was "found" for a thing never said 4 to 11 times in 12. A row of numbers a word-piece,
+# averaged, puts "how did i hurt my foot" nearer to any talk about feet than to "i twisted my ankle". A model is added
+# here only when it has been counted the same way and found to tell the two apart ("test" is the tests' stand-in).
+MEANT_WITH = ("test",)
 # words in a question that ask, and don't name the thing asked about
 ASKING = segments.words("say said saying talk talked talking tell told telling mention mentioned mentioning speak spoke talking chat chatted "
                         "conversation discuss discussed bring brought time day days week weeks month months year years ago last yesterday "
@@ -284,9 +290,9 @@ def find(store, query, now=None, zone=timezone.utc, limit=5, start=None, end=Non
 
 # ── By meaning ────────────────────────────────────────────────────────────────────────────────────────────────────
 # Words find "i left my umbrella at the dentist's" from "where did i leave my umbrella". They can't find "i twisted my
-# ankle stepping off the curb" from "how did i hurt my foot": no word is shared. Where a meaning model is switched on
-# (luma.memory.meaning: the 16 GB one, or the lamp's small one, which is a download and off until the owner says so),
-# each moment's meaning is kept as 256 bits, a day to a record, sealed like the day itself. A question is turned into
+# ankle stepping off the curb" from "how did i hurt my foot": no word is shared. Where a meaning model that has earned
+# it is switched on (MEANT_WITH: none has yet), each moment's meaning is kept as 256 bits, a day to a record, sealed
+# like the day itself. A question is turned into
 # the same bits, every moment is compared at once (a million of them is 32 MB and tens of milliseconds), and the
 # closest few are opened and looked at properly. What's close in meaning is put first, then what only words found. Never sent anywhere; thrown away with the day when
 # anything in that day is forgotten, and worked out again from what's left.
@@ -340,7 +346,7 @@ def catch_up(store, most=CAUGHT_UP):
     """Work out the meaning of moments that don't have one yet, the newest days first, at most `most` of them. Returns
     how many were worked out; 0 when no meaning model is switched on."""
     from luma.memory import meaning
-    if not meaning.available(store):
+    if not meaning.available(store) or meaning.engine() not in MEANT_WITH:
         return 0
     import base64
     np, index, held, done = _numpy(), _index(store), _meanings(store), 0
@@ -379,7 +385,7 @@ def by_meaning(store, query, limit=5, start=None, end=None, zone=timezone.utc, c
     """The moments closest in meaning to a question, closest first, each with how close ("close", a cosine). Only the
     ones close enough to count. Nothing when no meaning model is switched on."""
     from luma.memory import meaning
-    if not meaning.available(store) or not stats(store)["moments"]:
+    if not meaning.available(store) or meaning.engine() not in MEANT_WITH or not stats(store)["moments"]:
         return []
     asked = meaning._embed(meaning.asking(query))
     if asked is None:
