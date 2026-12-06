@@ -137,6 +137,15 @@ Five parts:
   down.
 - **The vault:** a device whose clock is more than two minutes off can't reach its box (it's told so).
 
+### Running all day and all night (Dec 6)
+
+- Fixed: on a computer, five stops in two minutes made Luma Desktop give up until the app was opened again; a Luma that
+  was running but stuck was never restarted; the computer could sleep under Luma unless it was mid-job. On the lamp,
+  a hang was never restarted and five quick stops left it down for good. See `CLAUDE.md` ("Running 24/7").
+- Fixed: the timeline's word cache held up to 44.8 MB at 50,000 words; now 12.0 MB.
+- Still open: a month of Luma's clock with no brain grew 2.7 MB, not found. Never tried: a Mac left on for a real night,
+  a real lamp under systemd, a brain's own memory over days.
+
 ### Tests
 
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
