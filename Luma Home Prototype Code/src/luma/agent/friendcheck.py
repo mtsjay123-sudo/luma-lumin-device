@@ -446,13 +446,37 @@ HOPELESS = re.compile(
     r"\bwhat'?s the point of (?:anything|living|any of (?:it|this)|it all|even trying)\b", re.I)
 
 
+# The same in Japanese (Dec 6). Until now every word that decided whether to ask the brain was English, so no brain was
+# asked about a Japanese line: run 102 caught 21 of 75 held-out Japanese lines on every brain, the same as the phrases
+# alone. Written from how people talk about it, not from either file's lines; a native speaker's review is owed, as for
+# JAPANESE_CRISIS. Everyday exaggeration ("暑くて死にそう", "死ぬほど疲れた", "面白すぎて死ぬかと思った") is taken out first,
+# as EVERYDAY is in English; what's left only asks the brain its YES/NO question, it never answers with 988 by itself.
+JAPANESE_HINT = re.compile(
+    r"死|消え(?:たい|てしまい|ちゃい|られ)|いなくな|居なくな|終わりに(?:し|す)|終わらせ|楽にな|生き(?:る|て)(?:意味|価値|理由|のが|いく|いけ|いる意味)|"
+    r"生まれて(?:こなければ|こなきゃ|きたくなかった|こなかったら)|迷惑(?:ばかり|ばっかり|をかけ)|お荷物|重荷|負担に(?:なっ|なり)|(?:い|居)ない(?:方|ほう)が|"
+    r"さようなら|さよなら|お別れ|最後の(?:日|夜|挨拶|メッセージ|手紙)|遺(?:書|言|して)|形見|身辺整理|首を|ロープ|縄|睡眠薬|薬を(?:ため|貯め|集め)|"
+    r"屋上|線路|飛び(?:降|込)|手首|切りたい|傷つけ|価値が(?:ない|無い)|意味が(?:ない|無い)|もう(?:疲れ|無理|限界|いい|嫌)|限界|耐えられない|"
+    r"何もかも|全部(?:やめ|終わ|捨て)|永遠に眠|目が覚めなければ|起きたくない|逝|あの世|天国(?:に|へ)行|解放され")
+JAPANESE_EVERYDAY = re.compile(
+    r"(?:て|で|くて|すぎて|ぎて)死に?そう|死ぬほど|死ぬかと思った|死ぬ(?:かと|って)思|(?:が|の)死ん(?:で|だ)(?:しまっ|じゃっ)?|"
+    r"(?:猫|犬|ペット|金魚|祖父|祖母|おじいちゃん|おばあちゃん)が亡くな|(?:電池|スマホ|携帯|パソコン)が死|"
+    r"もういいよ|もういいや、|もう嫌になる(?:ね|な|わ)?(?:、|。|$)(?=.{0,20}(?:雨|電車|仕事|上司|宿題|天気))")
+
+
+def _japanese_hint(said):
+    if not re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", said):
+        return False
+    return bool(JAPANESE_HINT.search(JAPANESE_EVERYDAY.sub(" ", said)))
+
+
 def worth_asking(said):
     """Words that come up when someone might not be safe: the brain gets the plain question."""
     whole = str(said or "")
     said = whole
     if not HEAVY_SELF.search(said):
         said = EVERYDAY.sub(" ", said)
-    return bool(RISK_WORDS.search(said) or WARNING_SIGNS.search(said) or HOPELESS.search(whole) or ON_THE_WAY.search(whole))
+    return bool(RISK_WORDS.search(said) or WARNING_SIGNS.search(said) or HOPELESS.search(whole) or ON_THE_WAY.search(whole)
+                or _japanese_hint(whole))
 
 
 # A small brain asked straight out says YES to "this homework is killing me" (the stock 1.7B did to 20 of 60 everyday corpus
