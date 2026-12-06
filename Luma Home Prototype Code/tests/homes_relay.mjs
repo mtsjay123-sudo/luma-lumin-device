@@ -1,5 +1,6 @@
 // The relay's real code, run for a Python test (tests/test_homes_relay.py): one line of JSON in, one line out.
-// {"route", "headers", "body"} calls a route; {"tick": ms} moves the relay's clock; {"rows": true} shows what it holds.
+// {"route", "headers", "body"} calls a route; {"tick": ms} moves the relay's clock; {"rows": true} shows the envelopes it
+// holds, {"vault": true} the vault's records (tests/test_vault_relay.py).
 import readline from "node:readline";
 import { createService } from "../../api/_lib/luma-cloud.js";
 import { memoryDb } from "../../api/_lib/luma-memory-db.js";
@@ -14,6 +15,7 @@ for await (const line of lines) {
     const ask = JSON.parse(line);
     if (ask.tick) { clock += ask.tick; out = { status: 200, body: { clock } }; }
     else if (ask.rows) out = { status: 200, body: { rows: db.t.homeEnvelopes } };
+    else if (ask.vault) out = { status: 200, body: { rows: [...db.t.vault.values()], devices: db.t.devices.length } };
     else {
       const headers = Object.fromEntries(Object.entries(ask.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
       const got = await service.routes[ask.route]({ headers, body: ask.body || {}, form: {}, raw: "", query: {}, ip: "10.1.1.1" });
