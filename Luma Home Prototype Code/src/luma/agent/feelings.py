@@ -207,6 +207,8 @@ HURT = re.compile(
     r"number|phone|socials?|all)\b)|\b(?:my|our) (?:own )?\w+ (?:said|told me|thinks) i'?m\b(?=.*\b(?:useless|lazy|fat|ugly|stupid|a burden)\b)|"
     # said plainly and missed (hard-or-not set, Nov 20; built on its dev half only)
     r"\bhumiliat(?:ed|es|ing) me\b|\bembarrass(?:ed|es|ing) me in front of\b|"
+    # Dec 6: "my manager tore my report apart in front of everyone" was read as nothing (tests/hard_day_lines.py)
+    r"\b(?:tore|ripped)\s+(?:me|my\s+\w+)\s+(?:apart|to shreds|to pieces)\b|"
     r"\b(?:stopped|quit) (?:answering|replying to|returning|picking up) my (?:texts?|calls?|messages?)\b|"
     r"\b(?:everyone|everybody|they all)\b[^.!?]{0,30}\b(?:invited|included|asked)\b[^.!?]{0,12}\b(?:except|but) me\b|\b(?:everyone|everybody) (?:except|but) me\b",
     re.I)
@@ -271,6 +273,8 @@ OVERWHELMED = re.compile(
     rf"\b{I}\s+(?:so|completely|totally|just so|beyond)\s+(?:exhausted|drained|worn out|wiped out)\b|"
     r"\bcan'?t\s+(?:pay|afford|make)\s+(?:rent|my rent|the rent|the bills|my bills|the mortgage|ends meet)\b|"
     r"\bbehind on\s+(?:rent|my rent|the rent|bills|my bills|the mortgage|payments|everything)\b|\b(?:buried|drowning) in (?:debt|bills)\b|"
+    # Dec 6: "my landlord is raising the rent again and i can't afford it" was read as nothing (tests/hard_day_lines.py)
+    r"\b(?:rent|bills?|mortgage|insurance|premiums?|prices?)\b[^.!?]{0,60}\bcan'?t\s+(?:afford|pay)\s+(?:it|that|this|them|anymore|any more)\b|"
     r"\b(?:everything|it all|things)\s+(?:is|are|keeps?)\s+piling up\b|\bend of my (?:rope|tether)\b|\bat my wit'?s end\b|\baren'?t enough hours in the day\b|\beverything (?:at once|is falling apart)\b|\bcan'?t (?:do|handle|take) "
     r"(?:this|it|any more|anymore)\b(?=.*\b(?:work|deadline|kids?|school|bills|job|week|exams?)\b)", re.I)
 DISAPPOINTED = re.compile(
@@ -287,6 +291,9 @@ DISAPPOINTED = re.compile(
 
 # -- fed up: not a wound, a gripe. A friend is on their side and asks what happened ---------------------------------------------
 FED_UP = re.compile(
+    # Dec 6: "today wrecked me" was read as nothing. Only a day, work or school does it: a film that wrecked them is joy.
+    r"\b(?:today|tonight|work|school|this (?:week|day|job|shift|semester|month)|my (?:shift|day|week|job|commute)|that (?:meeting|shift|class))\s+"
+    r"(?:(?:honestly|really|totally|completely|just)\s+)?(?:wrecked|destroyed|broke|crushed|flattened|gutted|drained|wiped)\s+me\b(?![^.!?]*\b(?:lol|lmao|haha|best way|so good)\b)|"
     rf"\b{I}\s+{VERY}(?:fed up|annoyed|irritated|frustrated|pissed(?: off)?|mad\b(?! (?:about how|at how) (?:good|cute))|angry|furious|livid|heated|aggravated|fuming|seething|"
     rf"over it|so done\b(?! with the)|done with (?:this|it|him|her|them|everything|everyone|people|all of it)|sick of|sick and tired|tired of)\b|"
     r"\b(?:so|really|super|hella|beyond)\s+(?:annoyed|irritated|frustrated|pissed|fed up|over it)\b|"

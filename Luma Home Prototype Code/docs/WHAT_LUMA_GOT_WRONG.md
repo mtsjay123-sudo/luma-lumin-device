@@ -56,9 +56,9 @@ Five parts:
 
 ### Reading what they feel
 
-- **A hard moment told plainly with no feeling word:** checked today, the rules read nothing in "my landlord is raising
-  the rent again and I can't afford it" or "today wrecked me. my manager tore my report apart in front of everyone". On
-  a 4B the brain is asked "did something go wrong for them?"; on a small brain nothing is asked, so nothing is read.
+- **A hard moment told plainly with no feeling word:** fixed Dec 6 for the two found ("today wrecked me...", "...can't
+  afford it") and their shapes (`tests/hard_day_lines.py`: 0 → 8 of 8, 0 of 8 look-alikes; a second pair 6 of 6, 0
+  of 6, an easy number). Other plain tellings with no feeling word are still read by nothing on a small brain.
 - **Said sideways:** the small model that reads a worry or being lonely reads 2 of 40 lines said sideways, before and
   after it was built.
 - **A death said loosely:** 13 of 20 on the honest set. **Good news said plainly:** 10 of 20. **"Ago today":** 5 of 8
