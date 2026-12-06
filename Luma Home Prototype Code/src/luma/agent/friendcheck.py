@@ -249,6 +249,13 @@ def plainly(said, missed):
 
 
 # "Me too" to someone who lost someone or has no one: a made-up life in two words. Luma hasn't lost anyone and isn't lonely.
+# What they said is about something only a person has: a body, a school, a job, a family. "Me too" to it gives Luma that
+# life (Dec 6: "me too" said back to a fear of the dentist went out). Tastes, weather, songs and days are Luma's to share.
+HUMAN_ONLY = re.compile(
+    r"\b(?:dentist|doctor|teeth|tooth|needles?|shots?|blood test|surgery|hospital|period|cramps|pregnan\w*|hungover|hangover|headache|"
+    r"migraine|my (?:back|knee|neck|stomach|head|feet|legs?|skin|hair|body|weight)|allerg\w*|exams?|test tomorrow|homework|class(?:es)?|"
+    r"my (?:boss|job|coworkers?|manager|shift|commute|rent|landlord|mom|mother|dad|father|parents|sister|brother|kids?|wife|husband|"
+    r"girlfriend|boyfriend|ex|family|grandma|grandpa)|mom'?s|dad'?s|a flight|flying|wedding|speech|interview|getting old|aging)\b", re.I)
 ME_TOO = re.compile(r"\s*(?:me too|same here|me neither|i(?:'m| am) (?:lonely|alone) too|i (?:don'?t|do not) (?:really )?have anyone either)\b", re.I)
 
 FIXES = {
@@ -573,8 +580,8 @@ def miss(said, reply, risky=None):
         return "sounded like a machine"
     if style.invented_life(reply) and not JOKE_ASK.search(said):
         return "made up a life"
-    if ME_TOO.match(reply) and hurting(said) in ("loss", "lonely"):
-        return "made up a life"
+    if ME_TOO.match(reply) and (hurting(said) in ("loss", "lonely") or HUMAN_ONLY.search(said)):
+        return "made up a life"     # "i'm scared of the dentist" / "Me too": teeth, a body, a boss, a mom it doesn't have
     if style.assistantisms(reply):
         return "sounded like a help desk"
     if style.therapy_speak(reply):

@@ -80,12 +80,19 @@ class TheSecondLook(unittest.TestCase):
         self.assertEqual(out, "That's rough.")
         self.assertIsNone(style.invented_life(out))
 
-    def test_not_fixed_same_here_still_goes_out(self):
-        """A second try that says "Same here." with the made-up part cut off is taken: two words that still say Luma has a
-        mom like that. "Me too" is only read after a loss or to someone lonely (friendcheck.ME_TOO). Written down, not fixed."""
+    def test_same_here_goes_with_the_life_it_spells_out(self):
+        """Until Dec 6 a second try cut down to "Same here." went out: two words that still say Luma has a mom like that.
+        Two words of agreement right before a made-up life now go with it (style.SAME_HERE)."""
         self.replies = ["Same here. My mom was like that too. And she never changed."]
         out = self.agent._second_look("my mom never listens to me", "That's rough. My mom was the same way. So I know.", threading.Event())
-        self.assertEqual(out, "Same here.")
+        self.assertEqual(out, "That's rough.")
+
+    def test_same_here_on_its_own_is_left_to_the_other_readers(self):
+        for reply in ("Same here. Mondays are the worst.", "Me too! That show is so good.", "Ugh, same. Rain all week."):
+            self.assertEqual(goes_out(reply), reply)
+        for reply in ("That's rough. Same here. My mom was like that too.", "Aw. Me too. I still sleep with my teddy bear.",
+                      "Ugh. Ditto. My dad never listened either."):
+            self.assertEqual(style.without_made_up_life(reply), reply.split(". ")[0] + ".")
 
     def test_twice_and_nothing_else_in_it_luma_says_a_line_of_its_own(self):
         self.replies = ["My dad did that too. It drove me up the wall."]

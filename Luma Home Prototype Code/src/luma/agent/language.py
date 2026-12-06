@@ -40,6 +40,7 @@ def configure(choice):
     with _lock:
         _state["choice"] = choice
         _state["code"] = choice if choice in LANGUAGES else "en"
+        _state["heard"], _state["heard_at"] = None, 0.0   # what was heard under the old choice doesn't decide a turn under the new one
     return choice
 
 

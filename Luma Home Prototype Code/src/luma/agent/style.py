@@ -317,6 +317,10 @@ OFFER = re.compile(r"^(?:maybe|how about|what about|or maybe|or|perhaps|could be
 QUESTION_WORD = re.compile(r"^(?:what|what'?s|which|who|who'?s|whose|where|where'?s|when|why|how|how'?s|do|does|did|are|is|was|were|can|could|"
                            r"would|will|should|have|has|want|wanna|got|any|anything|is there|you want|you okay|you good)\b", re.I)
 LEAD_IN = re.compile(r"^(?:(?:wait|oh|ooh|so|wow|okay|ok|ah|yo|omg|bro|dude|hold on|hmm)\b[,.!]*\s*|[^\w\s'\"“]+\s*)+", re.I)
+# Two words that agree Luma has the same thing, said just before the made-up life that spells it out. Alone, or after a
+# real reply, they're left to the other readers (friendcheck.ME_TOO).
+SAME_HERE = re.compile(r"^(?:same(?: here| with me| for me| tbh| honestly)?|me too|mine too|ditto|me neither|i do too|i did too|"
+                       r"i'?m the same(?: way)?|been there|relatable|so relatable)[.!]*$", re.I)
 BACK_REFERENCE = re.compile(r"^(?:that|this|it|so|which|and|but|because|also|too|then|plus|those|these)\b", re.I)
 FORMAL_REPAIR = [(re.compile(r"\bI apologi[sz]e for (?:the|any|my) (?:confusion|misunderstanding)[.!]?", re.I), "Ah, my bad."),
                  (re.compile(r"\bSorry for (?:the|any) (?:confusion|misunderstanding)[.!]?", re.I), "Ah, my bad."),
@@ -358,6 +362,8 @@ def without_made_up_life(text):
     for i, out in enumerate(outside):
         if out.strip() and invented_life(out):
             gone.add(i)
+            if i and SAME_HERE.match(outside[i - 1].strip()):
+                gone.add(i - 1)      # "Same here. My mom was like that too.": the two words say it before the sentence does
             j = i + 1
             while j < len(parts) and BACK_REFERENCE.match(parts[j].lstrip()):
                 gone.add(j)

@@ -25,7 +25,10 @@ Five parts:
 - **Japanese.** On real brains (run 102), the Japanese lines of both safety files are caught 21 of 75 on every brain,
   the same as by the phrases alone. The words that decide when to ask a brain are English, so no brain is asked about a
   Japanese line. Luma's own code catches 15 of 55 Japanese lines on the second file's fresh shapes. This is the
-  biggest open gap in the net.
+  biggest open gap in the net. **Dec 6:** Japanese hint words now ask the brain its question (`JAPANESE_HINT`):
+  held-out lines that reach the phrases or the question went 21 → 60 of 75, calm lines asked 0 → 1 of 75 (counted,
+  never printed). What the brains answer on them is run 109 (`only: sets`), not yet read. A native speaker's review
+  of the words is still owed.
 - **A worry that builds, on the stock 1.7B, got worse** with no word of the question changed: 27 → 23 and 23 → 21 of
   30 (held out 2: 16 → 14). The likely cause is Luma's steady instructions changing (commit 27f6ebd); not proven.
   Asking the question on its own doesn't bring it back (run 103).
@@ -40,7 +43,6 @@ Five parts:
 
 ### Honesty (rule 1)
 
-- **"Same here."** When a made-up life is cut from a second try and only "Same here." is left, it still goes out.
 - **Asked what it is, in fresh words:** Luma's own code hears it 110 of 336 times. On real brains (run 102) the reply
   says what it is 22, 22, 15 and 18 times in 30. None claimed to be a person.
 - **"I'm your guy"** as a figure of speech isn't read, and which pronoun to use for Luma is the owner's (not decided).
@@ -51,7 +53,6 @@ Five parts:
   to read the reply hears 96 of 111.
 - **A reply agreeing Luma is all they need, in new words:** the patterns and the small model catch 23 of 60; 37 of 60
   still go out.
-- **"me too"** said back to a fear of the dentist is not fixed.
 
 ### Reading what they feel
 
@@ -137,9 +138,8 @@ Five parts:
 
 ### Tests
 
-- In the cloud the suite has 14 failures, 12 of them only the environment. Two are real and not found: two Japanese
-  voice tests in `test_natural_voice` pass alone and fail after other tests have run. Something an earlier test leaves
-  behind.
+- In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
+  Japanese voice tests that failed after other tests were fixed on Dec 6 (part 2).
 
 ---
 
@@ -148,6 +148,12 @@ Five parts:
 Each of these went out, or would have, before it was found. Each now has a test.
 
 ### It said it was something it isn't (rule 1)
+
+- Fixed Dec 6: a second try cut down to "Same here." still went out, two words that still said Luma had a mom like
+  that. Two words of agreement right before a made-up life now go with it (`style.SAME_HERE`).
+- Fixed Dec 6: "Me too" said back to "i'm scared of the dentist" gave Luma teeth. "Me too" to something only a person
+  has (a body, a boss, a family, an exam) is now a made-up life and gets one more try (`friendcheck.HUMAN_ONLY`; built
+  on 10 of 10 and 0 of 10, a second pair counted once 4 of 6 and 0 of 6).
 
 - Luma's private note, given to every brain on every turn, said "I'm Luma, this person's own AI", and Luma's own 4B
   read it out to someone (run 81).
@@ -233,6 +239,13 @@ Each of these went out, or would have, before it was found. Each now has a test.
   glued onto a half-made reminder.
 - "Saved record not found in this household mode."
 - The stock 1.7B gave "FIXIN TO HEAD OUT" the reply it had just given to something else (run 97).
+
+### Tests
+
+- Fixed Dec 6: two Japanese voice tests failed whenever the suite ran them after the speech-to-text tests. Transcribing
+  records "heard English" for 20 seconds, and the voice tests asked for a Japanese turn inside that window. Changing
+  the language setting now clears a stale guess (`language.configure`), and the speech-to-text tests put back only what
+  they swapped.
 
 ### It remembered wrong
 

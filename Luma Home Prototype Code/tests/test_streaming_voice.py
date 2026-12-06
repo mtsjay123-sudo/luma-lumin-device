@@ -112,7 +112,11 @@ class TtsStreamTests(unittest.TestCase):
         try:
             import sounddevice  # noqa: F401
         except OSError:
-            sys.modules["sounddevice"] = types.SimpleNamespace()  # no audio hardware here
+            # No audio hardware here. A stand-in only for this test: left in sys.modules it broke two Japanese voice tests
+            # that ran later (`namespace() does not have the attribute 'query_devices'`, Dec 6).
+            stand_in = patch.dict(sys.modules, {"sounddevice": types.SimpleNamespace()})
+            stand_in.start()
+            self.addCleanup(stand_in.stop)
         import numpy as np
         from luma.audio import io, tts
         played, second_ready = [], threading.Event()

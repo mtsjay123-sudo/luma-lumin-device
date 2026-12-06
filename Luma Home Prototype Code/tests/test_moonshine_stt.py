@@ -53,16 +53,33 @@ class MoonshineTests(unittest.TestCase):
         moon.get_model_for_language = lambda lang, arch: (f"/models/{arch}", arch)
         transcriber = types.ModuleType("moonshine_voice.transcriber")
         transcriber.Transcriber = FakeTranscriber
-        self.modules = mock.patch.dict(sys.modules, {"faster_whisper": whisper, "moonshine_voice": moon, "moonshine_voice.transcriber": transcriber})
-        self.modules.start()
+        # Only these keys are swapped and put back. patch.dict over the whole of sys.modules also deleted, on the way out,
+        # every module first imported while it was on (luma.agent.language among them), so a later test got a second copy
+        # of it and two Japanese voice tests failed after this one (found Dec 6; they passed alone).
+        fakes = {"faster_whisper": whisper, "moonshine_voice": moon, "moonshine_voice.transcriber": transcriber}
+        import luma.audio
+        self.saved = {k: sys.modules.get(k) for k in [*fakes, "luma.audio.stt"]}
+        self.saved_attr = getattr(luma.audio, "stt", None)
+        sys.modules.update(fakes)
         sys.modules.pop("luma.audio.stt", None)
         self.stt = importlib.import_module("luma.audio.stt")
         FakeTranscriber.calls.clear()
         FakeTranscriber.fail = False
 
     def tearDown(self):
-        sys.modules.pop("luma.audio.stt", None)
-        self.modules.stop()
+        import luma.audio
+        from luma.agent import language
+        language.configure("en")    # transcribing says "heard English" for 20 seconds; it isn't the next test's
+        for key, module in self.saved.items():
+            if module is None:
+                sys.modules.pop(key, None)
+            else:
+                sys.modules[key] = module
+        if self.saved_attr is None:
+            if hasattr(luma.audio, "stt"):
+                delattr(luma.audio, "stt")
+        else:
+            luma.audio.stt = self.saved_attr
 
     def test_whisper_by_default(self):
         with mock.patch.dict(os.environ, {"LUMA_STT_ENGINE": ""}):
