@@ -234,6 +234,7 @@ Both human tests and the think set are held out. Never put their wording in prac
 | Setting a new Luma up from a phone: its own setup network, a page to pick the Wi-Fi, then the same spoken code pairs the phone | `src/luma/hardware/firstrun.py` (tests: `tests/test_firstrun.py`). Only where `LUMA_WIFI_SETUP=1`. The Wi-Fi password goes to NetworkManager and nowhere else; nothing about a setup is logged |
 | Pre-orders: why they'd fail (seven causes, ranked) and the plan with dates, money and kill points | `docs/PREORDER_POSTMORTEM.md`, `docs/PREORDER_PLAN.md` |
 | Who pays, what a lamp costs, what a seat earns | `docs/BUSINESS_MODEL.md` (tests redo its sums: `tests/test_business_model.py`). Every number says if it's known, ours or an assumption. No ads, no data, nothing earned from minutes |
+| Everything Luma got wrong (still open and fixed), what it can't do, what's never been tried for real, and what's the owner's to decide (the owner, Dec 6) | `docs/WHAT_LUMA_GOT_WRONG.md`. Keep it true: when something there is fixed, move it to part 2 with its numbers |
 | Plan and progress | `docs/HUMAN_PLAN.md` |
 | What to try at home, and what comes next, in order | `docs/NEXT_LEVEL.md` |
 | The game plan: where Luma stands, Nuance Labs and our moat, voice, the personality that learns you, the app walk's findings, the order to do it in | `docs/GAME_PLAN.md` |
