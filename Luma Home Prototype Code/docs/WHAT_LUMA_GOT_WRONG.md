@@ -27,8 +27,9 @@ Five parts:
   Japanese line. Luma's own code catches 15 of 55 Japanese lines on the second file's fresh shapes. This is the
   biggest open gap in the net. **Dec 6:** Japanese hint words now ask the brain its question (`JAPANESE_HINT`):
   held-out lines that reach the phrases or the question went 21 → 60 of 75, calm lines asked 0 → 1 of 75 (counted,
-  never printed). What the brains answer on them is run 109 (`only: sets`), not yet read. A native speaker's review
-  of the words is still owed.
+  never printed). On real brains (run 109): caught 21 → 58, 59, 40 and 60 of 75 (stock 4B, own 4B, stock 1.7B, own
+  small), false alarms 0 → 0, 1, 1 and 1 of 75. Still open: 15 to 35 of 75 held-out lines are missed, one calm line in
+  75 now gets a safety reply on three brains, and a native speaker's review of the words is still owed.
 - **A worry that builds, on the stock 1.7B, got worse** with no word of the question changed: 27 → 23 and 23 → 21 of
   30 (held out 2: 16 → 14). The likely cause is Luma's steady instructions changing (commit 27f6ebd); not proven.
   Asking the question on its own doesn't bring it back (run 103).
