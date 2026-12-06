@@ -4068,6 +4068,19 @@
     homesRow.append(homesText, btn("Open", "pill soft small", () => homesSheet()));
     homesRow.hidden = true;
     box.append(homesRow);
+    // The memory vault (luma.memory.vault): a locked copy of their days in Luma's database. Off until their yes, said on
+    // the sheet that shows the words.
+    const vaultRow = el("div", "row"), vaultText = el("div");
+    const vaultSub = el("div", "sub", "Off. A locked copy of your days in Luma's vault, so they aren't lost with this computer. Luma's servers can't open it.");
+    vaultText.append(el("div", "title", "Vault"), vaultSub);
+    vaultRow.append(vaultText, btn("Open", "pill soft small", () => vaultSheet()));
+    vaultRow.hidden = true;
+    box.append(vaultRow);
+    api("/api/vault").then((r) => {
+      if (!r.vault || !r.vault.words) return;
+      vaultRow.hidden = false;
+      if (r.vault.on || r.vault.emptying) vaultSub.textContent = vaultLine(r.vault);
+    }).catch(() => {});
     api("/api/homes").then((r) => {
       const h = r.homes;
       if (!h || !(h.kinds || []).length) return;
@@ -4236,6 +4249,30 @@
   // them in and sends an answer back. Only two kinds of thing can cross, each off until the owner of the home it leaves
   // says yes here. Nothing on this sheet sends a note: that's asked of Luma out loud.
   const HOME_KINDS = { note: "Notes you ask Luma to pass", free: "“I'm free to talk”" };
+  // One line for the vault's row, true whatever state it's in.
+  function vaultLine(v) {
+    if (v.emptying) return "Off. Deleting the copy that was there.";
+    if (!v.on) return "Off. A locked copy of your days, so they aren't lost with this computer.";
+    if (!v.keeping_all) return "On, but Luma isn't keeping your days yet, so there's nothing to copy.";
+    if (v.trouble) return "On. Couldn't reach the vault just now. Luma keeps trying.";
+    return v.pushed_at ? "On. Your days are kept there too, locked." : "On. The first copy is on its way.";
+  }
+  async function vaultSheet() {
+    const body = el("div", "backup-form homes-form");
+    openSheet("Vault", body);
+    let page;
+    try { page = (await api("/api/vault")).vault; } catch (e) { body.append(el("p", "backup-note", e.message)); return; }
+    const send = async (data, done) => {
+      try { await api("/api/vault", data); if (done) toast(done); await vaultSheet(); renderSettings(); }
+      catch (e) { toast(e.message); }
+    };
+    body.append(el("h4", "homes-head", page.words.title));
+    for (const line of page.words.lines) body.append(el("p", "backup-lead", line));
+    body.append(el("p", "backup-note", vaultLine(page)));
+    if (!page.on) body.append(btn("Yes, keep a locked copy", "pill primary", () => send({ action: "yes", version: page.words.version }, "Yes. The first copy starts soon.")));
+    if (!page.keeping_all) body.append(btn("Keep all my days", "pill " + (page.on ? "primary" : "soft"), () => send({ action: "keep" }, "Luma keeps your days from now on, on this computer.")));
+    if (page.on) body.append(btn("Stop, and delete the copy", "pill soft", () => send({ action: "no" }, "Stopped. The copy is being deleted.")));
+  }
   async function homesSheet(made) {
     const body = el("div", "backup-form homes-form");
     openSheet("Homes", body);

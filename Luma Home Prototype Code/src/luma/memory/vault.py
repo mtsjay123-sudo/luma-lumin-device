@@ -159,7 +159,8 @@ def view(agent):
     from luma.agent import runtime
     return {"on": on(agent), "words": WORDS, "pushed_at": agent.store.setting(KEY + ":pushed"),
             "records": len(agent.store.names(KINDS)), "keeping": timeline.stats(agent.store)["moments"],
-            "keeping_all": agent.store.setting("diary_days", 0) == runtime.FOREVER, "emptying": owed(agent)}
+            "keeping_all": agent.store.setting("diary_days", 0) == runtime.FOREVER, "emptying": owed(agent),
+            "trouble": bool(getattr(agent, "_vault_trouble", False)) and (on(agent) or owed(agent))}
 
 
 def push(agent, carrier, most=200):

@@ -157,15 +157,15 @@ class Home(unittest.TestCase):
         self.agent.cloud = Cloud()
         self.agent.set_presence("diary_days", FOREVER)
         self.say("a day worth keeping")
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(asked, [])                                        # no yes: the relay isn't asked for anything
         vault.say_yes(self.agent)
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(asked, ["vault"])
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(asked, ["vault"])                                 # once an hour
         self.now[0] += 3601
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(len(asked), 2)
 
     def test_what_the_apps_are_told(self):
@@ -203,17 +203,79 @@ class Home(unittest.TestCase):
         self.assertFalse(vault.on(self.agent))
         self.say("and another")
         self.assertEqual(vault.push(self.agent, self.box)["sent"], 0)                   # nothing goes from that moment
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(len(self.box.boxes[vault.box(self.store)]), 2)                 # still away: still owed
         self.agent.cloud.up = True
         self.now[0] += 3601
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(self.box.boxes[vault.box(self.store)], {})                     # back: emptied
         self.assertFalse(vault.view(self.agent)["emptying"])
         self.now[0] += 3601
         before = len(asked)
-        self.agent._vault_round()
+        self.agent._vault_round(wait=True)
         self.assertEqual(len(asked), before)                                            # and then nobody is asked again
+
+    def test_a_luma_that_never_spoke_to_luma_cloud_gets_its_credential_on_the_yes_and_not_before(self):
+        asked = []
+
+        class Cloud:
+            signed = False
+
+            def connected(self_inner):
+                return self_inner.signed
+
+            def register(self_inner, name):
+                asked.append("register")
+                self_inner.signed = True
+
+            def vault(self_inner):
+                asked.append("vault")
+                return self.box
+        self.agent.cloud = Cloud()
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say("a day worth keeping")
+        self.agent._vault_round(wait=True)
+        self.assertEqual(asked, [])                                        # no yes: not even a credential is asked for
+        vault.say_yes(self.agent)
+        self.agent._vault_round(wait=True)
+        self.assertEqual(asked, ["register", "vault"])
+        self.assertEqual(len(self.box.boxes[vault.box(self.store)]), 2)
+        self.assertFalse(vault.view(self.agent)["trouble"])
+
+    def test_a_first_copy_goes_a_part_at_a_time_and_the_rest_soon_not_in_an_hour(self):
+        class Cloud:
+            def connected(self_inner):
+                return True
+
+            def vault(self_inner):
+                return self.box
+        self.agent.cloud = Cloud()
+        self.agent.set_presence("diary_days", FOREVER)
+        for back in range(1, 261):                                         # 260 days: with their months, more than one round holds
+            timeline.add(self.store, T0 - back * 86400, f"day {back} and what happened in it", "Okay.", "room", Z)
+        vault.say_yes(self.agent)
+        self.agent._vault_round(wait=True)
+        first = len(self.box.boxes[vault.box(self.store)])
+        self.assertEqual(first, 200)
+        self.now[0] += 301
+        self.agent._vault_round(wait=True)                                 # five minutes on, not an hour
+        self.assertEqual(len(self.box.boxes[vault.box(self.store)]), len(self.store.names(vault.KINDS)))
+
+    def test_the_vault_out_of_reach_is_said_plainly_and_nothing_is_lost(self):
+        class Cloud:
+            def connected(self_inner):
+                return True
+
+            def vault(self_inner):
+                raise OSError("no route")
+        self.agent.cloud = Cloud()
+        self.agent.set_presence("diary_days", FOREVER)
+        self.say("a day worth keeping")
+        self.assertFalse(vault.view(self.agent)["trouble"])
+        vault.say_yes(self.agent)
+        self.agent._vault_round(wait=True)
+        self.assertTrue(vault.view(self.agent)["trouble"])
+        self.assertEqual(timeline.stats(self.store)["moments"], 1)
 
     def test_a_carrier_that_fails_leaves_the_emptying_owed(self):
         class Broken(vault.Vault):
@@ -252,6 +314,14 @@ class FromTheApps(unittest.TestCase):
         root = Path(self.temp.name)
         self.store = Store(root / "s.db", root / "k")
         self.agent = Agent(store=self.store, use_model=False)
+        outer = self
+        self.reached = []
+
+        def register(name="Luma"):   # a yes starts a round on the server's own clock: it must never reach the real relay from a test
+            outer.reached.append("register")
+            raise OSError("not from a test")
+        self.agent.cloud.connected = lambda: False
+        self.agent.cloud.register = register
         server = make_server(self.agent, 0)
         self.ctx = server.control_context
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -286,6 +356,17 @@ class FromTheApps(unittest.TestCase):
         self.assertEqual((status, shown["vault"]["on"]), (200, False))
         self.assertTrue(shown["vault"]["emptying"])            # not signed in to the relay here: the emptying is owed
         self.assertNotEqual(self.call({"action": "anything else"})[0], 200)
+
+    def test_keeping_their_days_can_be_switched_on_from_the_sheet_and_the_row_is_told_no_more_than_it_needs(self):
+        from luma.control import today
+        self.assertEqual(today._vault(self.agent), {"on": False, "keeping_all": False, "emptying": False, "trouble": False, "pushed_at": None})
+        status, shown = self.call({"action": "keep"})
+        self.assertEqual((status, shown["vault"]["keeping_all"]), (200, True))
+        self.assertEqual(self.store.setting("diary_days", 0), FOREVER)
+        self.assertFalse(shown["vault"]["on"])                               # keeping at home is not a yes to the vault
+        self.assertEqual(self.reached, [])
+        self.agent.set_mode("kids")
+        self.assertIsNone(today._vault(self.agent))
 
     def test_a_stranger_and_kids_mode_get_nothing(self):
         self.assertNotEqual(self.call(owner=False)[0], 200)

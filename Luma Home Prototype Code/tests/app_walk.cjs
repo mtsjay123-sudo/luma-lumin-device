@@ -177,6 +177,17 @@ async function skipFirstRun(p) {
         // the browser puts the page back after a reload, which isn't the same place twice.
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
       } else add(where, "no Homes row on the phone", "");
+      // The vault: off as Luma comes. Its sheet shows the words a yes is said to, and nothing is switched on from here.
+      const vault = await p.$("#vault");
+      if (vault && await vault.isVisible()) {
+        await vault.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "#vault")); await p.waitForTimeout(400);
+        const words = await p.evaluate(() => document.getElementById("sheet-body").innerText);
+        if (!/can't open them/.test(words) || !/Taking it back/.test(words) || !/Yes, keep a locked copy/.test(words) || !/Keep all my days/.test(words))
+          add(where, "the Vault sheet doesn't show its words, or has no yes", words.slice(0, 200));
+        await layout(p, `${where} vault`, true);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
+      } else add(where, "no Vault row on the phone", "");
       // Day one already knows you: opened from a link that carries what they answered when they ordered. The card
       // shows Luma's question and their own words; "no" throws them away, so the next screen is as it was.
       const told = Buffer.from(JSON.stringify({ name: "Sam", back_home: "my grandmother in Sendai", drink: "tea", show: "The Great British Bake Off",
@@ -247,6 +258,16 @@ async function skipFirstRun(p) {
         await layout(p, `${where} homes`, false);
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
       } else add(where, "no Homes row in Settings", "");
+      // The vault: the row in Settings and its sheet, as Luma comes (off). Nothing is switched on from here.
+      const vaultRow = p.locator("#settings .row", { hasText: "Vault" });
+      if (await vaultRow.count()) {
+        await vaultRow.first().scrollIntoViewIfNeeded().catch(() => {});
+        await vaultRow.first().locator("button").click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Vault")); await p.waitForTimeout(500);
+        const text = await p.evaluate(() => document.getElementById("sheet-body")?.innerText || "");
+        if (!/can't open them/.test(text) || !/Taking it back/.test(text) || !/Yes, keep a locked copy/.test(text)) add(where, "the Vault sheet doesn't show its words, or has no yes", text.slice(0, 200));
+        await layout(p, `${where} vault`, false);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+      } else add(where, "no Vault row in Settings", "");
       await ctx.close();
     }
   }

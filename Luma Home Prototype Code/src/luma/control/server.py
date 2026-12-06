@@ -569,7 +569,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 # The memory vault (luma.memory.vault): the yes screen's words, whether the yes is on record, and counts.
                 # Never a key, a record's name or anything that was said.
                 from luma.memory import vault
-                if agent.mode=='kids': return self.send({'vault':{'on':False,'words':vault.WORDS,'records':0,'keeping':0,'keeping_all':False,'emptying':False,'pushed_at':None}})
+                if agent.mode=='kids': return self.send({'vault':{'on':False,'words':vault.WORDS,'records':0,'keeping':0,'keeping_all':False,'emptying':False,'trouble':False,'pushed_at':None}})
                 return self.send({'vault':vault.view(agent)})
             if path=='/api/yes':
                 # What Luma may do without asking, the sign-ins it holds (never a password), and what's waiting for a confirm.
@@ -1034,6 +1034,12 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         if act=='yes':
                             if type(data.get('version')) is not int: raise ValueError('Read the words first.')
                             vault.say_yes(agent,data['version'])
+                            agent._vault_at=0.0   # the first copy starts on the next tick, not in an hour
+                        elif act=='keep':
+                            # There's nothing to put in the vault until Luma keeps their days. Switched on from here (the
+                            # phone is the only app a lamp has); switching it off deletes them, and stays where it was.
+                            from luma.agent.runtime import FOREVER
+                            agent.set_presence('diary_days',FOREVER)
                         elif act=='no':
                             carrier=None
                             try:

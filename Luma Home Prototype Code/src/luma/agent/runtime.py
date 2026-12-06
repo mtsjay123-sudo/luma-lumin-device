@@ -4987,21 +4987,35 @@ class Agent:
         except Exception:
             pass   # the relay being away is never a turn that fails; the envelopes wait
 
-    def _vault_round(self):
-        """The memory vault (luma.memory.vault): once an hour, the days that are new or changed go to this home's box,
-        locked, and what was forgotten at home is deleted there. Only with the person's yes on record, the timeline being
-        kept, and this Luma signed in to the relay; as Luma comes, none of those is true and nothing is asked of anyone."""
+    def _vault_round(self, wait=False):
+        """The memory vault (luma.memory.vault): the days that are new or changed go to this home's box, locked, and what
+        was forgotten at home is deleted there. Only with the person's yes on record; as Luma comes there's no yes and
+        nothing is asked of anyone. Once an hour, and every five minutes while days are still waiting to go (a long life
+        goes a couple of hundred records at a time). In a thread of its own: a first copy can take minutes, and an alarm
+        mustn't wait for it. A Luma that has never spoken to Luma Cloud gets its credential here, on the strength of the
+        yes: a device name is all that's sent for it."""
         from luma.memory import vault
         on, owed = vault.on(self), vault.owed(self)
-        if not (on or owed) or self.clock() - getattr(self, "_vault_at", 0.0) < 3600:
+        gap = 300 if getattr(self, "_vault_left", 0) else 3600
+        running = getattr(self, "_vault_thread", None)
+        if not (on or owed) or self.clock() - getattr(self, "_vault_at", 0.0) < gap or (running and running.is_alive()):
             return
         self._vault_at = self.clock()
-        try:
-            if self.cloud.connected():
-                if on: vault.push(self, self.cloud.vault())
-                else: vault.finish(self, self.cloud.vault())   # the yes was taken back while the relay was away
-        except Exception:
-            pass   # the relay being away is never a turn that fails; the days go next time
+
+        def run():
+            try:
+                if not self.cloud.connected():
+                    self.cloud.register("Luma")
+                box = self.cloud.vault()
+                if on: self._vault_left = vault.push(self, box).get("left", 0)
+                else: vault.finish(self, box)   # the yes was taken back while the relay was away
+                self._vault_trouble = False
+            except Exception:
+                self._vault_trouble = True   # the relay being away is never a turn that fails; the days go next time
+        self._vault_thread = threading.Thread(target=run, name="luma-vault", daemon=True)
+        self._vault_thread.start()
+        if wait:
+            self._vault_thread.join()
 
     def tick(self):
         """What Luma starts on its own. While the room is locked (luma.agent.who) a timer and an alarm still ring; what a

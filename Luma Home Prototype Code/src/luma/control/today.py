@@ -145,7 +145,7 @@ def device(agent):
     except Exception:
         whose = None
     return {"storage": storage(agent), "mic": "off" if agent.muted else "on", "speaking": bool(agent.speaking), "busy": bool(agent.busy),
-            "napping_until": napping, "naps": naps, "who": whose, "yes": _yes(agent), "homes": _homes(agent),
+            "napping_until": napping, "naps": naps, "who": whose, "yes": _yes(agent), "homes": _homes(agent), "vault": _vault(agent),
             "brain": thinking, "plus": plus, "computer": {"paired": bool(peers), "here": bool(host and host.connected()), "name": (peers[0].get("name") if peers else None),
                          "recent": host.recent(3) if host else []},
             "device": {"name": (paired or {}).get("name")} if paired else None}
@@ -211,6 +211,19 @@ def _yes(agent):
             return None
         seen = yeses.view(agent)
         return {"waiting": seen["waiting"], "standing": len(seen["standing"]), "signins": len(seen["signins"])}
+    except Exception:
+        return None
+
+
+def _vault(agent):
+    """The memory vault (luma.memory.vault), for the row in the apps: whether the yes is on record, whether days are being
+    kept at all, when a copy last went, and whether the last try failed. Never a key, a box or a day."""
+    try:
+        from luma.memory import vault
+        if agent.mode == "kids":
+            return None
+        seen = vault.view(agent)
+        return {key: seen[key] for key in ("on", "keeping_all", "emptying", "trouble", "pushed_at")}
     except Exception:
         return None
 

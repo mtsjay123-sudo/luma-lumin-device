@@ -350,6 +350,10 @@
         : (names.length ? `Linked with ${names.length === 1 ? names[0] : names.length + " homes"}.` : "On. No home linked yet.")
           + (hh.waiting ? ` ${hh.waiting} thing${hh.waiting === 1 ? " has" : "s have"} come in.` : "");
     }
+    // The memory vault (luma.memory.vault): a locked copy of their days in Luma's database. Off until their yes.
+    const vv = dev.vault;
+    $("vault-row").hidden = !vv;
+    if (vv) $("vault-sub").textContent = vaultLine(vv);
     $("brain").textContent = dev.brain || "Starting up";
     // Luma Plus's Super Intelligence, for someone who has it. From the phone it can be turned off, never on: the yes
     // screen (what leaves your home, where it goes, what's kept) is shown by Luma on the computer.
@@ -673,6 +677,47 @@
     box.append(words, copy);
     return box;
   }
+  // One line for the vault's row, true whatever state it's in.
+  function vaultLine(v) {
+    if (v.emptying) return "Off. Deleting the copy that was there.";
+    if (!v.on) return "Off. A locked copy of your days, so they aren't lost with this Luma.";
+    if (!v.keeping_all) return "On, but Luma isn't keeping your days yet, so there's nothing to copy.";
+    if (v.trouble) return "On. Couldn't reach the vault just now. Luma keeps trying.";
+    return v.pushed_at ? "On. Your days are kept there too, locked." : "On. The first copy is on its way.";
+  }
+  async function openVault() {
+    const wrap = el("div", "lock");
+    openSheet("Vault", wrap);
+    let page;
+    try { page = (await api("/api/vault")).vault; } catch (e) { wrap.append(el("p", "hint", e.message)); return; }
+    const send = async (body, done) => {
+      try { await api("/api/vault", body); if (done) toast(done); openVault(); refresh(); }
+      catch (e) { toast(e.message); }
+    };
+    wrap.append(el("h4", null, page.words.title));
+    for (const line of page.words.lines) wrap.append(el("p", "hint", line));
+    wrap.append(el("p", "hint vault-state", vaultLine(page)));
+    const actions = el("div", "actions");
+    if (!page.on) {
+      const yes = el("button", "pill primary", "Yes, keep a locked copy");
+      yes.type = "button";
+      yes.addEventListener("click", () => send({ action: "yes", version: page.words.version }, "Yes. The first copy starts soon."), { once: true });
+      actions.append(yes);
+    }
+    if (!page.keeping_all) {
+      const keep = el("button", "pill" + (page.on ? " primary" : ""), "Keep all my days");
+      keep.type = "button";
+      keep.addEventListener("click", () => send({ action: "keep" }, "Luma keeps your days from now on, on this device."), { once: true });
+      actions.append(keep);
+    }
+    if (page.on) {
+      const stop = el("button", "pill danger", "Stop, and delete the copy");
+      stop.type = "button";
+      stop.addEventListener("click", () => send({ action: "no" }, "Stopped. The copy is being deleted."), { once: true });
+      actions.append(stop);
+    }
+    wrap.append(actions);
+  }
   async function openHomes(made) {
     const wrap = el("div", "lock");
     openSheet("Homes", wrap);
@@ -894,6 +939,7 @@
   $("lock").addEventListener("click", openLock);
   $("yes").addEventListener("click", openYes);
   $("homes").addEventListener("click", () => openHomes());
+  $("vault").addEventListener("click", () => openVault());
   $("yes-confirm").addEventListener("click", async () => {
     try { const r = await api("/api/yes", { action: "confirm", id: $("yes-card").dataset.id }); toast((r.done && r.done.text) || "Done."); refresh(); }
     catch (e) { toast(e.message); refresh(); }
