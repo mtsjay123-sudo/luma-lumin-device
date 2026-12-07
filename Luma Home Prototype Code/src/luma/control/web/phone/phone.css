@@ -188,6 +188,11 @@ main > .panel:first-of-type { margin-top: 2px; }
 .bar i.other { background: color-mix(in srgb, var(--ink) 45%, transparent); }
 .legend { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
 .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.fold > summary { cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .chev { width: 10px; height: 10px; flex: none; margin-right: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); opacity: .5; transition: transform .2s; }
+.fold[open] > summary .chev { transform: rotate(-135deg); }
+.fold[open] > summary small { display: none; }
 .rows { margin-top: 18px; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 0; border-bottom: 1px solid var(--line); background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; width: 100%; }
 .row span { display: flex; flex-direction: column; }
@@ -235,7 +240,7 @@ main > .panel:first-of-type { margin-top: 2px; }
 .sheet .ask { margin-top: 14px; }
 .sheet .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
 .confirm { width: 100%; margin: 0 0 4px; color: var(--ink-2); }
-.pill { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-2); cursor: pointer; font-weight: 600; }
+.pill { min-height: 44px; padding: 0 20px; border-radius: 999px; white-space: nowrap; flex: none; border: 1px solid var(--line); background: var(--glass-2); cursor: pointer; font-weight: 600; }
 .pill.primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .pill.danger { color: var(--danger); }
 /* Day one already knows you: Luma's question, their own answers, and the two things they can say */

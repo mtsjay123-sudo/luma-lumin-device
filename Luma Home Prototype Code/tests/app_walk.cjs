@@ -38,7 +38,9 @@ async function layout(page, where, phone) {
 async function accessible(page, phone) {
   return page.evaluate((phone) => {
     const out = [], seen = new Set();
-    const shown = (el) => { const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && +st.opacity > 0.05 && el.offsetParent !== null && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+    // Inside a closed fold (<details>, the phone's More) nothing can be seen or reached; the walk opens it and checks it.
+    const folded = (el) => { const d = el.closest("details:not([open])"); return Boolean(d) && !el.closest("summary"); };
+    const shown = (el) => { const r = el.getBoundingClientRect(), st = getComputedStyle(el); return !folded(el) && r.width > 0 && r.height > 0 && st.visibility !== "hidden" && st.display !== "none" && +st.opacity > 0.05 && el.offsetParent !== null && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
     const say = (kind, text) => { const k = kind + "|" + text; if (!seen.has(k)) { seen.add(k); out.push({ kind, text: text.slice(0, 80) }); } };
     for (const el of document.querySelectorAll("button, a[href], input, select, textarea, [role=button], [role=switch]")) {
       if (!shown(el) || el.type === "hidden" || el.closest("[aria-hidden=true]")) continue;
@@ -159,6 +161,14 @@ async function skipFirstRun(p) {
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
         await p.waitForTimeout(250);
       }
+      // The home shows what's used every day; the rest is folded under More (Dec 6, ease of use). It's closed as the
+      // page comes, and opened here the way a person opens it, with a tap on More.
+      const shown = await p.evaluate(() => [...document.querySelectorAll("#device .rows > .row")].filter((r) => r.offsetParent).length);
+      if (shown > 2) add(where, "more than the everyday rows on the phone's home", String(shown));
+      const more = await p.$("#fold > summary");
+      if (more && !(await p.evaluate(() => document.getElementById("fold").open))) await more.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "More"));
+      else if (!more) add(where, "no More on the phone", "");
+      await p.waitForTimeout(250);
       // Homes (home to home): off as Luma comes. The sheet is opened, turned on so all of it is drawn, and turned off
       // again, so the next screen is as it was. No link is made.
       const homes = await p.$("#homes");
@@ -188,6 +198,7 @@ async function skipFirstRun(p) {
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
       } else add(where, "no Vault row on the phone", "");
+      await p.evaluate(() => { document.getElementById("fold").open = false; window.scrollTo(0, 0); }); await p.waitForTimeout(250);
       // Day one already knows you: opened from a link that carries what they answered when they ordered. The card
       // shows Luma's question and their own words; "no" throws them away, so the next screen is as it was.
       const told = Buffer.from(JSON.stringify({ name: "Sam", back_home: "my grandmother in Sendai", drink: "tea", show: "The Great British Bake Off",
