@@ -459,6 +459,23 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 except Exception as error:
                     page=f"<!doctype html><meta charset=utf-8><title>Not connected</title><body style='font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh'><div><h2>That didn't connect.</h2><p>{html.escape(str(error)[:200])}</p></div>"
                 return self.send(page.encode(),kind='text/html; charset=utf-8')
+            if path=='/house/back':
+                # Home Assistant's sign-in page sends the owner's browser back here with a one-time code (luma.agent.house).
+                # The state proves it's the sign-in Luma started from the app, so this page needs no pairing of its own.
+                q=parse_qs(urlsplit(self.path).query)
+                try:
+                    agent.house.ha_finish((q.get('state') or [''])[0],(q.get('code') or [''])[0])
+                    agent.enable('home_assistant',True)
+                    n=len(agent.house.usable())
+                    page=(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Connected</title>"
+                          f"<body style='font:17px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;margin:0 24px;text-align:center'><div>"
+                          f"<h2>Your home is connected.</h2><p>Luma found {n} thing{'' if n==1 else 's'} it can use. That's it: it stays connected.</p>"
+                          f"<p>Close this and go back to Luma.</p></div>")
+                except Exception as error:
+                    page=(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Not connected</title>"
+                          f"<body style='font:17px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;margin:0 24px;text-align:center'><div>"
+                          f"<h2>That didn't connect.</h2><p>{html.escape(str(error)[:200])}</p></div>")
+                return self.send(page.encode(),kind='text/html; charset=utf-8')
             if path=='/api/session': return self.send({'viewer':'phone' if companion else 'owner', 'paired':self.authenticated(),
                                                       # which build of Luma is answering, so a newly installed app can replace an old one still running
                                                       'build':os.environ.get('LUMA_APP_BUILD',''), 'pid':os.getpid() if not companion else None})
@@ -565,6 +582,10 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 # Home to home (luma.agent.homes): whether it's on, the homes linked and what's waiting. Never a key.
                 from luma.agent import homes
                 return self.send({'homes':homes.view(agent) if agent.mode!='kids' else {'on':False,'homes':[],'waiting':[],'kinds':[]}})
+            if path=='/api/house':
+                # Your home (luma.agent.house): the hubs connected once and the devices found. Names and kinds only, never a pass.
+                if agent.mode=='kids': return self.send({'house':{}})
+                return self.send({'house':{**agent.house.view(),'on':agent.integration_on('home_assistant')}})
             if path=='/api/vault':
                 # The memory vault (luma.memory.vault): the yes screen's words, whether the yes is on record, and counts.
                 # Never a key, a record's name or anything that was said.
@@ -1024,6 +1045,46 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             else: raise ValueError('Choose what to change.')
                         except homes.Refused as refused: return self.send({'error':str(refused)},400)
                         result={'homes':homes.view(agent),**({'made':made} if made else {})}
+                    elif path=='/api/house':
+                        # Your home (luma.agent.house), set up once: Find looks on this Wi-Fi; Home Assistant is signed in to on
+                        # its own page (the browser comes back to /house/back) or with a pasted token; a Roku is added as found;
+                        # Hue waits for its button. Connecting turns Home on. Open is the owner's tap on the garage or a lock:
+                        # that tap is the yes. From the owner's computer or their paired phone; never in kids mode.
+                        if agent.mode=='kids': return self.send({'error':'Ask a grown-up to set up the house.'},403)
+                        from luma.agent.house import HouseError
+                        act=str(data.get('action',''))
+                        made={}
+                        try:
+                            if act=='find': made={'found':agent.house.find()}
+                            elif act=='ha_start':
+                                home=(ctx.phone_origin if companion and ctx.phone_origin else 'http://'+str(self.headers.get('Host','')))   # Luma, as this browser reaches it
+                                made={'go':agent.house.ha_start(data.get('where') or 'http://homeassistant.local:8123',home)}
+                            elif act=='ha_token': agent.house.ha_token(data.get('where'),data.get('token')); agent.enable('home_assistant',True)
+                            elif act=='roku': agent.house.roku_add(data.get('where')); agent.enable('home_assistant',True)
+                            elif act=='hue':
+                                made=agent.house.hue_pair(data.get('where'))
+                                if not made.get('waiting'): agent.enable('home_assistant',True)
+                                made={'waiting':made.get('waiting',False),'text':made.get('text','')}
+                            elif act=='refresh':
+                                hubs=agent.house.state()['hubs']
+                                if 'ha' in hubs: agent.house.ha_refresh_devices()
+                                if 'hue' in hubs: agent.house.hue_refresh_devices()
+                            elif act=='use': agent.house.use(str(data.get('id','')),data.get('on') is not False)
+                            elif act=='forget': agent.house.forget(str(data.get('hub','')))
+                            elif act in {'on','off'}: agent.enable('home_assistant',act=='on')
+                            elif act=='open':
+                                d=agent.house.device(str(data.get('id','')))
+                                if not d: raise HouseError("I'm not set up to use that one.")
+                                service='lock/unlock' if d['kind']=='lock' else 'cover/open_cover'
+                                made={'done':agent.athome.run_confirmed(service,[d['id']],d['name'])['text']}
+                            elif act=='close':
+                                d=agent.house.device(str(data.get('id','')))
+                                if not d: raise HouseError("I'm not set up to use that one.")
+                                service='lock/lock' if d['kind']=='lock' else 'cover/close_cover'
+                                made={'done':agent.athome._call(service,[d['id']],{},('Locked ' if d['kind']=='lock' else 'Closing ')+d['name']+'.',by="the owner's tap")['text']}
+                            else: raise ValueError('Choose what to change.')
+                        except HouseError as error: return self.send({'error':str(error)},400)
+                        result={'house':{**agent.house.view(),'on':agent.integration_on('home_assistant')},**made}
                     elif path=='/api/vault':
                         # The memory vault's yes (luma.memory.vault): said on the screen that shows its words, by the owner's
                         # computer or their paired phone, and it carries the version of the words it showed. Taken back the

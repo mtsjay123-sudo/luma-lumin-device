@@ -2,6 +2,7 @@
   "name": "luma-desktop",
   "productName": "Luma",
   "version": "0.2.0",
+  "lumaNeedsDevice": false,
   "description": "Luma on your computer: talk to it, watch it work, approve what goes out.",
   "main": "main.js",
   "private": true,

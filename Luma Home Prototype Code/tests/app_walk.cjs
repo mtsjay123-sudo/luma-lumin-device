@@ -163,8 +163,19 @@ async function skipFirstRun(p) {
       }
       // The home shows what's used every day; the rest is folded under More (Dec 6, ease of use). It's closed as the
       // page comes, and opened here the way a person opens it, with a tap on More.
+      // Microphone, Nap and Home (Dec 7: the house is everyday: the TV, the lights, the garage).
       const shown = await p.evaluate(() => [...document.querySelectorAll("#device .rows > .row")].filter((r) => r.offsetParent).length);
-      if (shown > 2) add(where, "more than the everyday rows on the phone's home", String(shown));
+      if (shown > 3) add(where, "more than the everyday rows on the phone's home", String(shown));
+      // Home: nothing connected as Luma comes. The sheet says it's once and has one button to find; Find isn't pressed here.
+      const house = await p.$("#house");
+      if (house && await house.isVisible()) {
+        await house.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "#house")); await p.waitForTimeout(400);
+        const said = await p.evaluate(() => document.getElementById("sheet-body").innerText);
+        if (!/Connect once and it stays connected/.test(said) || !/Find my devices/.test(said)) add(where, "the Home sheet doesn't say it's once, or has no Find", said.slice(0, 200));
+        await layout(p, `${where} home`, true);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
+      } else add(where, "no Home row on the phone", "");
       const more = await p.$("#fold > summary");
       if (more && !(await p.evaluate(() => document.getElementById("fold").open))) await more.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "More"));
       else if (!more) add(where, "no More on the phone", "");
@@ -259,6 +270,16 @@ async function skipFirstRun(p) {
         await layout(p, `${where} backup`, false);
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
       } else add(where, "no way to make a backup in Settings", "");
+      // Home (the house): the row in Settings and its sheet, nothing connected. Find isn't pressed here.
+      const houseRow = p.locator("#settings .row", { hasText: "Connect your TV" });
+      if (await houseRow.count()) {
+        await houseRow.first().scrollIntoViewIfNeeded().catch(() => {});
+        await houseRow.first().locator("button").click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Home")); await p.waitForTimeout(500);
+        const text = await p.evaluate(() => document.getElementById("sheet-body")?.innerText || "");
+        if (!/Connect once and it stays connected/.test(text) || !/Find my devices/.test(text)) add(where, "the Home sheet doesn't say it's once, or has no Find", text.slice(0, 200));
+        await layout(p, `${where} home`, false);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+      } else add(where, "no Home row in Settings", "");
       // Homes: the row in Settings and its sheet, as Luma comes (off). Nothing is switched on from here.
       const homesRow = p.locator("#settings .row", { hasText: "Homes" });
       if (await homesRow.count()) {

@@ -302,7 +302,7 @@ class House(Base):
     def setUp(self):
         super().setUp()
         self.env.update({"HOME_ASSISTANT_URL": "http://192.168.1.20:8123", "HOME_ASSISTANT_TOKEN": "t",
-                         "LUMA_ALLOWED_DEVICES": "light.living_room,light.bedroom_lamp,switch.kettle,climate.hallway,lock.front_door,scene.movie_night,cover.bedroom_blinds"})
+                         "LUMA_ALLOWED_DEVICES": "light.living_room,light.bedroom_lamp,switch.kettle,climate.hallway,lock.front_door,scene.movie_night,cover.bedroom_blinds,cover.garage_door"})
 
     def test_waits_for_the_switch(self):
         self.assertEqual(self.say("turn off the living room lights")["needs"], "home_assistant")
@@ -329,11 +329,38 @@ class House(Base):
         self.assertEqual(self.sent[-1][1].rsplit("/", 2)[-2:], ["cover", "close_cover"])
         self.assertIn("locked", self.say("is the front door locked")["text"])
 
-    def test_never_unlocks_or_opens_the_garage(self):
+    def test_never_unlocks_or_opens_the_garage_from_a_sentence_alone(self):
+        # The owner, Dec 7: "raise the garage door" when a friend comes over. Rule 5: with the owner's yes, Luma does it.
+        # The yes for opening is a tap on the paired phone; a sentence alone (anyone in the room, a TV) never opens one.
         self.switches.add("home_assistant")
-        for line in ["unlock the front door", "open the garage", "open the garage door", "unlock all the doors"]:
-            self.assertIn("don't unlock", self.say(line)["text"], line)
+        lines = ["unlock the front door", "open the garage", "open the garage door", "raise the garage door", "unlock all the doors", "open the front door"]
+        for line in lines:   # no paired phone to ask: the app's Open button is the way, and nothing is sent
+            said = self.say(line)["text"]
+            self.assertRegex(said, r"Tap (?:Open|Unlock) next to", line)
         self.assertEqual(self.sent, [])
+        asked = []
+        self.home.ask_phone = lambda what: asked.append(what) or {"id": "w%d" % len(asked)}
+        for line in lines:
+            out = self.say(line)
+            self.assertEqual(out.get("waiting"), "w%d" % len(asked), line)
+            self.assertIn("Tap Confirm on your phone", out["text"], line)
+        self.assertEqual(self.sent, [])                       # asking is all a sentence does
+        self.assertEqual({a["service"] for a in asked}, {"lock/unlock", "cover/open_cover"})
+        self.assertEqual(asked[1]["ids"], ["cover.garage_door"])
+        out = self.home.run_confirmed(asked[1]["service"], asked[1]["ids"], asked[1]["names"])   # the tap
+        self.assertEqual(out["text"], "Opening garage door.")
+        self.assertEqual(self.sent[-1][1].rsplit("/", 2)[-2:], ["cover", "open_cover"])
+        self.mode = "kids"
+        self.sent.clear()
+        self.assertIn("grown-up", self.say("open the garage")["text"])
+        self.assertIn("failed", self.home.run_confirmed("cover/open_cover", ["cover.garage_door"], "garage door"))
+        self.assertEqual(self.sent, [])
+
+    def test_closing_the_garage_and_locking_are_done_when_said(self):
+        self.switches.add("home_assistant")
+        self.assertEqual(self.say("close the garage")["text"], "Closing garage door.")
+        self.assertEqual(self.sent[-1][1].rsplit("/", 2)[-2:], ["cover", "close_cover"])
+        self.assertEqual(self.say("lock the front door")["text"], "Locked front door.")
 
     def test_only_listed_devices_and_never_a_far_away_plain_address(self):
         self.switches.add("home_assistant")

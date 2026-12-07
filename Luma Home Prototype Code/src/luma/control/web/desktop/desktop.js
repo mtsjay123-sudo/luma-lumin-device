@@ -4063,6 +4063,21 @@
     backRow.append(backText, btn("Back up", "pill soft small", () => backupSheet()));
     backRow.hidden = true;
     box.append(backRow);
+    // Your home (luma.agent.house): the TV, the lights, the thermostat, music and the garage, connected once from here.
+    const houseRow = el("div", "row"), houseText = el("div");
+    const houseSub = el("div", "sub", "Connect your TV, lights and thermostat. One time, and it stays connected.");
+    houseText.append(el("div", "title", "Home"), houseSub);
+    const houseBtn = btn("Set up", "pill soft small", () => houseSheet());
+    houseRow.append(houseText, houseBtn);
+    houseRow.hidden = true;
+    box.append(houseRow);
+    api("/api/house").then((r) => {
+      const h = r.house;
+      if (!h || !("hubs" in h)) return;      // kids mode gets no house at all
+      houseRow.hidden = false;
+      const n = h.devices.filter((d) => d.use).length;
+      if (h.hubs.length) { houseSub.textContent = `${n} thing${n === 1 ? "" : "s"} connected through ${h.hubs.map((x) => x.name).join(", ")}. Just say it.`; houseBtn.textContent = "Open"; }
+    }).catch(() => {});
     // Home to home (luma.agent.homes): this Luma linked with one other home by its two owners. Off until switched on
     // here; nothing in kids mode (the list of kinds comes back empty there).
     const homesRow = el("div", "row"), homesText = el("div");
@@ -4259,6 +4274,76 @@
     if (!v.keeping_all) return "On, but Luma isn't keeping your days yet, so there's nothing to copy.";
     if (v.trouble) return "On. Couldn't reach the vault just now. Luma keeps trying.";
     return v.pushed_at ? "On. Your days are kept there too, locked." : "On. The first copy is on its way.";
+  }
+  async function houseSheet(note) {
+    const body = el("div", "backup-form homes-form");
+    openSheet("Home", body);
+    let page;
+    try { page = (await api("/api/house")).house; } catch (e) { body.append(el("p", "backup-note", e.message)); return; }
+    const send = async (data, done) => {
+      try { const r = await api("/api/house", data); if (r.go) { window.open(r.go, "_blank"); toast("Sign in on Home Assistant's page, then come back."); return r; }
+        if (done || r.done) toast(r.done || done); await houseSheet(r.text || ""); renderSettings(); return r; }
+      catch (e) { toast(e.message); }
+    };
+    if (note) body.append(el("p", "backup-note", note));
+    body.append(el("p", "backup-lead", page.hubs.length
+      ? "Just say it: “turn on the TV”, “put on Netflix”, “set it to 70”, “play jazz in the kitchen”, “close the garage”. Opening the garage or a lock out loud asks you to confirm on your phone."
+      : "Connect once and it stays connected. Luma looks on your Wi-Fi for a Roku TV, Philips Hue lights and Home Assistant, which brings the thermostat, speakers, the garage and the rest."));
+    const doors = page.devices.filter((d) => d.opens && d.use);
+    if (doors.length) {
+      body.append(el("h4", "homes-head", "Doors"));
+      for (const d of doors) {
+        const row = el("div", "homes-line");
+        row.append(el("span", null, d.name), btn(d.kind === "lock" ? "Lock" : "Close", "pill soft small", () => send({ action: "close", id: d.id }, "Done.")),
+          btn(d.kind === "lock" ? "Unlock" : "Open", "pill primary small", () => send({ action: "open", id: d.id }, "Done.")));
+        body.append(row);
+      }
+    }
+    const things = page.devices.filter((d) => !d.opens);
+    if (things.length) {
+      body.append(el("h4", "homes-head", `What Luma can use (${things.filter((d) => d.use).length})`));
+      for (const d of things.slice(0, 80)) {
+        const row = el("div", "homes-line");
+        const b = btn(d.use ? "On" : "Off", "pill small " + (d.use ? "soft" : "ghost"), () => send({ action: "use", id: d.id, on: !d.use }));
+        b.setAttribute("aria-label", `${d.name}: Luma ${d.use ? "can" : "can't"} use it`);
+        row.append(el("span", null, `${d.name} · ${d.say}`), b);
+        body.append(row);
+      }
+    }
+    for (const h of page.hubs) {
+      const row = el("div", "homes-line");
+      row.append(el("span", null, `${h.name}${h.ok ? "" : " · not answering"}`), btn("Forget", "pill soft small", () => send({ action: "forget", hub: h.hub }, `${h.name} forgotten.`)));
+      body.append(row);
+    }
+    const found = el("div", "homes-found");
+    const find = btn(page.hubs.length ? "Find more" : "Find my devices", "pill primary", async () => {
+      find.disabled = true; find.textContent = "Looking…";
+      let r;
+      try { r = await api("/api/house", { action: "find" }); } catch (e) { toast(e.message); find.disabled = false; return; }
+      find.disabled = false; find.textContent = "Find again";
+      found.replaceChildren();
+      if (!r.found.length) found.append(el("p", "backup-note", "Nothing found on this Wi-Fi yet."));
+      for (const f of r.found) {
+        const row = el("div", "homes-line");
+        row.append(el("span", null, f.name), btn(f.hub === "ha" ? "Sign in" : f.hub === "hue" ? "Pair" : "Add", "pill primary small", async () => {
+          if (f.hub === "roku") return send({ action: "roku", where: f.where }, "Your TV is connected.");
+          if (f.hub === "ha") return send({ action: "ha_start", where: f.where });
+          for (let i = 0; i < 20; i++) {
+            const got = await send({ action: "hue", where: f.where });
+            if (!got || !got.waiting) { if (got) toast("Your lights are connected."); return; }
+            toast(got.text); await new Promise((ok) => setTimeout(ok, 3000));
+          }
+        }));
+        found.append(row);
+      }
+    });
+    body.append(find, found);
+    const where = el("input");
+    Object.assign(where, { type: "url", placeholder: "Home Assistant somewhere else: https://…", autocomplete: "off", spellcheck: false });
+    where.setAttribute("aria-label", "Home Assistant address");
+    const other = el("div", "homes-line");
+    other.append(where, btn("Sign in", "pill soft small", () => send({ action: "ha_start", where: where.value.trim() })));
+    body.append(other, el("p", "backup-note", "An older TV with no Wi-Fi: a small infrared remote (a Broadlink RM4 mini, about $25) added to Home Assistant makes it one of Luma's devices."));
   }
   async function vaultSheet() {
     const body = el("div", "backup-form homes-form");

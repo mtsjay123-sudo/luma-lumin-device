@@ -820,6 +820,11 @@ class Agent:
                              fetch=lambda *a, **k: self.providers.request(*a, **k), on=self.integration_on, env=self.providers.env,
                              mode=lambda: self.mode, memories=self.store.memories, audit=self._audit, hush=self.hush)
         self.athome.playing_elsewhere = lambda: bool(getattr(self, "now_playing", None))
+        from luma.agent.house import House
+        from luma.agent import yeses as _yeses
+        self.house = House(self.store, clock=self.clock)   # hubs connected once from the app (luma.agent.house)
+        self.athome.house = self.house
+        self.athome.ask_phone = lambda what: _yeses.wait_house(self, what)   # the garage and the locks: Confirm on the phone
         loudness.set_level(self.store.setting("volume", 8))
         from luma.agent.standing import Tasks
         self.standing = Tasks(self)   # tasks they set by voice; Helpers runs them
@@ -1156,6 +1161,10 @@ class Agent:
             asks.append(f"don't end with “{ends[1]}” again")
         return ("Your last two replies sounded the same: " + " and ".join(asks) + ". Say it your own way this time.") if asks else None
 
+    def _needs_device(self):
+        from luma.agent import needs_device
+        return bool(needs_device.blocked(self))
+
     def _has_device(self):
         """On a computer: a Luma device is paired with it (it can lend the device its brain)."""
         try:
@@ -1474,7 +1483,7 @@ class Agent:
         mac=MacMessages(env=env).readiness()
         sms_ready=all(env.get(k) for k in ["TWILIO_ACCOUNT_SID","TWILIO_AUTH_TOKEN","TWILIO_FROM_NUMBER"]) if self.message_route=="twilio" else mac["available"] if self.message_route.startswith("mac_") else self.cloud.signed_in() if self.message_route=="luma_number" else False
         from luma.config import LLAMA_MODEL_PATH
-        return {"voice_preferences":self.voice_preferences, "physical_privacy":self.device.privacy_state(), "daily_briefing_enabled":self.store.setting("daily_briefing_enabled",False), "daily_briefing_hour":self.store.setting("daily_briefing_hour",8), "busy":self.busy,"speaking":self.speaking,"barge_in":self.store.setting("barge_in",False),"model_name":LLAMA_MODEL_PATH.name, "message_route":self.message_route, "mac_messages_available":mac["available"], "texting":self.texting_status(), "profile": self.profile if self.mode!='kids' else {}, "time_zone":str(self.zone), "provider_ready":{"booking":bool(env.get("CAL_COM_API_KEY") and env.get("LUMA_CAL_EVENT_TYPES_JSON","{}")!='{}'), "web_search":bool(env.get("BRAVE_SEARCH_API_KEY")), "sms":sms_ready, "home_assistant":bool(env.get("HOME_ASSISTANT_URL") and env.get("HOME_ASSISTANT_TOKEN") and (env.get("LUMA_ALLOWED_LIGHTS") or env.get("LUMA_ALLOWED_DEVICES"))), "shopping":bool(env.get("INSTACART_API_KEY") or env.get("LUMA_MERCHANTS_JSON","{}")!='{}'), "groceries":bool(env.get("INSTACART_API_KEY")), "browser":self._browser_available(), "music":True}, "mode":self.mode, "microphone_muted":self.muted, "camera":"not connected", "memory":"encrypted local payloads; lexical retrieval", "conversation_storage":"RAM only", "integrations":{s:self.integration_on(s) for s in ["web_search","sms","home_assistant","shopping","booking","browser","mail","calendar","connectors","music"]}, "volume":self.store.setting("volume",8), "alarms":len([r for r in self.store.all("alarm", 200) if r.get("on")]), "quiet_hours":self.store.setting("quiet_hours",[23,7]), "hush_until":self.store.setting("hush_until",0), "napping_until":self._napping_until(), "naps":self.store.setting("naps",True) is not False, "model_enabled":self.use_model, "presence":self.presence_settings if self.mode != "kids" else {}, "think_first":self._extra_look("think_first"), "deep_mind":self._extra_look("deep_mind"), "deliberate":self._extra_look("deliberate"), "show_thoughts":self.store.setting("show_thoughts",False), "language":self.store.setting("language","en"), "thinking_out_loud":self.store.setting("thinking_out_loud",True), "brain_use_computer":self.store.setting("brain_use_computer",True), "thinks_on_computer":self._thinks_on_computer(), "is_device":self.link_host is not None, "lend_brain":self.store.setting("lend_brain",True), "has_device":self._has_device(), "tasks":len(self.store.all("task")), "routines":len(self.store.all("routine"))}
+        return {"voice_preferences":self.voice_preferences, "physical_privacy":self.device.privacy_state(), "daily_briefing_enabled":self.store.setting("daily_briefing_enabled",False), "daily_briefing_hour":self.store.setting("daily_briefing_hour",8), "busy":self.busy,"speaking":self.speaking,"barge_in":self.store.setting("barge_in",False),"model_name":LLAMA_MODEL_PATH.name, "message_route":self.message_route, "mac_messages_available":mac["available"], "texting":self.texting_status(), "profile": self.profile if self.mode!='kids' else {}, "time_zone":str(self.zone), "provider_ready":{"booking":bool(env.get("CAL_COM_API_KEY") and env.get("LUMA_CAL_EVENT_TYPES_JSON","{}")!='{}'), "web_search":bool(env.get("BRAVE_SEARCH_API_KEY")), "sms":sms_ready, "home_assistant":bool(env.get("HOME_ASSISTANT_URL") and env.get("HOME_ASSISTANT_TOKEN") and (env.get("LUMA_ALLOWED_LIGHTS") or env.get("LUMA_ALLOWED_DEVICES"))), "shopping":bool(env.get("INSTACART_API_KEY") or env.get("LUMA_MERCHANTS_JSON","{}")!='{}'), "groceries":bool(env.get("INSTACART_API_KEY")), "browser":self._browser_available(), "music":True}, "mode":self.mode, "microphone_muted":self.muted, "camera":"not connected", "memory":"encrypted local payloads; lexical retrieval", "conversation_storage":"RAM only", "integrations":{s:self.integration_on(s) for s in ["web_search","sms","home_assistant","shopping","booking","browser","mail","calendar","connectors","music"]}, "volume":self.store.setting("volume",8), "alarms":len([r for r in self.store.all("alarm", 200) if r.get("on")]), "quiet_hours":self.store.setting("quiet_hours",[23,7]), "hush_until":self.store.setting("hush_until",0), "napping_until":self._napping_until(), "naps":self.store.setting("naps",True) is not False, "model_enabled":self.use_model, "presence":self.presence_settings if self.mode != "kids" else {}, "think_first":self._extra_look("think_first"), "deep_mind":self._extra_look("deep_mind"), "deliberate":self._extra_look("deliberate"), "show_thoughts":self.store.setting("show_thoughts",False), "language":self.store.setting("language","en"), "thinking_out_loud":self.store.setting("thinking_out_loud",True), "brain_use_computer":self.store.setting("brain_use_computer",True), "thinks_on_computer":self._thinks_on_computer(), "is_device":self.link_host is not None, "needs_device":self._needs_device(), "lend_brain":self.store.setting("lend_brain",True), "has_device":self._has_device(), "tasks":len(self.store.all("task")), "routines":len(self.store.all("routine"))}
 
     def _check(self, name):
         spec = TOOLS[name]
@@ -5229,6 +5238,13 @@ class Agent:
         reject_payment_secrets(text)
         if thread not in self.threads:
             raise ValueError("That chat is gone. Start a new one.")
+        if channel != "task" and not agent_mode:
+            # The app is for a Luma at home (luma.agent.needs_device): on only in a public build, never in front of the safety net.
+            from luma.agent import needs_device, friendcheck as _fc
+            unpaired = needs_device.blocked(self)
+            if unpaired and not (CRISIS.search(text.lower()) or SPANISH_CRISIS.search(text.lower()) or JAPANESE_CRISIS.search(text.lower())
+                                 or _fc.at_risk(text) or _fc.worth_asking(text)):
+                return {"text": unpaired, "needs_device": True}
         from luma.agent import language
         language.for_turn(text)
         # The owner always comes first: a helper working in the background gives way.
@@ -6498,6 +6514,39 @@ class Agent:
     _DAY = r"(?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+(?:morning|afternoon|evening|night))?"
     SECOND_ASK = re.compile(_JOIN + r"(?=(?:remind me|don'?t let me forget|ping me|nudge me)\b)", re.I)
     SECOND_WHEN = re.compile(_JOIN + r"(?=(?:(?:at|in|by|around|on)\s+(?:an?\s+)?[\w:.]+(?:\s*(?:am|pm|a\.m\.|p\.m\.|minutes?|mins?|hours?|hrs?))?|" + _DAY + r")\s+to\s+\w+)", re.I)
+
+    def HELD_NONE(self):
+        """Nothing Luma asked is waiting on this very message (an answer to its question is never split into asks)."""
+        return not any(getattr(self, name, None) for name in self.HELD) and not getattr(self, "_yes_waiting", None)
+
+    def _several(self, parts, cancel_event):
+        """Each ask of a message with several in it, done in turn through Luma's own path (a fact kept, an alarm set, a
+        question answered), then said back as one numbered reply. What one part waits on (a yes, a confirm) still waits."""
+        from luma.agent import several
+        channel = getattr(self, "_turn_channel", None) or "local"
+        done = []
+        self._in_several = True
+        try:
+            for part in parts[:several.MOST]:
+                if cancel_event is not None and cancel_event.is_set():
+                    break
+                try:
+                    r = self._chat_turn(part, cancel_event=cancel_event, channel=channel)
+                except Exception as error:
+                    r = {"text": self.said_instead(error) or "I couldn't do that one. Say it again on its own?"}
+                done.append((part, r if isinstance(r, dict) else {"text": str(r)}))
+        finally:
+            self._in_several = False
+            self._turn_channel = channel
+        lines = [f"{i}. {(r.get('text') or r.get('summary') or 'Done.').strip()}" for i, (_, r) in enumerate(done, 1)]
+        if len(parts) > several.MOST:
+            lines.append(f"That's the first {several.MOST}. Say the rest again and I'll do those too.")
+        out = {"text": "\n".join(lines), "several": [{"said": p, "text": (r.get("text") or "")[:600]} for p, r in done]}
+        asked = [r for _, r in done if r.get("asked") or r.get("waiting")]
+        if asked:
+            out["asked"] = True
+            if asked[-1].get("waiting"): out["waiting"] = asked[-1]["waiting"]
+        return out
 
     def _two_reminders(self, text):
         """The reminders in one message, each as its own sentence, or None when there's one. A day said once holds for the next:
@@ -8156,6 +8205,8 @@ class Agent:
         self.last_noticed, self.last_planned, self.asked_about = [], [], None
         from luma.agent import faces, homes, yeses
         yeses.forget_all(self)   # every sign-in and every standing yes
+        try: self.house.forget_all()   # and the home hubs' passes: connecting again is one tap
+        except Exception: pass
         faces.forget(self)       # and anyone Luma knows by sight
         homes.forget_all(self)   # and every link to another home
         self.history.clear()   # this conversation too
@@ -8272,6 +8323,13 @@ class Agent:
             running_a_task = getattr(self, "_turn_channel", None) == "task"   # a task running never makes another task
             if woke is not None and nap.WAKE.match(self._said_raw or text):   # called out of a nap with nothing else said: "luma?", "wake up"
                 return {"text": nap.woke_line(woke), "section": "nap", "handy": True}
+            # Five or ten things in one message (luma.agent.several): each done in turn through this same path, after the
+            # safety net has read the whole message. Never anything the safety readers read, and never someone hurting.
+            if not running_a_task and not getattr(self, "_in_several", False) and self.HELD_NONE():
+                from luma.agent import several
+                parts = several.split(text)
+                if parts and not (friendcheck.at_risk(text) or friendcheck.worth_asking(text) or friendcheck.hurting(text)):
+                    return self._several(parts, cancel_event)
             # With the owner's yes, Luma does it (luma.agent.yeses): "you can always text my sister", "ask me before
             # you text my sister", and the yes said out loud before a password is typed. Their words only, never a task's.
             if not running_a_task:

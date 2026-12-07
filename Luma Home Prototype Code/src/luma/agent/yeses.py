@@ -423,6 +423,17 @@ def _type(agent, waiting, entry, by):
             "text": f"I've typed your password on {entry['host']}." + (f" Your name there is {entry['user']}." if entry.get("user") else "")}
 
 
+def wait_house(agent, what):
+    """Opening the garage or unlocking a door was asked out loud (luma.agent.athome): it waits for Confirm on the paired
+    phone, two minutes at most, used once. Never in kids mode."""
+    if agent.mode == "kids":
+        return None
+    row = _wait(agent, {"kind": "house", "site": what["names"], "service": what["service"], "ids": list(what["ids"]),
+                        "names": what["names"], "user": "", "step": "phone"})
+    row["expires"] = agent.clock() + 120    # a door: two minutes, not a sign-in's five
+    return row
+
+
 def confirm(agent, id, by="phone"):
     """The second step, from their phone. The first must already have happened."""
     waiting = next((w for w in _waiting(agent) if w["id"] == id), None)
@@ -431,6 +442,11 @@ def confirm(agent, id, by="phone"):
     if waiting["step"] != "phone":
         raise Refused("Say yes out loud first, then confirm here.")
     _waiting(agent).remove(waiting)
+    if waiting["kind"] == "house":   # the garage or a lock: the tap is the yes, for this very thing
+        if agent.mode == "kids":
+            raise Refused("Change this on your Luma, in adult mode.")
+        done = agent.athome.run_confirmed(waiting["service"], waiting["ids"], waiting["names"])
+        return {"state": "failed" if done.get("failed") else "succeeded", "section": "home", "text": done["text"]}
     entry = agent.store.get("signin", str(waiting.get("row") or ""))     # the very one the card showed, never "the first for that site"
     if not entry or entry.get("host") != waiting["site"]:
         raise Refused("That sign-in is gone, so there's nothing to type.")
@@ -487,4 +503,6 @@ def view(agent):
     return {"standing": [{"id": y["id"], "kind": y["kind"], "who": y.get("who") or y.get("site") or "", "site": y.get("site"), "words": y.get("words") or "",
                           "how": y.get("how") or "said", "at": y.get("at")} for y in state["standing"]],
             "signins": signins(agent),
-            "waiting": [{"id": w["id"], "kind": w["kind"], "site": w["site"], "user": w.get("user") or "", "step": w["step"], "expires": w["expires"]} for w in _waiting(agent)]}
+            "waiting": [{"id": w["id"], "kind": w["kind"], "site": w["site"], "user": w.get("user") or "", "step": w["step"], "expires": w["expires"],
+                         **({"opens": "unlock" if str(w.get("service", "")).startswith("lock/") else "open"} if w["kind"] == "house" else {})}
+                        for w in _waiting(agent)]}

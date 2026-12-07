@@ -8,10 +8,13 @@ What leaves the home, and only when the owner has turned it on:
 - Music from the radio: only what they asked to play ("jazz", "NHK") goes to a free radio directory
   (radio-browser.info), behind the music switch, which is off until they turn it on. Music in their own folder needs
   nothing from outside.
-- The lights and the rest of the house: only to their own Home Assistant, behind the home switch (off until they
-  turn it on), and only to the devices they listed. A plain spoken command from the owner is the yes for lights,
-  switches, fans, scenes, blinds and the thermostat. Doors are only ever locked and garages only ever closed by
-  voice: unlocking or opening one is never done from a sentence, by anyone.
+- The lights and the rest of the house: only to devices on their own network (a Roku TV, a Hue bridge) or their own
+  Home Assistant, behind the home switch (off until they turn it on). Connected once from the app (luma.agent.house),
+  every device found is Luma's to use unless the owner switched it off there; set up the older way, only the devices
+  listed. A plain spoken command from the owner is the yes for lights, switches, fans, the TV, speakers, scenes,
+  blinds and the thermostat. Doors are locked and garages closed when said. Opening the garage or unlocking a door is
+  the owner's yes (rule 5, Dec 7): asked out loud, Luma asks for Confirm on the paired phone and does it on the tap;
+  tapped in the app, the tap is the yes. Never from a sentence alone, never in kids mode.
 
 Nothing is bought or sent from here. In kids mode the alarms, lists, timers, stopwatch, sums, coin, dice, spelling
 and sleep sounds work; the radio, the house and do-not-disturb changes don't.
@@ -189,6 +192,17 @@ HOME_SCENE = re.compile(LEAD + r"(?:(?:turn on|activate|start|set|run|switch to)
 HOME_ASK = re.compile(LEAD + r"(?:is (?:the |my )?(?P<thing>[\w' ]{2,30}?) (?P<state>locked|unlocked|on|off|open|closed)|what(?:'s| is) (?:the )?(?:temperature|temp) (?:inside|in here|in the house|at home|upstairs|downstairs))" + END, re.I)
 HOME_WORDS = re.compile(r"\b(?:lights?|lamps?|fans?|plugs?|outlets?|switch(?:es)?|tv|television|heater|ac|a/c|air conditioner|thermostat|kettle|coffee maker|humidifier|"
                         r"purifier|diffuser|speaker|everything|led|leds|strip|bulbs?|porch|hallway|bedroom|kitchen|living room|bathroom|office|garage|closet)\b", re.I)
+
+# The TV, as its remote: "turn the tv up", "mute the tv", "pause the tv", "put on netflix", "open youtube on the tv".
+TV = r"(?:the |my )?(?:(?P<room>[\w' ]{1,20}?) )?(?:tv|television|roku)"
+TV_VOL = re.compile(LEAD + r"(?:turn|crank|bring) " + TV + r" (?P<dir>up|down)" + END
+                    + r"|" + LEAD + r"(?P<dir2>volume up|volume down|louder|quieter|turn it up|turn it down) on " + TV.replace("room>", "room2>") + END, re.I)
+TV_MUTE = re.compile(LEAD + r"(?P<act>mute|unmute) " + TV + END, re.I)
+TV_PLAY = re.compile(LEAD + r"(?P<act>pause|play|resume|unpause) " + TV + END, re.I)
+TV_APP = re.compile(LEAD + r"(?:put on|open|launch|start|go to|switch to|pull up|turn on) (?P<app>netflix|youtube|hulu|disney(?: plus|\+)?|prime video|amazon prime|max|hbo max|peacock|paramount(?: plus)?|apple tv|spotify|plex|pluto(?: tv)?|tubi|espn|the roku channel)(?: on (?:the |my )?(?:(?P<room>[\w' ]{1,20}?) )?(?:tv|television|roku))?" + END, re.I)
+# Music on a speaker in the house: "play jazz in the kitchen", "put some lo-fi on the living room speaker".
+HOUSE_PLAY = re.compile(LEAD + r"(?:play|put on|throw on|stream)(?: me)?(?: some| a little| the| a bit of)? (?P<what>.+?) (?:in|on|through) (?:the |my )?(?P<where>[\w' ]{2,30}?)(?: speakers?| sonos| homepod)?" + END
+                        + r"|" + LEAD + r"put (?:some |a little |a bit of )?(?P<what2>.+?) on (?:the |my )?(?P<where2>[\w' ]{2,30}?)(?: speakers?| sonos| homepod)" + END, re.I)
 
 ROUTINE = re.compile(LEAD + r"(?:(?P<morning>start my day|morning routine|run my morning routine|good morning routine|let'?s start the day)|(?P<night>bedtime routine|night routine|goodnight routine|good night routine|run my (?:bedtime|night) routine|i'?m going to bed,? (?:turn|shut) (?:everything|it all) off|(?:turn|shut) everything off,? i'?m going to bed))" + END, re.I)
 
@@ -388,23 +402,28 @@ def _words(entity):
     return entity.split(".", 1)[-1].replace("_", " ")
 
 
-def find_devices(thing, allowed, domains=None):
-    """Which of the owner's listed devices `thing` means. "the lights" means every light; "everything" every light and switch."""
+def find_devices(thing, allowed, domains=None, name_of=None):
+    """Which of the owner's listed devices `thing` means. "the lights" means every light; "everything" every light and switch.
+    `name_of` gives the name a hub gave a device ("Desk lamp" for light.hue_color_lamp_1), heard as well as its id."""
     thing = re.sub(r"\b(?:the|my|all|of|please|in|on|room's|room)\b", " ", thing.lower())
     thing = " ".join(thing.split())
     pool = [e for e in allowed if not domains or e.split(".")[0] in domains]
     if thing in {"lights", "light", "the lights", "everything", "all", "it all", "everything off", "lamps"}:
         want = {"light"} if "light" in thing or "lamp" in thing else {"light", "switch", "fan"}
         return [e for e in pool if e.split(".")[0] in want]
+    if thing in {"doors", "locks", "door locks"} and "lock" in {e.split(".")[0] for e in pool}:
+        return [e for e in pool if e.startswith("lock.")]      # "lock all the doors": every lock
     plural = thing.endswith("lights") or thing.endswith("lamps")
     core = re.sub(r"\b(?:lights?|lamps?)\b", "", thing).strip()
     scored = []
     for entity in pool:
         name = _words(entity)
+        alias = " ".join(re.sub(r"[^a-z0-9 ]", " ", str(name_of(entity) if name_of else name).lower()).split())
         domain = entity.split(".")[0]
-        if name == thing or name == core: scored.append((3, entity)); continue
+        if thing in {name, alias} or core in {name, alias}: scored.append((3, entity)); continue
         wanted = set(core.split()) if core else set(thing.split())
-        have = set(name.split()) | ({"light", "lights", "lamp"} if domain == "light" else {domain})
+        have = set(name.split()) | set(alias.split()) | ({"light", "lights", "lamp"} if domain == "light" else {domain})
+        if domain == "media_player" and re.search(r"\b(?:tv|television|roku)\b", name + " " + alias): have |= {"tv", "television"}
         if wanted and wanted <= have:
             scored.append((2 if core else 1, entity))
     if not scored: return []
@@ -439,6 +458,8 @@ class AtHome:
         self.hush = hush
         self.stations = []
         self.playing = None
+        self.house = None        # luma.agent.house.House: hubs connected once from the app (set by the Agent)
+        self.ask_phone = None    # opening the garage or unlocking a door waits for Confirm on the paired phone (set by the Agent)
 
     # -- small helpers --------------------------------------------------------------------------------------------
     @property
@@ -480,7 +501,7 @@ class AtHome:
         m = ROUTINE.match(low)
         if m: return self.routine(m)
         for step in (self._alarm_cmd, self._list_cmd, self._watch_cmd, self._sound_cmd, self._volume_cmd, self._dnd_cmd, self._quick,
-                     self._home_cmd, self._music_cmd):
+                     self._tv_cmd, self._house_music, self._home_cmd, self._music_cmd):
             out = step(text, low)
             if out is not None: return out
         return None
@@ -1062,12 +1083,29 @@ class AtHome:
     # -- the house ------------------------------------------------------------------------------------------------
     def allowed(self):
         names = (self.env.get("LUMA_ALLOWED_DEVICES", "") + "," + self.env.get("LUMA_ALLOWED_LIGHTS", "")).split(",")
-        return sorted({n.strip() for n in names if re.fullmatch(r"(?:light|switch|fan|climate|lock|cover|scene|media_player|sensor)\.[a-z0-9_]+", n.strip())})
+        listed = {n.strip() for n in names if re.fullmatch(r"(?:light|switch|fan|climate|lock|cover|scene|media_player|sensor)\.[a-z0-9_]+", n.strip())}
+        if not self._env_house(): listed = set()
+        return sorted(listed | set(self._connected()))
+
+    def _env_house(self):
+        return bool(self.env.get("HOME_ASSISTANT_URL") and self.env.get("HOME_ASSISTANT_TOKEN"))
+
+    def _connected(self):
+        try: return self.house.usable() if self.house and self.house.connected() else []
+        except Exception: return []
+
+    def _find(self, thing, allowed, domains=None):
+        return find_devices(thing, allowed, domains, self._name)
+
+    def _name(self, entity):
+        """What a device is called: the name its hub gave it, else its id said as words."""
+        d = self.house.device(entity) if self.house else None
+        return (d or {}).get("name") or _words(entity)
 
     def _home_ready(self):
         if self._kids(): return "kids"
         if not self.on("home_assistant"): return "off"
-        if not (self.env.get("HOME_ASSISTANT_URL") and self.env.get("HOME_ASSISTANT_TOKEN") and self.allowed()): return "setup"
+        if not self.allowed(): return "setup"
         return None
 
     def _home_cmd(self, text, low):
@@ -1086,6 +1124,8 @@ class AtHome:
             if not HOME_WORDS.search(thing) or len(thing.split()) > 5:
                 on = None   # not a device: maybe "turn on movie night scene", or not about the house at all
                 if not (scene or heat or lock): return None
+        if dim and lock and not re.search(r"\b(?:lights?|lamps?|bulbs?|leds?)\b", dim["thing"] or dim["thing2"] or ""):
+            dim = None   # "raise the garage door", "lower the blinds": a door or a blind, not a light
         if dim:
             thing = dim["thing"] or dim["thing2"]
             if not thing or not re.search(r"\b(?:lights?|lamps?|bulbs?|leds?)\b", thing): return None
@@ -1097,25 +1137,31 @@ class AtHome:
         if scene and not (on or dim or heat or lock):
             name = (scene["scene"] or scene["scene2"] or "").strip()
             if name in {"do not disturb", "quiet", "silent", "kids", "friend", "study", "cofounder", "focus", "sleep", "airplane", "dark", "light"}: return None
-        if lock and (lock["act"].lower() == "unlock" or (lock["act"].lower() in {"open", "raise"} and re.search(r"door|garage|gate", lock["thing"].lower()))):
-            return {"text": "I don't unlock doors or open the garage from a sentence, for anyone. Use your Home Assistant app for that one.", "section": "home"}
         blocked = self._home_ready()
         if blocked == "kids": return {"text": "Ask a grown-up to do that one.", "section": "home"}
         if blocked == "off":
-            return {"text": "I can do that once you connect your Home Assistant and turn on Home in my settings. Then just say it.", "section": "home", "needs": "home_assistant"}
+            return {"text": "I can do that once you connect your home in the app (Your home, then Find). It's a one-time thing.", "section": "home", "needs": "home_assistant"}
         if blocked == "setup":
-            return {"text": "Home is on, but I don't know your devices yet. Add your Home Assistant address, a token and the devices I may use in my settings.", "section": "home", "needs": "home_assistant"}
+            return {"text": "Home is on, but nothing's connected yet. In the app, open Your home and press Find: I'll look for your TV, your lights and Home Assistant.", "section": "home", "needs": "home_assistant"}
         allowed = self.allowed()
         if lock:
             act, thing = lock["act"].lower(), lock["thing"].lower()
-            if act in {"unlock"} or (act in {"open", "raise"} and re.search(r"door|garage|gate", thing)):
-                return {"text": "I don't unlock doors or open the garage from a sentence, for anyone. Use your Home Assistant app for that one.", "section": "home"}
-            domain = {"lock"} if re.search(r"door|lock", thing) and act == "lock" else {"cover"}
+            domain = {"lock"} if re.search(r"door|lock", thing) and act in {"lock", "unlock"} else {"cover"}
             if act in {"close", "shut"} and re.search(r"door", thing) and not re.search(r"garage", thing): domain = {"cover"}
-            hits = find_devices(thing, allowed, domain)
+            if act in {"open", "raise"} and re.search(r"\bdoor\b", thing) and not re.search(r"garage", thing): domain = {"lock", "cover"}
+            hits = self._find(thing, allowed, domain)
             if not hits: return self._unknown(thing, allowed)
-            service = "lock/lock" if domain == {"lock"} else ("cover/open_cover" if act in {"open", "raise"} else "cover/close_cover")
-            return self._call(service, hits, {}, ("Locked " if service == "lock/lock" else "Opening " if "open" in service else "Closing ") + _join([_words(h) for h in hits]) + ".")
+            if act == "unlock" or (act in {"open", "raise"} and hits[0].startswith("lock.")):
+                service = "lock/unlock"
+            elif domain == {"lock"}:
+                service = "lock/lock"
+            else:
+                service = "cover/open_cover" if act in {"open", "raise"} else "cover/close_cover"
+            names = _join([self._name(h) for h in hits])
+            from luma.agent.house import opens
+            if opens(service, hits, self.house):
+                return self._ask_first(service, hits, names)
+            return self._call(service, hits, {}, ("Locked " if service == "lock/lock" else "Opening " if "open" in service else "Closing ") + names + ".")
         if heat:
             deg = int(heat["deg"])
             scale = (heat["scale"] or "").lower()[:1] or ("c" if deg < 40 else "f")
@@ -1125,7 +1171,7 @@ class AtHome:
             return self._call("climate/set_temperature", hits[:1], {"temperature": deg}, f"Setting it to {deg}°{scale.upper()}.")
         if scene and not (on or dim):
             name = (scene["scene"] or scene["scene2"]).strip()
-            hits = find_devices(name, allowed, {"scene"})
+            hits = self._find(name, allowed, {"scene"})
             if not hits: return self._unknown(name + " scene", allowed)
             return self._call("scene/turn_on", hits[:1], {}, f"{_title(name)}, coming up.")
         if ask and not (on or dim):
@@ -1136,10 +1182,10 @@ class AtHome:
             direction = (dim["dir"] or "").lower()
             if not pct: pct = 30 if direction in {"dim", "lower", "bring down"} else 100
             pct = max(1, min(100, pct))
-            hits = find_devices(thing, allowed, {"light"})
+            hits = self._find(thing, allowed, {"light"})
             if not hits: return self._unknown(thing, allowed)
-            return self._call("light/turn_on", hits, {"brightness_pct": pct}, f"{_title(_join([_words(h) for h in hits]))} at {pct}%.")
-        hits = find_devices(thing, allowed, {"light", "switch", "fan", "media_player"})
+            return self._call("light/turn_on", hits, {"brightness_pct": pct}, f"{_title(_join([self._name(h) for h in hits]))} at {pct}%.")
+        hits = self._find(thing, allowed, {"light", "switch", "fan", "media_player"})
         if not hits: return self._unknown(thing, allowed)
         groups = {}
         for h in hits: groups.setdefault(h.split(".")[0], []).append(h)
@@ -1148,16 +1194,97 @@ class AtHome:
             out = self._call(f"{domain}/turn_{state}", ids, {}, "")
             if out.get("failed"): return out
             done += ids
-        names = [_words(h) for h in done]
+        names = [self._name(h) for h in done]
         if len(names) > 3 and all(h.startswith("light.") for h in done): said = f"All the lights {state}."
         else: said = f"{_title(_join(names))} {state}."
         return {"text": said, "section": "home", "devices": done}
 
+    def _ask_first(self, service, hits, names):
+        """Opening the garage or unlocking a door: the owner's yes, on their phone (rule 5). Never from a sentence alone."""
+        verb = "unlock" if service.startswith("lock/") else "open"
+        if not self.ask_phone:
+            return {"text": f"Tap {verb.capitalize()} next to {names} in the Luma app and it's done. I don't {verb} that from a sentence alone.", "section": "home"}
+        waiting = self.ask_phone({"kind": "house", "service": service, "ids": hits, "names": names})
+        if not waiting:
+            return {"text": f"Pair your phone with me first, then I'll {verb} {names} when you tap Confirm. Or tap {verb.capitalize()} in the Luma app.", "section": "home"}
+        return {"text": f"Tap Confirm on your phone and I'll {verb} {names}.", "section": "yes", "waiting": waiting["id"], "asked": True}
+
+    def run_confirmed(self, service, hits, names):
+        """The owner tapped Confirm (or Open) for this very thing: do it now."""
+        if self._home_ready(): return {"text": "Home isn't connected right now, so I haven't done anything.", "section": "home", "failed": True}
+        hits = [h for h in hits if h in self.allowed()]
+        if not hits: return {"text": "I can't use that one anymore, so I haven't done anything.", "section": "home", "failed": True}
+        verb = "Unlocking " if service.startswith("lock/") else "Opening "
+        return self._call(service, hits, {}, verb + names + ".", by="the owner's tap")
+
+    # -- the TV, and music on a speaker in the house -------------------------------------------------------------------
+    def _tvs(self, room=None):
+        tvs = [e for e in self.allowed() if e.startswith("media_player.") and re.search(r"\b(?:tv|television|roku)\b", self._name(e).lower() + " " + e)]
+        tvs = tvs or [e for e in self.allowed() if e.startswith("media_player.") and (self.house and (self.house.device(e) or {}).get("roku"))]
+        if room:
+            room = re.sub(r"\b(?:the|my)\b", "", room.lower()).strip()
+            near = [e for e in tvs if room and room in (self._name(e).lower() + " " + _words(e))]
+            if near: return near[:1]
+        return tvs[:1]
+
+    def _tv_cmd(self, text, low):
+        vol, mute, play, app = TV_VOL.match(low), TV_MUTE.match(low), TV_PLAY.match(low), TV_APP.match(low)
+        if not (vol or mute or play or app): return None
+        if app and not re.search(r"\b(?:tv|television|roku)\b", low) and not self._tvs():
+            return None   # "open youtube" on a computer with no TV connected is the computer's
+        blocked = self._home_ready()
+        if blocked == "kids": return {"text": "Ask a grown-up to do that one.", "section": "home"}
+        if blocked: return self._home_cmd("turn on the tv", "turn on the tv")
+        m = vol or mute or play or app
+        g = m.groupdict()
+        tv = self._tvs(g.get("room") or g.get("room2"))
+        if not tv: return {"text": "I don't have a TV connected yet. In the app, open Your home and press Find.", "section": "home", "needs": "home_assistant"}
+        name = self._name(tv[0])
+        if vol:
+            up = (vol["dir"] or vol["dir2"] or "").lower() in {"up", "volume up", "louder", "turn it up"}
+            return self._call("media_player/volume_up" if up else "media_player/volume_down", tv, {}, "Turning it up." if up else "Turning it down.")
+        if mute: return self._call("media_player/volume_mute", tv, {"is_volume_muted": mute["act"].lower() == "mute"}, "Muted." if mute["act"].lower() == "mute" else "Sound's back.")
+        if play:
+            pause = play["act"].lower() == "pause"
+            return self._call("media_player/media_pause" if pause else "media_player/media_play", tv, {}, "Paused." if pause else "Playing.")
+        pretty = {"youtube": "YouTube", "hbo max": "Max", "espn": "ESPN", "disney+": "Disney+", "disney plus": "Disney+", "the roku channel": "The Roku Channel"}.get(app["app"].lower(), _title(app["app"]))
+        return self._call("media_player/select_source", tv, {"source": app["app"].lower()}, f"{pretty}, on the {name}." if "tv" in name.lower() else f"{pretty}, on {name}.")
+
+    def _house_music(self, text, low):
+        m = HOUSE_PLAY.match(low)
+        if not m or self._home_ready(): return None
+        where = (m["where"] or m["where2"]).strip()
+        speakers = [e for e in self.allowed() if e.startswith("media_player.") and not (self.house and (self.house.device(e) or {}).get("roku"))]
+        hits = self._find(where, speakers, {"media_player"})
+        if not hits: return None
+        what = (m["what"] or m["what2"]).strip()
+        if not self.on("music"):
+            return {"text": "I can put the radio on your speakers once you turn on Music in my settings. Only what you ask to play goes to a free radio directory.", "section": "music", "needs": "music"}
+        found = radio_search(self.fetch, what) if self.fetch else None
+        if not found: return {"text": "I can't reach the radio right now." if found is None else f"I couldn't find a station for {what}.", "section": "music"}
+        station = found[0]
+        self.playing = {"kind": "house", "name": station["name"], "on": hits}
+        return self._call("media_player/play_media", hits[:1], {"media_content_id": station["url"], "media_content_type": "music"},
+                          f"{station['name']}, on the {self._name(hits[0])}.")
+
     def _unknown(self, thing, allowed):
-        names = _join([_words(e) for e in allowed[:8]])
+        names = _join([self._name(e) for e in allowed[:8]])
         return {"text": f"I don't know which device \"{thing}\" is. The ones I can use: {names}.", "section": "home"}
 
-    def _call(self, service, ids, extra, said):
+    def _call(self, service, ids, extra, said, by="owner said it"):
+        mine = [i for i in ids if self.house and self.house.owns(i)]
+        if mine:   # devices connected once from the app go through their own hub
+            from luma.agent.house import HouseError
+            try:
+                self.house.call(service, mine, extra)
+            except (HouseError, Exception) as error:
+                self.audit("Asked the house", "home.control", {"service": service, "devices": ",".join(mine)}, "act", action="failed")
+                why = str(error) if isinstance(error, HouseError) else "It didn't answer."
+                return {"text": f"{_title(_join([self._name(i) for i in mine]))} didn't do it: {why[0].lower() + why[1:]}", "section": "home", "failed": True}
+            self.audit("Asked the house", "home.control", {"service": service, "devices": ",".join(mine)}, "act", action="done", came_from=by)
+            rest = [i for i in ids if i not in mine]
+            if not rest: return {"text": said, "section": "home", "devices": ids}
+            ids = rest
         from urllib.parse import urlsplit
         base = self.env["HOME_ASSISTANT_URL"].rstrip("/")
         u = urlsplit(base)
@@ -1171,19 +1298,22 @@ class AtHome:
         except Exception:
             self.audit("Asked the house", "home.control", {"service": service, "devices": ",".join(ids)}, "act", action="failed")
             return {"text": "Home Assistant didn't answer, so I'm not sure that happened. Check it in the app.", "section": "home", "failed": True}
-        self.audit("Asked the house", "home.control", {"service": service, "devices": ",".join(ids)}, "act", action="done", came_from="owner said it")
+        self.audit("Asked the house", "home.control", {"service": service, "devices": ",".join(ids)}, "act", action="done", came_from=by)
         return {"text": said, "section": "home", "devices": ids}
 
     def _status(self, ask, allowed):
-        base = self.env["HOME_ASSISTANT_URL"].rstrip("/")
         thing = ask["thing"]
         if not thing:
             hits = [e for e in allowed if e.startswith("climate.")] or [e for e in allowed if e.startswith("sensor.") and "temp" in e]
         else:
-            hits = find_devices(thing, allowed)
+            hits = self._find(thing, allowed)
         if not hits: return self._unknown(thing or "thermostat", allowed)
         try:
-            state = self.fetch("GET", base + "/api/states/" + hits[0], {"Authorization": "Bearer " + self.env["HOME_ASSISTANT_TOKEN"]})
+            if self.house and self.house.owns(hits[0]):
+                state = self.house.status(hits[0])
+            else:
+                base = self.env["HOME_ASSISTANT_URL"].rstrip("/")
+                state = self.fetch("GET", base + "/api/states/" + hits[0], {"Authorization": "Bearer " + self.env["HOME_ASSISTANT_TOKEN"]})
         except Exception:
             return {"text": "Home Assistant didn't answer just now.", "section": "home"}
         value = str((state or {}).get("state", "unknown"))
@@ -1191,7 +1321,7 @@ class AtHome:
         if not thing:
             temp = attrs.get("current_temperature", value)
             return {"text": f"It's {temp} degrees inside.", "section": "home"}
-        return {"text": f"{_title(_words(hits[0]))} is {value}.", "section": "home"}
+        return {"text": f"{_title(self._name(hits[0]))} is {value}.", "section": "home"}
 
     # -- routines -------------------------------------------------------------------------------------------------
     def routine(self, m):

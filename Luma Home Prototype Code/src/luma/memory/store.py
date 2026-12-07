@@ -212,8 +212,8 @@ class Store:
     def put_secret(self, kind, value, id=None):
         """A sign-in the owner typed into the app for Luma to type for them (luma.agent.yeses): the one kind kept past
         the check that refuses passwords. Sealed like every record; nothing reads it back out to an app or a brain."""
-        if kind != "signin":
-            raise ValueError("Only a sign-in is kept this way.")
+        if kind not in {"signin", "house"}:   # a sign-in, or the pass a home hub gave Luma (luma.agent.house)
+            raise ValueError("Only a sign-in or a home connection is kept this way.")
         id = id or uuid.uuid4().hex[:12]
         now = time.time()
         value = {**value, "id": id}

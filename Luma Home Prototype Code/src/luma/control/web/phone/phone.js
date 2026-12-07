@@ -326,7 +326,9 @@
     $("yes-card").hidden = !ask;
     if (ask) {
       $("yes-card").dataset.id = ask.id;
-      $("yes-text").textContent = ask.kind === "standing_signin"
+      $("yes-text").textContent = ask.kind === "house"
+        ? `${ask.opens === "unlock" ? "Unlock" : "Open"} the ${ask.site} now? Luma does it the moment you tap Confirm.`
+        : ask.kind === "standing_signin"
         ? `Let Luma sign you in to ${ask.site} whenever you ask, without checking each time? You can take this back here.`
         : `Type your password on ${ask.site}${ask.user ? ` for ${ask.user}` : ""}? Luma types it there and nowhere else.`;
     }
@@ -353,6 +355,15 @@
     // The memory vault (luma.memory.vault): a locked copy of their days in Luma's database. Off until their yes.
     const vv = dev.vault;
     $("vault-row").hidden = !vv;
+    // Your home (luma.agent.house): connected once, then it's just there. The TV, the lights, the thermostat, music, the garage.
+    const hs = dev.house;
+    $("house-row").hidden = !hs;
+    if (hs) {
+      $("house-sub").textContent = !hs.hubs.length ? "Connect your TV, lights and thermostat. One time."
+        : hs.trouble ? `${hs.hubs.join(", ")} isn't answering. Tap to check.`
+        : `${hs.devices} thing${hs.devices === 1 ? "" : "s"} connected. Just say it.`;
+      $("house").textContent = hs.hubs.length ? "Open" : "Set up";
+    }
     if (vv) $("vault-sub").textContent = vaultLine(vv);
     $("brain").textContent = dev.brain || "Starting up";
     // Luma Plus's Super Intelligence, for someone who has it. From the phone it can be turned off, never on: the yes
@@ -695,6 +706,96 @@
     if (v.trouble) return "On. Couldn't reach the vault just now. Luma keeps trying.";
     return v.pushed_at ? "On. Your days are kept there too, locked." : "On. The first copy is on its way.";
   }
+  // Your home: one sheet. Nothing connected: one button finds what's on the Wi-Fi, and each find is one tap (a Roku needs
+  // nothing, Hue its button, Home Assistant its own sign-in page). Connected: the garage and the locks with Open and Close
+  // (that tap is the yes), then every device with a switch for whether Luma may use it.
+  async function openHouse(note) {
+    const wrap = el("div", "lock house");
+    openSheet("Home", wrap);
+    let page;
+    try { page = (await api("/api/house")).house; } catch (e) { wrap.append(el("p", "hint", e.message)); return; }
+    const send = async (body, done) => {
+      try { const r = await api("/api/house", body); if (done) toast(r.done || done); if (r.go) location.href = r.go; else openHouse(r.text || ""); refresh(); return r; }
+      catch (e) { toast(e.message); }
+    };
+    if (note) wrap.append(el("p", "hint", note));
+    const doors = page.devices.filter((d) => d.opens && d.use);
+    if (doors.length) {
+      wrap.append(el("h4", null, "Doors"));
+      const list = el("ul", "yes-list");
+      for (const d of doors) {
+        const li = el("li"), open = el("button", "pill primary", d.kind === "lock" ? "Unlock" : "Open"), shut = el("button", "pill", d.kind === "lock" ? "Lock" : "Close");
+        open.type = shut.type = "button";
+        open.addEventListener("click", () => send({ action: "open", id: d.id }, "Done."), { once: true });
+        shut.addEventListener("click", () => send({ action: "close", id: d.id }, "Done."), { once: true });
+        const both = el("span", "pair"); both.append(shut, open);
+        li.append(el("span", null, d.name), both); list.append(li);
+      }
+      wrap.append(list);
+    }
+    if (page.hubs.length) {
+      wrap.append(el("p", "hint", "Just say it: “turn on the TV”, “put on Netflix”, “set it to 70”, “play jazz in the kitchen”, “close the garage”. Opening the garage or a lock out loud asks you to confirm here."));
+      const things = page.devices.filter((d) => !d.opens);
+      if (things.length) {
+        wrap.append(el("h4", null, `What Luma can use (${things.filter((d) => d.use).length})`));
+        const list = el("ul", "yes-list");
+        for (const d of things.slice(0, 60)) {
+          const li = el("li"), sw = el("button", "pill" + (d.use ? "" : " quiet"), d.use ? "On" : "Off");
+          sw.type = "button";
+          sw.setAttribute("aria-label", `${d.name}: Luma ${d.use ? "can" : "can't"} use it`);
+          sw.addEventListener("click", () => send({ action: "use", id: d.id, on: !d.use }), { once: true });
+          li.append(el("span", null, `${d.name} · ${d.say}`), sw); list.append(li);
+        }
+        wrap.append(list);
+      }
+      const hubs = el("ul", "yes-list");
+      for (const h of page.hubs) {
+        const li = el("li"), gone = el("button", "pill", "Forget");
+        gone.type = "button";
+        gone.addEventListener("click", () => send({ action: "forget", hub: h.hub }, `${h.name} forgotten.`), { once: true });
+        li.append(el("span", null, `${h.name}${h.ok ? "" : " · not answering"}`), gone); hubs.append(li);
+      }
+      wrap.append(el("h4", null, "Connected"), hubs);
+    } else {
+      wrap.append(el("p", "hint", "Connect once and it stays connected. Luma looks on your Wi-Fi for a Roku TV, Philips Hue lights and Home Assistant (which brings the thermostat, speakers, the garage and the rest)."));
+    }
+    const actions = el("div", "actions"), find = el("button", "pill primary", page.hubs.length ? "Find more" : "Find my devices");
+    find.type = "button";
+    actions.append(find);
+    wrap.append(actions);
+    const found = el("ul", "yes-list");
+    wrap.append(found);
+    find.addEventListener("click", async () => {
+      find.disabled = true; find.textContent = "Looking…";
+      let r;
+      try { r = await api("/api/house", { action: "find" }); } catch (e) { toast(e.message); find.disabled = false; find.textContent = "Find my devices"; return; }
+      find.textContent = "Find again"; find.disabled = false;
+      found.replaceChildren();
+      if (!r.found.length) found.append(el("li", null, "Nothing found on this Wi-Fi yet."));
+      for (const f of r.found) {
+        const li = el("li"), go = el("button", "pill primary", f.hub === "ha" ? "Sign in" : f.hub === "hue" ? "Pair" : "Add");
+        go.type = "button";
+        go.addEventListener("click", async () => {
+          if (f.hub === "roku") return send({ action: "roku", where: f.where }, "Your TV is connected.");
+          if (f.hub === "ha") return send({ action: "ha_start", where: f.where });
+          const wait = async (tries) => {     // Hue: ask until its button is pressed (a minute at most)
+            const got = await send({ action: "hue", where: f.where });
+            if (got && got.waiting && tries > 0) { toast(got.text); setTimeout(() => wait(tries - 1), 3000); }
+            else if (got && !got.waiting) toast("Your lights are connected.");
+          };
+          wait(20);
+        });
+        li.append(el("span", null, f.name), go); found.append(li);
+      }
+    });
+    const other = el("details", "fold-in");
+    other.append(el("summary", null, "Home Assistant somewhere else, or a TV that isn't on Wi-Fi"));
+    const where = el("input"); where.placeholder = "https://your-home.example.com"; where.setAttribute("aria-label", "Home Assistant address");
+    const sign = el("button", "pill", "Sign in"); sign.type = "button";
+    sign.addEventListener("click", () => send({ action: "ha_start", where: where.value.trim() }));
+    other.append(where, sign, el("p", "hint", "An older TV with no Wi-Fi: a small infrared remote (a Broadlink RM4 mini, about $25) added to Home Assistant makes it one of Luma's devices."));
+    wrap.append(other);
+  }
   async function openVault() {
     const wrap = el("div", "lock");
     openSheet("Vault", wrap);
@@ -950,6 +1051,7 @@
   $("yes").addEventListener("click", openYes);
   $("homes").addEventListener("click", () => openHomes());
   $("vault").addEventListener("click", () => openVault());
+  $("house").addEventListener("click", () => openHouse());
   $("yes-confirm").addEventListener("click", async () => {
     try { const r = await api("/api/yes", { action: "confirm", id: $("yes-card").dataset.id }); toast((r.done && r.done.text) || "Done."); refresh(); }
     catch (e) { toast(e.message); refresh(); }

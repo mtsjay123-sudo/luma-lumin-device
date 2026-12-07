@@ -145,7 +145,7 @@ def device(agent):
     except Exception:
         whose = None
     return {"storage": storage(agent), "mic": "off" if agent.muted else "on", "speaking": bool(agent.speaking), "busy": bool(agent.busy),
-            "napping_until": napping, "naps": naps, "who": whose, "yes": _yes(agent), "homes": _homes(agent), "vault": _vault(agent),
+            "napping_until": napping, "naps": naps, "who": whose, "yes": _yes(agent), "homes": _homes(agent), "vault": _vault(agent), "house": _house(agent),
             "brain": thinking, "plus": plus, "computer": {"paired": bool(peers), "here": bool(host and host.connected()), "name": (peers[0].get("name") if peers else None),
                          "recent": host.recent(3) if host else []},
             "device": {"name": (paired or {}).get("name")} if paired else None}
@@ -215,6 +215,19 @@ def _yes(agent):
         return None
 
 
+def _house(agent):
+    """Your home (luma.agent.house), for the row in the apps: how many things are connected, which hubs, and whether one
+    has stopped answering. Never a pass or an address."""
+    try:
+        if agent.mode == "kids":
+            return None
+        seen = agent.house.view()
+        return {"devices": sum(1 for d in seen["devices"] if d["use"]), "hubs": [h["name"] for h in seen["hubs"]],
+                "trouble": any(not h["ok"] for h in seen["hubs"]), "on": bool(agent.integration_on("home_assistant"))}
+    except Exception:
+        return None
+
+
 def _vault(agent):
     """The memory vault (luma.memory.vault), for the row in the apps: whether the yes is on record, whether days are being
     kept at all, when a copy last went, and whether the last try failed. Never a key, a box or a day."""
@@ -275,7 +288,7 @@ def compact(agent):
     memory_ = {k: mem.get(k) for k in ("used", "limit", "plan", "state", "left") if k in mem}
     memory_["recent"] = [{"id": m.get("id"), "text": cut(m.get("text"), 140), "kind": m.get("kind"), "when": m.get("when")} for m in (mem.get("recent") or [])[:12]]
     dev = full["device"] or {}
-    device_ = {"storage": dev.get("storage"), "mic": dev.get("mic"), "brain": dev.get("brain"), "napping_until": dev.get("napping_until") or 0, "naps": dev.get("naps", True), "who": dev.get("who"), "yes": dev.get("yes"), "homes": dev.get("homes"),
+    device_ = {"storage": dev.get("storage"), "mic": dev.get("mic"), "brain": dev.get("brain"), "napping_until": dev.get("napping_until") or 0, "naps": dev.get("naps", True), "who": dev.get("who"), "yes": dev.get("yes"), "homes": dev.get("homes"), "house": dev.get("house"),
                "computer": {k: (dev.get("computer") or {}).get(k) for k in ("paired", "here", "name")}}
     projects_ = [{"name": cut(p.get("name"), 60), "state": p.get("state"), "done": p.get("done"), "steps": p.get("steps")} for p in full["projects"][:4]]
     return {"name": full["name"], "now": full["now"], "zone": full.get("zone"), "chats": chats_, "talked": full.get("talked") or [], "chats_today": sum(1 for c in full["chats"] if c.get("today")),

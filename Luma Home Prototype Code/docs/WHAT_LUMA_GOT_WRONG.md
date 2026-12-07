@@ -129,6 +129,15 @@ Five parts:
 - **The swarm** runs a piece of work's independent steps at once; Luma's browser is still one browser, so tasks on
   websites aren't split between agents. No real run with a real brain has been timed against one at a time.
 
+### The house (Dec 7)
+
+- **No real home has been connected.** Home Assistant's one-time sign-in, a Roku and Philips Hue are built and tested with stand-in hubs only (`tests/test_house.py`). Whether a real Home Assistant accepts Luma's address as its sign-in's return page, and whether a Roku set to "Limited" mobile control answers, is unknown until someone tries it at home.
+- **No Wi-Fi setup of the device from the app for the house yet**: today the house is connected from the Mac. The device joining the home's Wi-Fi from the phone exists (`hardware/firstrun.py`, `/api/wifi`), but no lamp has been built.
+- **An older TV with no Wi-Fi** needs an infrared remote added to Home Assistant; Luma has no infrared of its own.
+- **A garage with no Home Assistant** (a MyQ opener on its own) can't be reached: MyQ's makers closed it to other apps. A ratgdo or a Meross opener through Home Assistant works.
+- **Music on a speaker** goes through Home Assistant only, and only the radio (behind Music), not a song from their own folder.
+- **Many things in one message** have not been run on a real brain; only Luma's own code was measured.
+
 ### Locks and privacy
 
 - **A passcode** is kept as a stretched hash of its consonant sounds. A three-word phrase kept that way wouldn't
