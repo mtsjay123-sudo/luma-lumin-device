@@ -33,10 +33,14 @@ VERB = (r"(?:set|start|add|put|remind|text|message|email|e-mail|send|call|ring|p
 QUICK_Q = r"(?:what(?:'?s| is) (?:the )?(?:time|weather|date|day)|what(?:'?s| is) \d+|what time|what day|how many|how much|how long|how far|is it going to|will it)"
 QUOTED = re.compile(r"\b(?:is what|that's what|like) (?:my |his |her |their |our )?\w+(?: \w+)? (?:always |used to |would )?(?:say|said|says|tell|told)|"
                     r",? (?:my |his |her |their |our )?(?:mom|dad|mother|father|grandma|grandpa|teacher|boss|coach|friend|wife|husband)s? (?:always |used to |would )?(?:say|said|says)\b", re.I)
-ASK = re.compile(r"^(?:" + VERB + r"\b|" + QUICK_Q + r"\b|(?:what(?:'?s| is| are)|how(?:'?s| is| do| does| many| much)|when(?:'?s| is| does)|where(?:'?s| is)|who(?:'?s| is)|is|are|do|does|did|can|could|will)\b.*\?$)", re.I)
+# Only a request or a quick question is an ask of its own: "did i win her back? no. did i try? yes" is a story told
+# in questions, and an open question is one thing for the brain to answer whole (found by the full suite, Dec 7).
+ASK = re.compile(r"^(?:" + VERB + r"\b|" + QUICK_Q + r"\b)", re.I)
 LIGHTS = re.compile(r"^(?:the )?(?:\w+ )?(?:lights?|tv|fan|heat|ac) (?:on|off|out)$", re.I)
 FACT = re.compile(r"^(?:my|our) [\w' -]{1,40}?(?:'s)? (?:\w+ )?(?:is|are|was|were|lives|works|turns|moved|has|likes|loves|hates|can't eat|is allergic)\b", re.I)
-PRONOUN = re.compile(r"^(?:make|give|keep|tell|put|send|turn|play|set|read|get|bring|take|check|find|show) (?:it|them|that|this|those|him|her|me one)\b", re.I)
+PRONOUN = re.compile(r"^[\w-]+(?: [\w-]+)? (?:it|them|that|this|those|these|him|her|me one)\b", re.I)   # "and text her", "and order them": the same ask
+GO_TO = re.compile(r"^(?:go (?:in)?to|open|pull up|check|look at|get into|log ?in(?:to)?|sign in to)\s+(?:my|the)\s+[\w' -]{1,24}$", re.I)   # "go to my email and send ..."
+ONTO_LIST = re.compile(r"\b(?:to|on|onto|in) (?:my|the) [\w' -]{0,20}list[.!]?$", re.I)
 HOLDS_AND = re.compile(r"^(?:remind me|text|message|tell|email|e-mail|send (?:a )?(?:text|message|note|email))\b", re.I)
 SENT = re.compile(r"(?<=[.!?])\s+(?=\S)")
 STRONG = re.compile(r"\s*(?:;|,?\s+and then\s+|,?\s+then\s+|,?\s+(?:and )?also\s+|,?\s+plus\s+)\s*", re.I)
@@ -76,6 +80,10 @@ def _soft(piece):
         left = piece[pos:m.start()].strip()
         if not left:
             continue
+        if GO_TO.match(_bare(left)):
+            continue   # where to do it, then what to do: one ask
+        if re.match(r"^(?:add|put)\b", _bare(left), re.I) and "list" not in left.lower() and ONTO_LIST.search(right):
+            continue   # "add stretch and call the dentist to my to-do list": two items, one list
         if " and" in m.group(0).lower() and "," not in m.group(0) and HOLDS_AND.match(_bare(piece[:m.start()]).lower() if not out else _bare(left).lower()):
             continue   # "remind me to call sam and feed the cat": one reminder
         out.append(left)
