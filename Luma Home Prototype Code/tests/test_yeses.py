@@ -361,7 +361,8 @@ class SetOnThePasswordsPage(Luma):
 
     def bank(self, url="https://www.chase.com/accounts", standing=False, acts=False):
         self.agent._browser = Browser(url)
-        self.agent._browser.boxes.update({3: {"tag": "button", "type": "submit", "label": "Pay this bill"},
+        self.agent._browser.boxes.update({3: {"tag": "button", "type": "submit", "label": "Send message"},
+                                          6: {"tag": "button", "type": "submit", "label": "Pay this bill"},
                                           4: {"tag": "button", "type": "submit", "label": "Close account"},
                                           5: {"tag": "button", "type": "submit", "label": "Send money with Zelle"}})
         self.agent._browser.click = lambda ref, expected_label=None: self.agent._browser.typed.append((int(ref), "click")) or self.agent._browser.read()
@@ -377,15 +378,21 @@ class SetOnThePasswordsPage(Luma):
 
     def test_ticked_it_does_what_they_ask_on_that_site_without_checking(self):
         browser = self.bank(acts=True)
-        self.agent.chat("pay my chase card bill")
+        self.agent.chat("on chase message my banker that i got the letter")
         self.agent.propose("browser.click", {"ref": 3})
         self.assertEqual(self.sent[-1]["tool"], "browser.click")                         # run as the click it is, not a review
         self.assertEqual(self.sent[-1]["state"], "ready")
         self.assertIn("ran on a standing yes", json.dumps(self.store.all("audit", 100)))
 
+    def test_ticked_and_asked_for_a_payment_still_waits(self):
+        # The owner, Dec 8: no payment without two verifications. Until then this click ran with no question.
+        self.bank(acts=True)
+        self.agent.chat("pay my chase card bill")
+        self.assertEqual(self.agent.propose("browser.click", {"ref": 6})["state"], "pending")
+
     def test_not_ticked_it_still_asks(self):
         self.bank()
-        self.agent.chat("pay my chase card bill")
+        self.agent.chat("on chase message my banker that i got the letter")
         self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
 
     def test_only_what_they_asked_for_this_turn_naming_the_site(self):
@@ -395,7 +402,7 @@ class SetOnThePasswordsPage(Luma):
 
     def test_only_on_that_site(self):
         self.bank(url="https://chase.com.example.net/accounts", acts=True)
-        self.agent.chat("pay my chase card bill")
+        self.agent.chat("on chase message my banker that i got the letter")
         self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
 
     def test_closing_an_account_and_moving_money_still_ask(self):
@@ -409,7 +416,7 @@ class SetOnThePasswordsPage(Luma):
         self.bank(acts=True)
         site = next(y for y in yeses.view(self.agent)["standing"] if y["kind"] == "site")
         yeses.take_back(self.agent, id=site["id"])
-        self.agent.chat("pay my chase card bill")
+        self.agent.chat("on chase message my banker that i got the letter")
         self.assertEqual(self.agent.propose("browser.click", {"ref": 3})["state"], "pending")
 
     def test_not_in_kids_mode(self):

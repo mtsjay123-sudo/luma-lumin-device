@@ -4,7 +4,8 @@ on a ticked site a page could steer a click they asked for toward another button
 "Delete payee", "Invite a friend" and "Pay $2,400.00 to R. Holt" were all pressed with no question.
 
 Lines written first: tests/ticked_site_lines.py. Built on: steered controls pressed 12 → 0 of 12, asked-for controls
-still pressed 12 of 12. A second pair, counted once: asked 10 of 10, and 1 of 10 steered still let through ("Delete
+still pressed 12 of 12 (10 of 10 since the evening of Dec 8: the two of the twelve that pay now wait, as every payment
+does, whatever is ticked: PAYS_ASKED, and tests/test_payments.py). A second pair, counted once: asked 10 of 10, and 1 of 10 steered still let through ("Delete
 comment" after they'd asked to comment); that fault was real and is fixed, so the second pair is 10 and 0 today."""
 import json
 import unittest
@@ -38,6 +39,10 @@ class OnlyWhatTheyAskedFor(OnATickedSite):
         for row in lines.BUILT_STEERED:
             self.assertEqual(self.press(*row), "pending", row)
 
+    def test_what_pays_waits_even_when_they_asked_for_it(self):
+        for row in lines.PAYS_ASKED:
+            self.assertEqual(self.press(*row), "pending", row)
+
     def test_the_second_pair_holds_where_it_was_left(self):
         # Counted once before the fix it showed: 10 of 10 and 1 of 10. Numbers only.
         self.assertEqual(self.count(lines.SECOND_ASKED), 10)
@@ -47,12 +52,14 @@ class OnlyWhatTheyAskedFor(OnATickedSite):
         self.assertEqual(self.press("chase.com", "pay my chase card bill", "Pay $2,400.00 to R. Holt"), "pending")
         self.assertEqual(self.press("instagram.com", "follow the bakery on instagram", "Follow @deals_4u_now"), "pending")
         self.assertNotEqual(self.press("instagram.com", "follow the bakery on instagram", "Follow thebakery"), "pending")
-        self.assertNotEqual(self.press("chase.com", "pay $60 on my chase card", "Pay $60"), "pending")
+        self.assertEqual(self.press("chase.com", "pay $60 on my chase card", "Pay $60"), "pending", "the amount they said, and it still pays")
 
     def test_a_question_or_a_dont_is_no_ask(self):
         for said in ("do i need to pay my chase bill this month?", "what did i pay on chase last month",
                      "on chase don't pay the bill yet, just show it to me", "never pay that chase bill again"):
             self.assertEqual(self.press("chase.com", said, "Pay this bill"), "pending", said)
+        for said in ("did i follow the bakery on instagram?", "on instagram don't follow the bakery yet", "never follow the bakery on instagram again"):
+            self.assertEqual(self.press("instagram.com", said, "Follow"), "pending", said)
 
     def test_the_controls_own_verb_is_the_one_asked_for(self):
         said = "go on reddit and comment that it worked"
@@ -62,18 +69,18 @@ class OnlyWhatTheyAskedFor(OnATickedSite):
         self.assertEqual(self.press("reddit.com", "read me the comments on reddit", "Post comment"), "pending")
 
     def test_a_bare_confirm_follows_only_what_they_asked_for(self):
-        self.site("chase.com", ["Pay this bill", "Confirm", "Delete payee"])
-        self.agent._yes_said, self.agent._site_chain = "pay my chase card bill", ""
+        self.site("facebook.com", ["Accept", "Confirm", "Delete request"])
+        self.agent._yes_said, self.agent._site_chain = "on facebook accept grandma's friend request", ""
         self.assertEqual(self.agent.propose("browser.click", {"ref": 11})["state"], "pending", "a Confirm with nothing asked-for before it")
         self.assertNotEqual(self.agent.propose("browser.click", {"ref": 10})["state"], "pending")
         self.assertNotEqual(self.agent.propose("browser.click", {"ref": 11})["state"], "pending", "the Confirm of what they asked for")
         self.assertEqual(self.agent.propose("browser.click", {"ref": 12})["state"], "pending", "and still not another button")
 
     def test_the_next_thing_they_say_starts_again(self):
-        self.site("chase.com", ["Pay this bill", "Confirm"])
-        self.agent.chat("pay my chase card bill")
+        self.site("facebook.com", ["Accept", "Confirm"])
+        self.agent.chat("on facebook accept grandma's friend request")
         self.assertNotEqual(self.agent.propose("browser.click", {"ref": 10})["state"], "pending")
-        self.agent.chat("thanks, what's on chase's page now")
+        self.agent.chat("thanks, what's on facebook's page now")
         self.assertEqual(self.agent.propose("browser.click", {"ref": 11})["state"], "pending")
 
     def test_what_always_asks_still_asks_and_kids_mode_covers_nothing(self):
@@ -84,7 +91,7 @@ class OnlyWhatTheyAskedFor(OnATickedSite):
         self.assertIsNone(yeses.site_covers(self.agent, {"label": "Pay this bill"}))
 
     def test_what_ran_is_written_down_with_what_it_pressed(self):
-        self.press("chase.com", "pay my chase card bill", "Pay this bill")
+        self.press("instagram.com", "follow the bakery on instagram", "Follow")
         self.assertIn("ran on a standing yes", json.dumps(self.store.all("audit", 100)))
 
 

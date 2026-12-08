@@ -1658,6 +1658,16 @@ class Agent:
         return [{k: v for k, v in row.items() if k not in ("id", "n")} for row in rows[:limit]]
 
     def confirm(self, id, token):
+        """The owner's yes to something Luma proposed. A payment isn't paid on it: that yes is the first of two, and the
+        second is Confirm on their paired phone (luma.agent.yeses.wait_payment; the owner, Dec 8)."""
+        row = self._approvable(id, token)
+        from luma.agent import yeses
+        if yeses.is_payment(row["tool"], row["arguments"]):
+            if self.awaiting and self.awaiting["action"] == id: self.awaiting = None   # a second spoken "yes" is not the second step
+            return yeses.wait_payment(self, row, token)
+        return self._confirm_now(id, token)
+
+    def _approvable(self, id, token):
         row = self.store.get("action", id)
         if not row: raise ValueError("Action not found.")
         if row["state"] != "pending": raise ValueError("Action is no longer awaiting approval; do not retry uncertain side effects.")
@@ -1666,6 +1676,15 @@ class Agent:
             raise ValueError("Approval expired. Create a fresh action and review it again.")
         if not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(), row["approval_hash"]):
             raise ValueError("Incorrect confirmation token.")
+        return row
+
+    def _confirm_now(self, id, token, second=None):
+        """Carry out an approved action. For a payment this is reached only from the paired phone's Confirm
+        (luma.agent.yeses.confirm), which passes how the second step was given."""
+        row = self._approvable(id, token)
+        from luma.agent import yeses
+        if yeses.is_payment(row["tool"], row["arguments"]) and not second:
+            raise ValueError("A payment needs your yes and then Confirm on your phone.")
         if self.awaiting and self.awaiting["action"] == id: self.awaiting = None
         self.approval_tokens.pop(id, None)
         return self._humanize(row, self._execute(row, {"pending"}))
@@ -2572,7 +2591,7 @@ class Agent:
         ship = " ".join(str(info.get("ship") or "").split())[:120]
         pending = self.propose("shop.checkout", {"store": label, "total": info["total"], "card": card, "ship_to": ship, "button": info["button"][:80], "url": info.get("url") or self.CART_URLS[store]})
         pending["text"] = (f"Your {label} order comes to ${float(info['total']):,.2f}" + (f", paid with your {card}" if card else f", paid with the card saved at {label}")
-                           + (f", shipping to {ship}" if ship else "") + ". Want me to place it?")
+                           + (f", shipping to {ship}" if ship else "") + ". Want me to place it? It takes your yes here, then Confirm on your phone.")
         pending["section"] = "shopping"
         return pending
 
@@ -5006,6 +5025,24 @@ class Agent:
         self.store.put("sms_receipt", {**status, "action_id": action_id, "checked": self.clock()}, "sms_receipt:" + action_id)
         return status
 
+    def _payment_nudge(self):
+        """A payment that has waited a minute for its Confirm (luma.agent.yeses.nudge; the owner, Dec 8: "if they forget
+        they have to get sent a message"): Luma says so once, puts a card on the phone, and, where they already text with
+        Luma's number, sends one text. The text reminds; it can never confirm. Nothing is paid by any of this."""
+        if self.mode == "kids":
+            return None
+        from luma.agent import yeses
+        still = yeses.nudge(self)
+        if not still:
+            return None
+        self.feed.add({"kind": "update", "title": "Waiting for your Confirm", "body": still["text"]})
+        try:
+            if self.message_route == "luma_number" and self.cloud.connected() and self.cloud.owner_phone:
+                self.cloud.send(self.cloud.owner_phone, "Luma: " + still["text"], client_ref="pay-" + still["id"], to_owner=True)
+        except Exception:
+            pass   # a text that doesn't go is never a turn that fails; the card and the spoken line still say it
+        return {"type": "payment", "text": still["text"], "created": self.clock()}
+
     def _homes_round(self):
         """Home to home (luma.agent.homes): once a minute, hand the relay the sealed envelopes the owner already asked to
         send and fetch this home's own. Only with home to home switched on, a home linked, and this Luma signed in to the
@@ -5065,6 +5102,9 @@ class Agent:
         self._poll_replies()
         self._homes_round()
         self._vault_round()
+        still = self._payment_nudge()
+        if still:
+            return still
         from luma.agent import nap
         nap.napping(self)   # a nap that has run its time is over, and goes into Luma's record
         self._prune_diary()
@@ -8480,8 +8520,11 @@ class Agent:
         if not self.awaiting: return None
         intent = texting.sms_code_reply(text, self.awaiting.get("code")) if channel == "sms" else texting.confirm_intent(text)
         if intent is None: return None
-        if channel == "sms" and intent != "cancel" and (self.store.get("action", self.awaiting["action"]) or {}).get("tool") == "shop.checkout":
-            return {"state": "awaiting_local", "text": "Orders only go through with a yes at home or in the Luma app, never by text. It's still waiting there."}
+        if channel == "sms" and intent != "cancel":
+            from luma.agent import yeses as _yeses
+            asked = self.store.get("action", self.awaiting["action"]) or {}
+            if _yeses.is_payment(asked.get("tool"), asked.get("arguments")):
+                return {"state": "awaiting_local", "text": "Orders and payments only go through with a yes at home or in the Luma app, never by text. It's still waiting there."}
         if channel == "sms" and intent != "cancel" and (intent == "wrong_code" or not texting.APPROVE_BY_TEXT.match(text)):
             return {"state": "awaiting_code", "text": f"To send from a text, reply YES {self.awaiting['code']}. (That code only goes to your phone.)"}
         awaiting, self.awaiting = self.awaiting, None

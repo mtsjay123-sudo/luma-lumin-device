@@ -23,6 +23,28 @@ SENSITIVE = re.compile(
     r"reserve|transfer|sign up|register|accept|request|invite|message|dm)\b", re.I)
 SEARCHY = re.compile(r"\bsearch\b|\bfind\b|\bq\b", re.I)
 
+# A control that pays (the owner, Dec 8: "Luma does not make payments without 2 verifications"). Read from the control's
+# own words, or from where its form goes. It always waits for the owner, a ticked site never covers it, and one yes is
+# not enough: the yes, then Confirm on their paired phone (luma.agent.yeses.wait_payment). Until then seven of
+# thirty-two paying buttons written first ("Withdraw", "Add funds", "Zelle", "Renew for $119") weren't asked about at
+# all, and eighteen were pressed on a ticked site with no question (tests/payment_lines.py).
+_AMOUNT = r"(?:[$€£¥]\s?\d|\b\d+(?:[.,]\d\d)?\s?(?:usd|eur|gbp|dollars?|euros?|pounds?)\b)"
+PAYS = re.compile(
+    r"\bpay\b|\bbuy\b|\bpurchase\b|\bdonate\b|\bcheck ?out\b|\border now\b|\bdeposit\b|"
+    r"\b(?:place|submit|complete|confirm|finish|make|schedule|send)\s+(?:a\s+|an\s+|my\s+|your\s+|the\s+)?(?:order|purchase|payment|bid|booking)\b|"
+    r"\b(?:send|request|wire|move)\s+(?:money|funds)\b|\btransfer\b(?!\s+ownership)|\b(?:wire|zelle|venmo|withdraw|cash ?out)\b|"
+    r"\b(?:add|load)\s+funds\b|\btop up\b|\b(?:leave|add|send)\s+(?:a\s+)?tip\b|"
+    r"(?=.*" + _AMOUNT + r")\b(?:send|renew|subscribe|upgrade|give|reload|tip|confirm|book|reserve|order|join|start|get|unlock|add|continue|"
+    r"charge|fund|gift|contribute|pledge|rent|bid)\b", re.I | re.S)
+PAYS_TO = re.compile(r"pay(?:ment)?s?\b|checkout|purchase|donat|billing|transfer|/orders?\b", re.I)
+
+
+def pays(item):
+    """This control would spend or move the owner's money."""
+    item = item or {}
+    words = " ".join(str(item.get(k, "")) for k in ("label", "name", "placeholder"))
+    return bool(PAYS.search(words)) or bool(PAYS_TO.search(str(item.get("form_action", ""))) and item.get("type") == "submit")
+
 SNAPSHOT_JS = r"""
 (limit) => {
   const visible = (el) => {
@@ -116,6 +138,9 @@ def checks_for_a_person(snapshot=None, item=None):
     return bool(PERSON_CHECK.search(head)) or any(checks_for_a_person(item=i) for i in (snapshot.get("elements") or [])[:60])
 
 
+PAYING = "it pays, so it takes your yes and then Confirm on your phone"
+
+
 def classify(item, *, submit=False, typing=False):
     """Return a reason string when an interaction needs owner approval."""
     words = " ".join(str(item.get(k, "")) for k in ("label", "name", "placeholder", "type", "form_action", "form_role"))
@@ -125,9 +150,13 @@ def classify(item, *, submit=False, typing=False):
         return None
     if typing and submit:
         searchy = item.get("type") in {"search", "searchbox"} or SEARCHY.search(words) or item.get("form_role") == "search"
+        if not searchy and PAYS_TO.search(str(item.get("form_action", ""))):
+            return PAYING
         return None if searchy else "submits a form"
-    if item.get("tag") == "a" and item.get("href") and not SENSITIVE.search(item.get("label", "")):
+    if item.get("tag") == "a" and item.get("href") and not SENSITIVE.search(item.get("label", "")) and not PAYS.search(str(item.get("label", ""))):
         return None
+    if pays(item):
+        return PAYING
     match = SENSITIVE.search(words)
     if match:
         return f'the "{match.group(0).lower()}" control could act on your behalf'

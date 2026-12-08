@@ -304,6 +304,8 @@
       $("yes-card").dataset.id = ask.id;
       $("yes-text").textContent = ask.kind === "house"
         ? `${ask.opens === "unlock" ? "Unlock" : "Open"} the ${ask.site} now? Luma does it the moment you tap Confirm.`
+        : ask.kind === "payment"
+        ? `Pay ${ask.what}${ask.what.includes(ask.site) ? "" : ` on ${ask.site}`}? This is the second step. Luma does it the moment you tap Confirm, and nothing is paid before.`
         : ask.kind === "standing_signin"
         ? `Let Luma sign you in to ${ask.site} whenever you ask, without checking each time? You can take this back here.`
         : `Type your password on ${ask.site}${ask.user ? ` for ${ask.user}` : ""}? Luma types it there and nowhere else.`;

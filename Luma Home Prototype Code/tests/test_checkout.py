@@ -1,10 +1,12 @@
-"""Checkout after a yes. Off until the owner turns it on in Rules. Then: the exact total, the card saved at the store (last four
-only) and where it ships, a yes, and the order goes through only if the page still shows exactly that. Never a card number or
-a password typed, never approved by text, never over the daily limit, never pressed twice."""
+"""Checkout after two verifications. Off until the owner turns it on in Rules. Then: the exact total, the card saved at the store
+(last four only) and where it ships, a yes, then Confirm on their paired phone (the owner, Dec 8: "Luma does not make payments
+without 2 verifications"; until then one yes placed the order), and the order goes through only if the page still shows exactly
+that. Never a card number or a password typed, never approved by text, never over the daily limit, never pressed twice."""
 import tempfile
 import unittest
 from pathlib import Path
 
+from luma.agent import yeses
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
 
@@ -49,6 +51,12 @@ class CheckoutTests(unittest.TestCase):
     def turn_on(self):
         self.agent.rules.set("spend", "ask")
 
+    def phone(self):
+        """The second verification: Confirm, tapped on the paired phone."""
+        waiting = [w for w in yeses.view(self.agent)["waiting"] if w["kind"] == "payment"]
+        self.assertEqual(len(waiting), 1)
+        return yeses.confirm(self.agent, waiting[0]["id"], by="phone")
+
     def test_off_until_the_owner_turns_it_on(self):
         out = self.agent.chat("check out my amazon cart")
         self.assertIn("Placing orders is off", out["text"])
@@ -60,9 +68,14 @@ class CheckoutTests(unittest.TestCase):
         self.turn_on()
         out = self.agent.chat("check out my amazon cart")
         self.assertEqual(out["state"], "pending")
-        self.assertEqual(out["text"], "Your Amazon order comes to $43.17, paid with your Visa ending in 4242, shipping to Jay Doe, Raleigh, NC. Want me to place it?")
+        self.assertEqual(out["text"], "Your Amazon order comes to $43.17, paid with your Visa ending in 4242, shipping to Jay Doe, Raleigh, NC. Want me to place it? "
+                                      "It takes your yes here, then Confirm on your phone.")
         self.assertEqual(self.browser.placed, [], "nothing is bought before the yes")
-        done = self.agent.chat("yes")
+        first = self.agent.chat("yes")
+        self.assertEqual(self.browser.placed, [], "one yes is not enough")
+        self.assertEqual(first["state"], "awaiting_phone")
+        self.assertIn("tap Confirm on your phone", first["text"])
+        done = self.phone()
         self.assertEqual(self.browser.placed, [("43.17", "Place your order")])
         self.assertIn("Your Amazon order for $43.17 is placed (order ending 4455)", done["text"])
         self.assertEqual(self.store.all("order", 5)[0]["total_cents"], 4317)
@@ -72,7 +85,8 @@ class CheckoutTests(unittest.TestCase):
         self.turn_on()
         self.agent.chat("check out my amazon cart")
         self.browser.page["total"] = "58.40"  # the price moved after the yes was asked for
-        done = self.agent.chat("yes place it")
+        self.agent.chat("yes place it")
+        done = self.phone()
         self.assertEqual(self.browser.placed, [])
         self.assertIn("didn't buy anything", done["text"])
 
@@ -115,7 +129,8 @@ class CheckoutTests(unittest.TestCase):
         self.turn_on()
         self.browser.after = {"confirmed": False, "order_number": None, "url": "https://www.amazon.com/x"}
         self.agent.chat("check out my amazon cart")
-        done = self.agent.chat("yes")
+        self.agent.chat("yes")
+        done = self.phone()
         self.assertIn("couldn't see a confirmation", done["text"])
         self.assertIn("won't press it twice", done["text"])
 

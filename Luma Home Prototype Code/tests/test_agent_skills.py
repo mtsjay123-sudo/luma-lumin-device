@@ -147,7 +147,15 @@ class BrowserTests(unittest.TestCase):
         buy = self.agent.propose("browser.click", {"ref": self.ref(page, "Buy now")})
         self.assertEqual(buy["state"], "pending")
         self.assertNotIn("ORDER PLACED", self.agent.propose("browser.read", {})["page"])
-        done = self.agent.confirm(buy["action"], buy["confirm_token"])
+        # The owner, Dec 8: no payment without two verifications. Their yes is the first and buys nothing (until that day
+        # it placed the order); Confirm on their paired phone is the second, and only then is the button pressed.
+        from luma.agent import yeses
+        first = self.agent.confirm(buy["action"], buy["confirm_token"])
+        self.assertEqual(first["state"], "awaiting_phone")
+        self.assertNotIn("ORDER PLACED", self.agent.propose("browser.read", {})["page"])
+        card = yeses.view(self.agent)["waiting"][0]
+        self.assertEqual((card["kind"], card["what"]), ("payment", "“Buy now”"))
+        done = yeses.confirm(self.agent, card["id"], by="phone")
         self.assertEqual(done["state"], "succeeded")
         self.assertIn("ORDER PLACED", done["page"])
 

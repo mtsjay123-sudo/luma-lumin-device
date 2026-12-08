@@ -339,6 +339,9 @@ def site_covers(agent, item):
     words = " ".join(str((item or {}).get(k, "")) for k in ("label", "name", "placeholder", "form_action"))
     if ALWAYS_ASKS.search(words):
         return None
+    from luma.integrations.browser import pays
+    if pays(item):
+        return None                        # it pays: their yes and then Confirm on their phone, whatever is ticked
     said = (getattr(agent, "_yes_said", "") or "").lower()
     names = {n for n in (_name(yes.get("who") or ""), yes["site"].split(".")[0], yes["site"]) if n}
     if not any(re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", said) for n in names):
@@ -548,6 +551,57 @@ def _type(agent, waiting, entry, by):
             "text": f"I've typed your password on {entry['host']}." + (f" Your name there is {entry['user']}." if entry.get("user") else "")}
 
 
+# -- a payment: two verifications, always ---------------------------------------------------------------------------
+# The owner, Dec 8: "Luma does not make payments without 2 verifications; if they forget they have to get sent a
+# message." The first is their yes to exactly what Luma showed (the total, the card, the button). The second is Confirm
+# on their paired phone, five minutes at most, used once. Nothing is paid between the two. Left waiting a minute, Luma
+# sends one message saying it's still waiting (NUDGE_AFTER); a text can remind, never confirm. Never in kids mode.
+PAY_NEEDS_PHONE = "That's your yes. One more step: tap Confirm on your phone and I'll {do}. Nothing's been paid yet."
+NUDGE_AFTER = 60
+
+
+def is_payment(tool, args):
+    """This action spends or moves the owner's money."""
+    if tool == "shop.checkout":
+        return True
+    if tool == "browser.act":
+        from luma.integrations.browser import PAYING, PAYS
+        return (args or {}).get("reason") == PAYING or bool(PAYS.search(str((args or {}).get("label", ""))))
+    return False
+
+
+def _what(tool, args):
+    if tool == "shop.checkout":
+        return f"${float(args['total']):,.2f} at {args['store']}", f"place your {args['store']} order"
+    label = " ".join(str(args.get("label") or "this").split())[:80]
+    return f"“{label}”", f"press “{label}”"
+
+
+def wait_payment(agent, row, token):
+    """The first yes to a payment came (Agent.confirm). It isn't paid: it waits for Confirm on the paired phone."""
+    if agent.mode == "kids":
+        raise Refused("I don't pay for anything in kids mode.")
+    what, do = _what(row["tool"], row["arguments"])
+    site = row["arguments"].get("store") or host_of(str(agent.store.setting("browser_url", "") or "")) or "this page"
+    waiting = _wait(agent, {"kind": "payment", "site": site, "what": what, "do": do, "action": row["id"], "token": token, "user": "", "step": "phone"})
+    waiting["expires"] = min(waiting["expires"], row["expires"])
+    agent._audit("first yes to a payment; waiting for the phone", row["tool"], {"what": what, "site": site}, "act", action=row["id"])
+    return {"state": "awaiting_phone", "action": row["id"], "waiting": waiting["id"], "section": "yes", "handy": True,
+            "text": PAY_NEEDS_PHONE.format(do=do)}
+
+
+def nudge(agent):
+    """A payment left waiting for its Confirm: one message, once, saying so. None when there's nothing to say."""
+    now = agent.clock()
+    for w in _waiting(agent):
+        if w["kind"] == "payment" and w["step"] == "phone" and not w.get("nudged") and now - w["asked"] >= NUDGE_AFTER:
+            w["nudged"] = True
+            return {"id": w["id"], "what": w["what"], "site": w["site"],
+                    "text": f"Still waiting on you: {w['what']}{'' if w['site'] in w['what'] else ' on ' + w['site']} needs your Confirm in the Luma app "
+                            "on your phone. Nothing's been paid, and it can't be confirmed by text."}
+    return None
+
+
 def wait_house(agent, what):
     """Opening the garage or unlocking a door was asked out loud (luma.agent.athome): it waits for Confirm on the paired
     phone, two minutes at most, used once. Never in kids mode."""
@@ -567,6 +621,14 @@ def confirm(agent, id, by="phone"):
     if waiting["step"] != "phone":
         raise Refused("Say yes out loud first, then confirm here.")
     _waiting(agent).remove(waiting)
+    if waiting["kind"] == "payment":   # the second verification of a payment: now, and only now, it's paid
+        if agent.mode == "kids":
+            raise Refused("Change this on your Luma, in adult mode.")
+        try:
+            done = agent._confirm_now(waiting["action"], waiting["token"], second="confirmed on the " + by)
+        except ValueError as error:
+            raise Refused("I didn't pay: " + str(error)) from None
+        return {**done, "section": done.get("section") or "yes"}
     if waiting["kind"] == "house":   # the garage or a lock: the tap is the yes, for this very thing
         if agent.mode == "kids":
             raise Refused("Change this on your Luma, in adult mode.")
@@ -588,6 +650,10 @@ def confirm(agent, id, by="phone"):
 
 def cancel(agent, id):
     waiting = _waiting(agent)
+    for w in waiting:
+        if w["id"] == id and w["kind"] == "payment":
+            try: agent.cancel(w["action"])      # the order itself is called off, not only the card on the phone
+            except ValueError: pass
     waiting[:] = [w for w in waiting if w["id"] != id]
     return view(agent)
 
@@ -629,5 +695,6 @@ def view(agent):
                           "how": y.get("how") or "said", "at": y.get("at")} for y in state["standing"]],
             "signins": signins(agent),
             "waiting": [{"id": w["id"], "kind": w["kind"], "site": w["site"], "user": w.get("user") or "", "step": w["step"], "expires": w["expires"],
-                         **({"opens": "unlock" if str(w.get("service", "")).startswith("lock/") else "open"} if w["kind"] == "house" else {})}
+                         **({"opens": "unlock" if str(w.get("service", "")).startswith("lock/") else "open"} if w["kind"] == "house" else {}),
+                         **({"what": w["what"]} if w["kind"] == "payment" else {})}
                         for w in _waiting(agent)]}
