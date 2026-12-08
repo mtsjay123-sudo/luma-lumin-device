@@ -191,6 +191,12 @@ Five parts:
 
 ### Tests
 
+- **Some tests depend on the hour they're run (found Dec 8, not fixed).** Run after about 21:00 UTC, six to nine tests
+  about alarms and reminders written that day fail (`tests/test_spoken_times.py`, `test_waiting.py`,
+  `test_when_asked.py`): "wake me up" at half past six comes back as 6:30 PM tonight where the test expects the
+  morning, and the like. They fail the same way on the code from before that evening's changes, and pass by day.
+- **The Higgsfield connector has only met a stand-in.** Nobody has signed in to a real Higgsfield account through Luma.
+
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
   Japanese voice tests that failed after other tests were fixed on Dec 6 (part 2).
 - **The app walk's picture check fails inside a full suite run, and nobody knows why** (Dec 8). In two of three full
