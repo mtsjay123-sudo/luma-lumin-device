@@ -92,6 +92,28 @@ def _soft(piece):
     return [p for p in out if p]
 
 
+# What starts a request of its own after "and then": another reminder, a timer, a list, music, the lights, a question.
+OWN_HEAD = re.compile(r"^(?:remind me|set (?:a|an|the|another)\b|start (?:a|an|the)\b|add\b.*\blist\b|put\b.*\blist\b|play\b|turn\b|wake me\b|tell me\b|"
+                      r"(?:what|how|when|where|who|why|is|are|do|does|can|could|will)\b)", re.I)
+
+
+def _strong(sentence):
+    """A sentence split at "and then", "also", "plus" and ";". Not inside a reminder or a message that goes on with
+    "then": "remind me to pick up the kids and then go to the store at 3" is one reminder. (It used to be split, and
+    only came out as one because the half-made reminder then swallowed the second half as its answer, without "and
+    then" in it. Found Dec 8 when that swallowing was fixed.)"""
+    out, pos = [], 0
+    for m in STRONG.finditer(sentence):
+        left, right = sentence[pos:m.start()].strip(), sentence[m.end():].strip()
+        if "then" in m.group(0).lower() and HOLDS_AND.match(_bare(left).lower()) and not OWN_HEAD.match(right.lower()):
+            continue
+        if left:
+            out.append(left)
+        pos = m.end()
+    out.append(sentence[pos:].strip())
+    return [p for p in out if p]
+
+
 def split(text):
     """The separate asks in a message, each as it would be said alone; None when there's one or none."""
     text = str(text or "").strip()
@@ -102,7 +124,7 @@ def split(text):
     for line in re.split(r"\s*\n+\s*", first):
         line = NUMBERED.sub("", line.strip())     # "2. add oat milk": the number isn't a sentence of its own
         for sentence in SENT.split(line):
-            for strong in STRONG.split(sentence):
+            for strong in _strong(sentence):
                 if strong and strong.strip():
                     pieces.extend(_soft(strong.strip()))
     parts = []

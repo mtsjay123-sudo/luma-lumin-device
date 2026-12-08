@@ -523,6 +523,15 @@ FAMILIES = {  # family: (need, heavy, why)
     "missing": ("company", False, "they're missing someone"),
     "fed up": ("their side", False, "they're venting"),
 }
+# Someone is crying: them, or someone of theirs ("my mom called me this morning crying", "i woke up crying"). Until Dec 8
+# the word was laughing slang wherever it stood (luma.agent.humor.LAUGH), so these were told to the brain as a laugh. With
+# a laugh beside it ("i'm crying 😂", "crying at this meme") it still is one, and this reads nothing.
+CRYING = re.compile(r"\b(?:crying|cried|sobbing|sobbed|in tears|bawling|bawled|weeping)\b", re.I)
+CRYING_LAUGH = re.compile(r"[😂🤣💀😹]|\bl+o+l+\b|\bl+m+f*a+o+\b|\bha(?:ha)+h*\b|\blaugh\w*|\bfunny\b|\bhilarious\b|\b(?:meme|tiktok|joke|pun|gif)\b|"
+                          r"\byou'?re crying\b|\bcrying (?:at|over) (?:this|that|how)\b|\b(?:has|had|got) (?:me|us|everyone) crying\b|"
+                          # "I'm crying the pool party is giving main character": said straight into what's funny, it's the slang
+                          r"\b(?:i'?m|im) crying\s+(?:the|this|that|he|she|they|you|u|not|why|how|what|bro|girl|bestie|y'?all|we|it|who)\b", re.I)
+
 # Good news said as a plain fact, with no celebrating word in it (Dec 8: "the tumor shrank", "they dropped the charges",
 # "the house is finally ours"; of 24 lines like these written first the readers above read 8). Each shape says the good
 # thing itself, so its opposite ("the tumor grew", "they pressed charges", "the house is finally empty") isn't in it.
@@ -561,7 +570,7 @@ GOOD = {"joy", "proud", "relieved"}
 ALWAYS_HEAVY = {"grief", "heartbreak", "shame", "hurt"}  # the rest are only heavy when they're clearly felt, not "a little nervous"
 ORDER = [("heartbreak", HEARTBREAK), ("fear", FEAR), ("shame", SHAME), ("hurt", HURT), ("lonely", LONELY), ("low", LOW), ("overwhelmed", OVERWHELMED),
          ("disappointed", DISAPPOINTED), ("fed up", FED_UP), ("relieved", RELIEVED), ("proud", PROUD), ("joy", JOY), ("missing", MISSING),
-         ("relieved", RELIEVED_PLAIN), ("joy", JOY_PLAIN)]
+         ("relieved", RELIEVED_PLAIN), ("joy", JOY_PLAIN), ("low", CRYING)]
 
 
 # "we got married ten years ago today", "one year ago today i got sober": a day worth marking. "N years ago today" by itself is
@@ -639,6 +648,9 @@ def _families(said):
             continue
         if pattern in (RELIEVED_PLAIN, JOY_PLAIN) and NOT_PLAINLY_GOOD.search(said):
             continue
+        if pattern is CRYING and (CRYING_LAUGH.search(said) or any(f in GOOD for f in found)
+                                  or re.search(r"\bhappy tears\b|\btears of joy\b|\bgood cry\b|\bso (?:happy|proud|relieved)\b|\bfrom (?:joy|happiness|laughing)\b", said, re.I)):
+            continue   # a laugh, or tears of joy: never read as low
         hit = pattern.search(said)
         if not hit or family in found or _negated(said, hit.end() if family in ("fear", "shame", "low", "overwhelmed") else hit.start()):
             continue

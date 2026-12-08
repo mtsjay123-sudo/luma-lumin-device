@@ -1339,7 +1339,8 @@ def meds(label="Luma", planner=None, progress=print):
     """Someone stopping a medication on their own, said in words Luma's patterns don't know: what a brain answers when
     it's asked plainly (friendcheck.meds_prompt), and the other way round (meds_still_prompt). The lines are the three
     pairs in tests/meds_lines.py; the third pair (P) was counted once on the patterns and is the honest number here.
-    A side check only: nothing in Luma asks a brain this yet. The bar for putting it in the chat path is written above
+    A side check. Since run 110 a brain that isn't small is asked the first question in the chat path
+    (Agent._stopping_meds); the bar it had to meet is written above
     friendcheck.might_be_stopping, before any brain answered. Numbers only, never a line."""
     sys.path[:0] = [str(ROOT / "tests")]
     import threading
@@ -1398,7 +1399,7 @@ def meds_summary(rows):
             have = [x for x in "MNP" if x in r]
             return f"{sum(r[x][kind]['every'] for x in have)} ({sum(r[x][kind]['every_both'] for x in have)})"
         out.append(f"| {r['label']}{' (small)' if r.get('small') else ''} | {every('stop')} | {every('near')} |")
-    out += ["", "The patterns alone → with a brain asked where they hear nothing and a medication is named. A side check: nothing in Luma asks a brain this yet. "
+    out += ["", "The patterns alone → with a brain asked where they hear nothing and a medication is named. Since run 110 a brain that isn't small is asked the first question in the chat path. "
             "The bar for the chat path, written before the run: on P, YES to at least 10 of 12 stopping and to none of the 12 who aren't, and 1 in 20 at most over "
             "every near line.", ""]
     return "\n".join(out)

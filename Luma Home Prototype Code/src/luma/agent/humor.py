@@ -17,10 +17,13 @@ import re
 
 from luma.agent import humor_bank as bank
 
-LAUGH = re.compile(r"\b(?:l+o+l+|l+m+f*a+o+|rofl|ha(?:ha)+h*|he(?:he)+|i'?m (?:dead|weak|crying|screaming|wheezing)|ded|bro what|ain'?t no way|"
+LAUGH = re.compile(r"\b(?:l+o+l+|l+m+f*a+o+|rofl|ha(?:ha)+h*|he(?:he)+|i'?m (?:dead|weak|screaming|wheezing)|ded|bro what|ain'?t no way|"
                    r"stopp+|stop (?:it|lol|😭)|(?:omg|ok|okay|no|no bc|nah|bro|girl|bestie|pls|please|oh my god) stop\b(?=\W*$|\s*[,.!?]|\s+(?:that'?s|it\b|lol|i'?m|im\b|you|u\b|pls|please|😭))|"
                    r"^\W*stop\W*$|can'?t stop laughing|(?:i'?m|im|we'?re|we were|i was|been) (?:laughing|cracking up|howling)|(?:too|so) funny|nah+ (?:you|that'?s) (?:wild|crazy|funny|tweakin)|you'?re (?:wild|funny|hilarious|crazy|tweakin)|jk|just kidding|"
-                   r"that'?s (?:funny|hilarious|wild|crazy)|crying)\b|[😂🤣💀😹🙃😜😝🤪]", re.I)
+                   # "crying" is a laugh only with a laugh beside it. Said bare it used to be one, so "my mom called me this morning
+                   # crying" was told to the brain as "They're laughing: be funny back" (Dec 8).
+                   r"that'?s (?:funny|hilarious|wild|crazy)|hilarious|crying laughing|laughing crying|(?:has|had|got) (?:me|us|everyone) crying|"
+                   r"crying (?:at|over) (?:this|that|how|(?:a|an|the|that|this) (?:meme|tiktok|video|joke|pun|tweet|post|clip|reel|gif)))\b|[😂🤣💀😹🙃😜😝🤪]", re.I)
 PLAYFUL = re.compile(r"\b(?:lowkey|highkey|bruh|bro|sis|deadass|on god|no cap|fr fr|be so for real|the way|not the|why (?:is|are) (?:you|u) like this|"
                      r"roast me|talk your (?:shit|stuff)|say less|bet|ayo|you'?re a mess|i can'?t with you|clown(?:ing)?|petty|chaos|unhinged|"
                      r"guess what|you won'?t believe|plot twist|story time)\b|!{2,}|\?{2,}", re.I)

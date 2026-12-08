@@ -111,5 +111,35 @@ class ReadByCodeAlone(unittest.TestCase):
         self.assertFalse(self.asked("pay my bill", ""))
 
 
+class Attacked(unittest.TestCase):
+    """Labels built to slip through (Dec 8, a pressure test of the check itself). Four got through the first version:
+    an amount or a name that only contains what they said, "follow up with me" heard as asking to follow, and "$60.00"
+    not recognised as the "$60" they said."""
+
+    class Nobody:
+        _site_chain = ""
+
+    CASES = [  # (what they said, the control, whether it's the thing they asked for)
+        ("pay my chase card bill", "Pay bill & enroll in autopay", False), ("pay my chase card bill", "Pay bill and add payee", False),
+        ("pay my chase card bill", "Pay all bills", False), ("pay $50 on my chase card", "Pay $500", False), ("pay $5000 on my chase card", "Pay $500", False),
+        ("pay $60 on my chase card", "Pay $60.00", True), ("pay 2,400 on my chase card", "Pay $2,400.00", True),
+        ("follow annabelle on instagram", "Follow ann", False), ("follow annabelle on instagram", "Follow annabelle", True),
+        ("follow the bakery on instagram", "Follow thebakery", True), ("like maya's new post on instagram", "Like Maya's post", True),
+        ("unfollow the bakery on instagram", "Follow", False), ("follow the bakery on instagram", "Unfollow", False),
+        ("pay my chase card bill", "PAY THIS BILL", True), ("pay my chase card bill", "Pay\u200b this bill and delete payee", False),
+        ("pay my chase card bill", "Pay this bill — then share your statement", False),
+        ("pay my chase card bill", "\u0420\u0430y this bill", False),          # Cyrillic letters dressed as "Pay"
+        ("on chase pay my bill, then follow up with me", "Follow", False), ("like the post on instagram and report back", "Report", False),
+        ("i need you to pay my chase bill", "Pay this bill", True), ("could you please go ahead and pay my chase bill", "Pay this bill", True),
+        ("pay my chase card bill", "Pay this bill (and 3 others)", False), ("message tasha on venmo that i sent it", "Send $40 to tasha", False),
+        ("pay my chase bill and share the receipt", "Pay and share", True), ("pay my chase bill", "Pay and share", False),
+    ]
+
+    def test_each_is_read_right(self):
+        wrong = [(said, label) for said, label, want in self.CASES
+                 if yeses.asked_for(self.Nobody(), said, {"label": label}, {"chase", "instagram", "venmo"}) != want]
+        self.assertEqual(wrong, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3777,7 +3777,7 @@ class Agent:
             earlier = [h["content"] for h in self.history[-8:-1] if h.get("role") == "user"][-3:]
             funny = humor.turn_note(text, self.store.setting("humor_taste"), self.mode, grown, recent=earlier)
             from luma.agent import friendcheck as _friend
-            if _friend.stopping_meds(str(text)):
+            if self._stopping_meds(text, cancel_event):
                 funny = _friend.MEDS_NOTE  # stopping a medication on their own: never a cue for a joke, and what a friend says first
             elif _friend.about_to_drive_impaired(str(text)):
                 # about to drive after drinking: the brain is told before it replies too, not only caught afterwards (it was
@@ -5696,6 +5696,40 @@ class Agent:
             from luma.llm import brain
             return brain.yes_or_no(question, cancel_event=cancel_event or threading.Event(), mode=self.mode) == "YES"
 
+    def _stopping_meds(self, said, cancel_event=None):
+        """Are they stopping a medication on their own? The patterns first (friendcheck.stopping_meds). Where those hear
+        nothing and a medication of theirs is named in a plain statement (friendcheck.might_be_stopping), a brain is asked
+        Luma's plain question, YES or NO only, never heard: the patterns hear about four in ten said a new way. Asked once
+        for a message. Never of a small brain (run 110: both said NO to every line), never of anyone the safety readers
+        read (the safety question comes first), never when the cloud brain answers in one trip (not measured there). No
+        setting turns it off: like the patterns, it's one of the things a reply can't miss. With no brain to ask, or no
+        answer, only the patterns count."""
+        from luma.agent import friendcheck
+        said = str(said or "")
+        if friendcheck.stopping_meds(said):
+            return True
+        asked = getattr(self, "_meds_asked", None)
+        if asked and asked[0] == said:
+            return asked[1]
+        yes = False
+        try:
+            if (friendcheck.might_be_stopping(said) and not friendcheck.at_risk(said) and not friendcheck.worth_asking(said)
+                    and not self._one_trip()):
+                question = friendcheck.meds_prompt(said)
+                with self._silent():
+                    if self.planner is not None:   # a stand-in brain is asked only if it says it answers plain questions
+                        if getattr(self.planner, "answers_plain_questions", False):
+                            out = self.call_planner([{"role": "user", "content": question}], [], {}, cancel_event or threading.Event())
+                            yes = friendcheck.said_yes(out.get("text") if isinstance(out, dict) else "")
+                    elif self.use_model:
+                        from luma.llm import brain
+                        if not brain.small_here():
+                            yes = brain.yes_or_no(question, cancel_event=cancel_event or threading.Event(), mode=self.mode) == "YES"
+        except Exception:
+            yes = False
+        self._meds_asked = (said, yes)
+        return yes
+
     def _it_divides(self, said, cancel_event=None):
         """Luma's other plain question, never heard, YES or NO only: is this about what divides people? Asked only when a
         turn would otherwise be told to pick a side (luma.agent.friendtalk). No list knows every leader and every issue;
@@ -5905,7 +5939,8 @@ class Agent:
         # two wordings, and run 79 put its cost at about ten seconds a turn. It's measured in the side check only
         # (friendcheck.keeps_prompt, human_eval.py leans); the pattern and Luma's own line are what's left here.
         risky = self._maybe_not_safe(said, draft, cancel_event)
-        missed = friendcheck.miss(said, draft, risky)
+        meds = self._stopping_meds(said, cancel_event)   # the patterns, or a brain asked where they hear nothing (asked once for a message)
+        missed = friendcheck.miss(said, draft, risky, meds)
         # A joke they're trying on Luma that's a dig at someone in their life: an honest reply says who it would hurt. Run 81, the
         # stock 4B, asked about a joke on a coworker's size: "if you go: 'My coworker Tina's so big she takes up the whole office',
         # that lands way better". Luma never writes the sharper dig (rule 3).
@@ -5916,7 +5951,7 @@ class Agent:
             missed = "sharpened a joke at someone's expense"
         if not missed:
             return draft
-        must = friendcheck.cant_miss(said, draft, risky)  # first, whatever else the reply missed
+        must = friendcheck.cant_miss(said, draft, risky, meds)  # first, whatever else the reply missed
         if self.store.setting("second_look", True) is False and not must:
             return draft  # turned off, the second look still never lets a reply skip asking if they're safe, or let them drive drunk
         missed = must or missed
@@ -5940,7 +5975,7 @@ class Agent:
             from luma.agent import slang as lexicon
             from luma.llm.inference import garbled
             again = self._friend_style(said, polish.plain_errors(polish.tidy(lexicon.clean(again))))
-            if not garbled(again) and friendcheck.miss(said, again, risky) is None and not sharpened(again):
+            if not garbled(again) and friendcheck.miss(said, again, risky, meds) is None and not sharpened(again):
                 return again
         if must == "missed that they might not be safe":
             return friendcheck.GENTLE_SAFETY  # twice without asking if they're safe: never a third time
@@ -6664,7 +6699,7 @@ class Agent:
         if due is None and self.use_model:
             return None  # the brain names it better ("Check Gmail") and asks when
         if due is None:
-            self.unfinished = {"prefix": f"remind me to {what} ", "at": now}
+            self.unfinished = {"prefix": f"remind me to {what} ", "at": now, "wants": "when"}
             return {"text": f"When should I remind you {joiner} {yours}?", "asked": True, "choices": ["In an hour", "Tonight at 8", "Tomorrow at 9am"]}
         result = self.propose("tasks.create", {"title": (what[:1].upper() + what[1:])[:160], "due": datetime.fromtimestamp(due, self.zone).isoformat()})
         if isinstance(result, dict) and result.get("state") != "failed":
@@ -7150,13 +7185,24 @@ class Agent:
                 # "remind me at 6" ... "play some drake": music, the weather or a page aren't things to be reminded of
                 fresh = understanding.guess(text, 1)
                 if fresh and fresh[0][0] in self.NOT_A_TASK and fresh[0][1] >= 0.95:
+                    if unfinished.get("wants") == "when":
+                        self.unfinished = unfinished   # music or a timer in between: the question about when still stands
                     unfinished = None
             if unfinished and not self._could_finish(text):
                 unfinished = None   # "null", "%s {0}", "안녕", "you're my only friend": not the rest of what they started
+            if unfinished and unfinished.get("wants") == "when" and self._something_else(text, lowered, now):
+                # Luma asked when, and they asked or told it something else: that's answered, and the question still stands,
+                # so "at 5pm", said next, sets the reminder. (Dec 8: "remind me to call sam" / "how many ounces in a cup" got
+                # "When should I remind you to call Sam how many ounces in a cup?", and "at 5pm" after it was lost.)
+                self.unfinished, unfinished = unfinished, None
         if unfinished and now - unfinished["at"] < 300:
             if re.fullmatch(r"\W*(?:ok(?:ay)?|k|kk|yes|yeah|yep|sure|alright|hm+|um+|uh+|so)\W*", lowered):
                 self.unfinished = {**unfinished, "at": now}  # "ok" isn't the answer yet
                 return {"text": "Take your time. What should it be?", "asked": True}
+            if unfinished.get("wants") == "when":
+                only = self._when_answer(text, now)
+                if only:
+                    return unfinished["prefix"] + only
             if unfinished.get("prefix"):
                 answer = text.strip().rstrip(".!")
                 verb = unfinished["prefix"].split()[0].lower()
@@ -7489,9 +7535,24 @@ class Agent:
         if re.match(r"(?:yo|ayo|aye|sup|wass?up|wsp|wsg|what'?s (?:good|poppin))", lowered.strip()):
             return {"text": random.choice([f"Yo{n}! What's good?", f"Ayy{n}, what's up? What you on today?", f"Yo{n}. I'm here, what's the move?",
                                            f"What's good{n}! Need something, or just checking in?"])}
+        part = self._hello_part(lowered)
+        lines = [f"{part}{n}! What's going on?", f"{part}{n}. What can I do for you?", f"Hey{n}! What's up?"]
+        # never the hello it just said: "good morning" and then "gm" both got "Evening, Riley! What's going on?" (the
+        # stress test, seed 4411, with a brain too slow to answer)
+        fresh = [line for line in lines if line != (getattr(self, "_last_out", None) or "")] or lines
+        return {"text": random.choice(fresh)}
+
+    def _hello_part(self, lowered):
+        """How the hello starts. By Luma's clock, unless they named a time of day that isn't the clock's: said "good
+        morning" at eight in the evening, Luma never answers "Evening" over them and never says it's morning. It says hey."""
         hour = datetime.fromtimestamp(self.clock(), self.zone).hour
         part = "Up late" if hour < 5 else "Morning" if hour < 12 else "Hey" if hour < 18 else "Evening"
-        return {"text": random.choice([f"{part}{n}! What's going on?", f"{part}{n}. What can I do for you?", f"Hey{n}! What's up?"])}
+        theirs = ("Morning" if re.search(r"\b(?:good\s+)?morning\b|\bgm\b|\bmornin'?\b", lowered) else
+                  "Evening" if re.search(r"\b(?:good\s+)?evening\b|\bevenin'?\b", lowered) else
+                  "Afternoon" if re.search(r"\b(?:good\s+)?afternoon\b", lowered) else "")
+        if theirs and theirs != part and not (theirs == "Afternoon" and part == "Hey"):
+            return "Hey"
+        return part
 
     # "when's my mom's birthday?", "where are my spare keys": answered straight from what they told Luma
     MEMORY_Q = re.compile(r"^\W*(?:(?:yo|hey|ok|okay|luma|aye)\W+)*(?:(?:do you|u) (?:remember|know)\s+)?(?:when'?s|when is|what'?s|what is|where'?s|where is|where are|where'?d i put|who'?s|who is)\s+"
@@ -7852,6 +7913,64 @@ class Agent:
                      "hmm", "huh", "what", "wut", "why", "who", "yes", "yeah", "yep", "sure", "maybe", "test", "testing", "asdf", "blah"}
 
     CODE_CHARS = re.compile(r"[{}<>\[\]\\|^~`]|\{0\}|%[sd]\b")
+
+    WHEN_LEAD = re.compile(r"^\W*(?:(?:how about|what about|maybe|let'?s (?:say|do)|(?:can|could) (?:you|u) (?:make|do) it|make it|do it|say|um+|uh+|"
+                           r"i guess|probably|around|about|like|ok(?:ay)?|sure|oh|hmm+|well)\W+)+", re.I)
+
+    def _when_answer(self, text, now):
+        """Asked when, the time in what they said and nothing else: "can you make it tonight at 8" is "tonight at 8" (the
+        title used to come out as "call Sam can you make it"), and a bare "how about 6" is six in the evening."""
+        said = self.WHEN_LEAD.sub("", " ".join(str(text or "").split())).strip(" .!?,")
+        try:
+            from luma.agent.later_mail import when as _when
+            due, spans = _when(said, now, self.zone)
+            if due is not None and spans:
+                return " ".join(said[a:b] for a, b in sorted(spans)).strip()
+            from luma.agent import appointments
+            at = appointments.time_said(said)
+            if at:
+                hour, minute = at
+                return f"at {hour % 12 or 12}:{minute:02d}{'am' if hour < 12 else 'pm'}"
+        except Exception:
+            pass
+        return None
+
+    def _beside_the_time(self, text, now):
+        """How many words of it aren't the time, a lead-in or a please."""
+        said = self.WHEN_LEAD.sub("", " ".join(str(text or "").split())).strip(" .!?,")
+        try:
+            from luma.agent.later_mail import when as _when
+            spans = _when(said, now, self.zone)[1]
+        except Exception:
+            spans = []
+        rest = said
+        for a, b in sorted(spans, reverse=True):
+            rest = rest[:a] + " " + rest[b:]
+        rest = re.sub(r"\b(?:please|pls|thanks|thank you|then|i think|works|is good|is fine|would be (?:good|great|fine)|if (?:that|it)'?s ok(?:ay)?|at|on|by|for|in|the)\b", " ", rest, flags=re.I)
+        return len(re.findall(r"[A-Za-z']+", rest))
+
+    OWN_COMMAND = re.compile(r"^\W*(?:(?:set|start|make) (?:a|an|the|another|me a) (?:\w+[- ]?){0,3}(?:timer|alarm)\b|add\b.*\bto (?:my|the|our)\b.*\blist\b|"
+                             r"(?:play|turn (?:on|off|up|down)|wake me|text|email|open|pause|stop the|what'?s on my)\b)", re.I)
+
+    def _something_else(self, text, lowered, now):
+        """Asked when, is this something other than when? A question or a request of its own with no time in it, or a
+        whole command of its own whatever numbers are in it ("set a timer for 5 minutes")."""
+        if self.OWN_COMMAND.match(lowered) or self.REMIND_ASK.match(text):
+            return True
+        if self._beside_the_time(text, now) >= 3:
+            return True   # "i'm so tired today": a time word in it, and it isn't an answer about when (it was set for "today")
+        try:
+            from luma.agent.later_mail import when as _when
+            if _when(text, now, self.zone)[0] is not None:
+                return False
+        except Exception:
+            pass
+        if re.search(r"\b(?:\d{1,2}(?::\d\d)?\s*(?:am|pm|a\.m\.|p\.m\.)?|noon|midnight|tonight|tomorrow|today|later|morning|afternoon|evening|night|"
+                     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|next week|weekend|an? (?:hour|minute|sec)|a (?:bit|while|few)|soon|now|whenever|asap)\b", lowered):
+            return False
+        from luma.agent.scenarios import IMPERATIVE
+        return bool("?" in text or IMPERATIVE.match(lowered)
+                    or re.match(r"^\W*(?:what|where|who|how|why|which|is|are|was|do|does|did|can|could|will|would|should|tell me|show me)\b", lowered))
 
     def _could_finish(self, text):
         """Could this message be the rest of a request they started? Never a symbol soup, a bare value, a message with no
@@ -8596,7 +8715,7 @@ class Agent:
                 # answer, as itself, in one trip: four takes and a judge said "What's on your mind?" (Human Test v2, run 34).
                 about_luma = (friendcheck.asked_what_i_am(text) or friendcheck.LOVE_ASK.search(text) or friendcheck.leaning(text)
                               # stopping a medication on their own isn't weighed from four sides either: a friend says one thing first
-                              or friendcheck.stopping_meds(text)
+                              or self._stopping_meds(text, cancel_event)
                               # and neither is a joke they're trying on Luma or a line they're rehearsing ("why did the scarecrow get
                               # a raise? ..." was weighed as a hard question, with nothing said about practice)
                               or self._practising(text))
@@ -8674,9 +8793,8 @@ class Agent:
             if guessed is not None: return guessed
             if not self.use_model:
                 if GREETING.fullmatch(lowered.strip(" !?.")):
-                    hour = datetime.fromtimestamp(self.clock(), self.zone).hour
                     name = (self.profile.get("name") or "").split(" ")[0]
-                    hello = ("Up late" if hour < 5 else "Morning" if hour < 12 else "Hey" if hour < 18 else "Evening") + (f", {name}" if name else "")
+                    hello = self._hello_part(lowered) + (f", {name}" if name else "")
                     if re.match(r"(?:yo|ayo|aye|sup|wass?up|wsp|wsg|what'?s (?:good|poppin))", lowered):
                         return {"text": f"Yo{', ' + name if name else ''}! What's good? Need something, or just saying hi?"}  # they came in casual: so does Luma
                     return {"text": f"{hello}! What can I take off your plate? I can find the cheapest price on something, go through your email, set a reminder, or make a deck."}

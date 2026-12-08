@@ -61,6 +61,19 @@ def local(host):
         return host == "localhost" or host.endswith((".local", ".lan", ".home.arpa", ".home", ".internal"))
 
 
+def _only_here(host):
+    """An address that means this very machine, or nothing off it: loopback, link-local, unspecified. It can't be handed
+    to another Luma: there it would point at that Luma itself."""
+    host = str(host or "").strip("[]").lower()
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast
+
+
 def _address(url, https_or_local=True):
     u = urllib.parse.urlsplit(str(url or "").strip())
     if u.scheme not in {"http", "https"} or not u.hostname or u.username or u.password or u.query or u.fragment:
@@ -232,8 +245,11 @@ class House:
                 base = _address(where, key == "ha")
             except HouseError:
                 continue
-            if key != "ha" and not local(urllib.parse.urlsplit(base).hostname):
+            host = urllib.parse.urlsplit(base).hostname or ""
+            if key != "ha" and not local(host):
                 continue                     # a Roku or a Hue bridge is on the home's own network, or it isn't taken
+            if _only_here(host):
+                continue                     # "localhost" on the computer isn't the same place on the lamp: it stays where it was
             secret = hub.get("pass")
             if key == "ha":
                 if not isinstance(secret, dict) or not (secret.get("long") or (secret.get("refresh") and secret.get("client"))):
@@ -255,6 +271,8 @@ class House:
         for d in (bundle.get("devices") or [])[:500]:
             if not isinstance(d, dict) or d.get("via") not in taken or d.get("kind") not in KINDS:
                 continue
+            if (str(d["via"]).startswith("roku") and d["kind"] not in ("media_player", "remote")) or (d["via"] == "hue" and d["kind"] != "light"):
+                continue                     # a TV isn't a lock: each hub brings only the kinds of thing it has
             if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]{1,80}", str(d.get("id") or "")) or d["id"] in {x["id"] for x in devices}:
                 continue
             via, ref = d["via"], str(d.get("ref") or "")
@@ -271,6 +289,13 @@ class House:
         self._save(st)
         self._pass.clear()
         return {**self.view(), "taken": sorted(taken)}
+
+    def forget_taken(self, taken):
+        """After a move: forget here only what the lamp really took."""
+        for hub in list(taken or []):
+            if hub in self.state()["hubs"]:
+                self.forget(hub)
+        return self.view()
 
     def _merge(self, via, found):
         """The devices a hub has now, in place of the ones it had. A device the owner switched off stays off."""

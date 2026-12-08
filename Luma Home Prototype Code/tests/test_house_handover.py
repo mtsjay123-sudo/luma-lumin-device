@@ -82,6 +82,29 @@ class WhatALampRefuses(Handed):
         self.assertFalse([d for d in st["devices"] if d["via"] == "hue"])
         self.assertIn("ha", view["taken"])
 
+    def test_an_address_that_means_this_very_machine_isnt_handed_over(self):
+        # "localhost" on the computer would be the lamp itself on the lamp (found by throwing hostile bundles at take)
+        for where in ("http://127.0.0.1:8060", "http://localhost:8060", "http://169.254.169.254", "http://0.0.0.0:8060", "http://[::1]:8060"):
+            bundle = {"version": 1, "hubs": {"roku": {"where": where, "name": "TV"}}, "devices": []}
+            self.assertEqual(self.lamp.take(bundle)["taken"], [], where)
+        bundle = {"version": 1, "hubs": {"ha": {"where": "http://localhost:8123", "pass": {"long": "x"}}}, "devices": []}
+        self.assertEqual(self.lamp.take(bundle)["taken"], [])
+
+    def test_each_hub_brings_only_the_kinds_of_thing_it_has(self):
+        bundle = self.house.bundle()
+        bundle["devices"] += [{"id": "lock.front_gate", "kind": "lock", "via": "roku", "name": "Gate"},
+                              {"id": "cover.garage_two", "kind": "cover", "via": "hue", "name": "Garage", "ref": "lights/1/state", "garage": True}]
+        ids = {d["id"] for d in self.lamp.take(bundle)["devices"]}
+        self.assertNotIn("lock.front_gate", ids)
+        self.assertNotIn("cover.garage_two", ids)
+        self.assertIn("lock.front_door", ids, "Home Assistant's own lock still comes")
+
+    def test_wrong_shapes_never_raise_and_never_take(self):
+        for hubs in ({"ha": "x", "hue": 5, "roku": None}, {"ha": {"where": "http://user:pw@192.168.1.5:8123", "pass": {"long": "x"}}},
+                     {"hue": {"where": "http://192.168.1.30", "pass": ["u"]}}, {"roku": {"where": "file:///etc/passwd"}},
+                     {"roku": {"where": "http://192.168.1.4@8.8.8.8:8060"}}):
+            self.assertEqual(self.lamp.take({"version": 1, "hubs": hubs, "devices": ["x", 5, None, {"id": 7}]})["taken"], [], hubs)
+
     def test_something_that_isnt_a_home_is_refused(self):
         for bad in (None, [], {"version": 2, "hubs": {}}, {"version": 1, "hubs": "x"}):
             with self.assertRaises(HouseError):
@@ -106,6 +129,17 @@ class OverTheLink(LinkBase):
         self.assertIn("climate.hallway", self.device.house.usable())
         self.assertEqual(self.device.house._secret("ha"), {"long": "eyJhbGciOiJIUzI1NiJ9.long-lived.token"})
         self.assertFalse(self.laptop.house.connected(), "the computer forgot its copy, as asked")
+
+    def test_what_the_lamp_couldnt_take_stays_connected_on_the_computer(self):
+        st = self.laptop.house.state()
+        st["hubs"]["ha"]["where"] = "http://localhost:8123"       # Home Assistant running on this very computer
+        self.laptop.house._save(st)
+        self.pair()
+        got = self.laptop.link.give_house(forget_here=True)
+        self.assertEqual(got["taken"], ["roku"])
+        self.assertEqual(got["left"], ["Home Assistant"])
+        self.assertIn("ha", self.laptop.house.state()["hubs"], "not forgotten: the lamp never took it")
+        self.assertNotIn("roku", self.laptop.house.state()["hubs"])
 
     def test_a_lamp_in_kids_mode_takes_nothing(self):
         self.pair()

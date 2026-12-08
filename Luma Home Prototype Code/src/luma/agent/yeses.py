@@ -213,6 +213,30 @@ FINISHES = {"confirm", "submit", "continue", "next", "done", "ok", "okay", "yes"
 PLAIN = {"this", "that", "it", "now", "here", "a", "an", "the", "to", "my", "your", "and", "for", "on", "in", "with", "of", "please",
          "message", "post", "comment", "request", "bill", "payment", "reply", "item", "new", "up", "out", "make", "do"}
 CARRIES = {"post", "send", "write", "add", "publish"}
+_PARTICLES = {"up", "back", "out", "down", "off", "over", "through", "along", "around"}
+_JOINS = re.compile(r"\b(?:and|then|plus|also)\b|[&+]|—|–|;", re.I)
+
+
+def _plain(word):
+    """A word as it's compared: no possessive, nothing but letters, digits and what a handle is made of."""
+    return re.sub(r"[^a-z0-9@_]", "", re.sub(r"['’]s$", "", str(word).lower()))
+
+
+def _numbers(text):
+    """Every number in it, as a number: "$2,400.00" and "2400" are the same amount, "$500" and "$5000" aren't."""
+    out = set()
+    for raw in re.findall(r"\d[\d,]*(?:\.\d+)?", str(text or "")):
+        try:
+            out.add(float(raw.replace(",", "")))
+        except ValueError:
+            pass
+    return out
+
+
+def _said_words(said):
+    """What they said, as whole words, and as two or three of them run together ("the bakery" for a handle "thebakery")."""
+    words = [w for w in (_plain(w) for w in _tokens(said)) if w]
+    return set(words) | {"".join(words[i:i + n]) for n in (2, 3) for i in range(len(words) - n + 1)}
 # What comes just before a word used as a request: "pay ...", "... and pay", "can you pay", "i want to pay".
 _LEADS = {"and", "then", "to", "please", "pls", "you", "just", "go", "also", "luma", "can", "could", "would", "will", "gonna", "wanna",
           "lets", "now", "ahead", "should", "must", "gotta", "kindly", "quickly", "again"}
@@ -234,6 +258,8 @@ def _as_a_request(said, family, site_words):
         before = words[i - 1] if i else ""
         if _NOT.search(" ".join(words[:i]) + " "):
             continue
+        if i + 1 < len(words) and words[i + 1] in _PARTICLES:
+            continue                       # "follow up with me", "report back": another verb altogether
         if not i or before in _LEADS or before in site_words or before.rstrip(".,:;!") != before or re.search(r"[,.:;!]\s*" + re.escape(word) + r"\b", said.lower()):
             return True
     return False
@@ -252,15 +278,23 @@ def asked_for(agent, said, item, site_words=()):
     site_words = {w for w in site_words if w}
     actions = [w for w in words if w in _FAMILY]
     rest = [w for w in words if w not in _FAMILY and w not in PLAIN and w not in FINISHES and w not in site_words]
-    squeezed = re.sub(r"[^a-z0-9@$_.]", "", said.lower())
-    if any(re.sub(r"[^a-z0-9@$_.]", "", w) not in squeezed for w in rest):
-        return False                       # it names something they never said: a person, an amount, "all"
+    if not _numbers(label) <= _numbers(said):
+        return False                       # an amount they didn't say ("Pay $500" after "pay $5000")
+    theirs = _said_words(said)
+    if any(_plain(w) not in theirs for w in rest if _plain(w) and not re.fullmatch(r"[\d$.,]+", w)):
+        return False                       # it names something they never said, as a whole word: a person, "all"
+    if not str(label).isascii() and any(ord(c) > 0x2ff and c.isalpha() for c in label):
+        return False                       # letters from another alphabet dressed as the word they said
     if actions:
         # The control's own verb is its first action word: "Delete comment" deletes, whatever they said about a comment
         # (found on the second set: "go on reddit and comment that it worked" covered it). Only a carrier ("Post
         # comment", "Send message", "Add reply") stands in for the thing it carries.
         mine = actions if actions[0] in CARRIES else actions[:1]
-        if not any(_as_a_request(said, _FAMILY[w], site_words) for w in mine):
+        if _JOINS.search(label):
+            # "Pay and share": two things on one control. Each has to be something they asked for.
+            if not all(_as_a_request(said, _FAMILY[w], site_words) for w in actions):
+                return False
+        elif not any(_as_a_request(said, _FAMILY[w], site_words) for w in mine):
             return False
     elif all(w in FINISHES or w in PLAIN for w in words):
         return bool(getattr(agent, "_site_chain", "")) and agent._site_chain == said

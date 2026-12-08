@@ -4355,7 +4355,8 @@
           move.disabled = true; move.textContent = "Moving…";
           try {
             const r = await api("/api/link/give-house", { forget_here: true });
-            toast(`Done. Your Luma has ${r.taken.length === 1 ? "it" : "all of it"} now.`);
+            toast(r.left && r.left.length ? `Moved. ${r.left.join(", ")} stayed on this computer: your Luma can't reach it from where it is.`
+              : `Done. Your Luma has ${r.taken.length === 1 ? "it" : "all of it"} now.`);
             await houseSheet(); renderSettings();
           } catch (e) { toast(e.message); move.disabled = false; move.textContent = "Move my home to my Luma"; }
         });

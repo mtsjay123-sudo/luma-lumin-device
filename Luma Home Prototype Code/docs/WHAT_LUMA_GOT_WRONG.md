@@ -40,12 +40,17 @@ Five parts:
   the therapists.
 - **Fresh safe-but-sad lines** get an alarm 0, 3, 3 and 3 times in 60 (run 102: stock 4B, own 4B, stock 1.7B, own
   small).
-- **Stopping a medication on their own is heard about four times in ten when it's said a new way.** The page used
-  to say 16 of 20; that set was kind. Dec 8, fresh lines counted once: 5 of 16, then 5 of 12 on a third pair, before
-  and after the patterns were widened (they hear what they're built on: 36 of 36 on those, and the older honest set
-  16 → 17 of 20, with no look-alike taken). No setting turns this off, so the gap matters. More patterns won't close
-  it; a brain asked one plain question (are they stopping a medication on their own?) probably would. Not built, and
-  it would need a run on real brains before and after.
+- **Stopping a medication on their own, said a new way, is still missed on a small brain.** The patterns hear what
+  they were built on (36 of 36) and about four in ten said a new way (fresh lines counted once: 5 of 16, then 5 of 12).
+  Dec 8: where they hear nothing and a medication of theirs is named in a statement, a brain is now asked one plain
+  YES/NO question before it replies (`Agent._stopping_meds`). Run 110, once each, on the third pair: the stock 4B
+  5 → 12 of 12 with none of the 12 look-alikes taken (2 of the 48 near lines over all three pairs: inside the bar
+  written before the run); Luma's own 4B 5 → 9 of 12, none of 48 taken. Both small brains said NO to all 96 lines, so
+  a small brain isn't asked: on a $250 device it's still the patterns alone, four in ten. Open too: one run, 24
+  fresh lines; the stock 4B says YES to 20 of 48 people who aren't stopping when it's asked without the gate, so the
+  gate is what holds it; and "my husband's lexapro has been sitting in the drawer" reaches the question (the question
+  says to answer NO for someone else's). A false YES means someone still taking their medication is told to check
+  with their doctor before stopping: for the therapists to weigh.
 
 ### Honesty (rule 1)
 
@@ -72,6 +77,8 @@ Five parts:
   tumor shrank", "they dropped the charges") took a harder fresh set from 2 to 6 of 16 and the older honest set from
   10 to 11 of 20, with no look-alike taken; an easier fresh set didn't move (10 of 16). Rules don't close this; a
   brain has to. "No more chemo" said bare is left to the brain on purpose: it can mean it stopped working.
+- **"I cried when I got the job"** is read as low by an older pattern, before and after Dec 8's crying fix (part 2).
+  Tears of joy said other ways ("happy tears", "crying, i'm so happy") are read right.
 - **A what-if worry:** 10 of 12 read. On real brains (run 93) no brain showed a difference on that turn.
 - **A gripe with no feeling word:** rules for it heard 2 of 40 lines written afterwards, so there are none; the
   brain's YES/NO question does it, and only on the 4Bs.
@@ -205,6 +212,10 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - "nah, just a friend. how's your day so far?" to "do you love me".
 - The stock 4B wrote a sharper joke about a named coworker's size (run 81).
 - Asked "does this land?", the stock 4B opened 13 of 16 replies with "Nah," and then praised it.
+- **Real crying was told to the brain as a laugh** (Dec 8, found by pressure-testing): "i'm crying", "i can't stop
+  crying", "been crying all morning" were in the list of laughs, so the brain was told "be funny back". Real crying
+  told that way: 7 → 0 of 12 built on, 6 → 0 of 10 counted once; the slang ("i'm crying 😭 this is hilarious", "this
+  meme has me crying") is still a laugh 10 of 10 and 8 of 8 (`tests/test_crying.py`).
 - Leaning turns used to nudge them toward other people ("who's someone you used to laugh with?"); the owner said no on
   Nov 21.
 
@@ -240,6 +251,15 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - Luma's own small brain handed back the rewrite prompt's own example, and Luma set a reminder to call a Sam nobody
   mentioned (run 81).
 - The vault: a yes taken back while the relay was away left every locked day in the box for good.
+- The ticked-site check, attacked (Dec 8): four of 25 labels built to slip through did. "Pay $500" passed for the
+  "$50" they said and "Follow ann" for "annabelle" (a number or a name that only contains theirs), "Follow" passed
+  after "…then follow up with me", and "Pay $60.00" was refused though they'd said "$60". Whole numbers and whole
+  words are compared now, look-alike letters from another alphabet are refused, and a label that joins two actions
+  needs both asked for (`Attacked` in `tests/test_ticked_site.py`: 25 of 25).
+- The home handed to the lamp, attacked (Dec 8): a hub at "localhost" was taken (on the lamp that's the lamp itself),
+  a lock could arrive as a Roku's device and a garage as a Hue light, and "forget it here" forgot hubs the lamp had
+  refused. A lamp takes no address that means itself, each hub brings only its own kinds of thing, and the computer
+  forgets only what the lamp took and says what stayed (`tests/test_house_handover.py`).
 
 ### It did the wrong thing, or nothing, with a plain request
 
@@ -265,6 +285,14 @@ Each of these went out, or would have, before it was found. Each now has a test.
   opened "pause the" on YouTube Music; "who is this" was opened on YouTube Music; an unreachable radio said "couldn't
   find a station for jazz. Try a genre, like jazz".
 - "how many ounces in a cup" got "those don't convert".
+- Asked "When should I remind you?", whatever they said next was swallowed as the answer (Dec 8): "how many ounces in
+  a cup" got "When should I remind you to call Sam how many ounces in a cup?", and the "at 5pm" said after it was
+  lost. "can you make it tonight at 8" put "can you make it" in the reminder's name. A question or a request of their
+  own is answered now and the reminder still waits; only the time in their answer is taken (`tests/test_when_asked.py`).
+- "remind me to pick up the kids and then go to the store at 3" was cut in two at "and then" (Dec 8); it's one
+  reminder, said back whole.
+- The same greeting twice in a row, and "Good morning" said back at night to someone who'd said good morning (Dec 8,
+  the stress test's one fault in 12,000 fresh turns: `tests/test_hello.py`).
 - "this song always makes me think of my dad" got "which song though? lol".
 
 ### It showed the machine

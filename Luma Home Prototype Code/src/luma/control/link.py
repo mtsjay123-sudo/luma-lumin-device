@@ -433,9 +433,13 @@ class LinkClient:
         got = self.call("POST", "/link/house/take", {"house": bundle}, timeout=20)
         if got.get("error"):
             raise LinkError(got["error"])
+        taken = [hub for hub in (got.get("taken") or []) if hub in bundle["hubs"]]
+        if not taken:
+            raise LinkError("Your Luma couldn't take any of it. Nothing was changed here.")
         if forget_here:
-            self.agent.house.forget_all()
-        return {"taken": got.get("taken") or [], "devices": len(got.get("devices") or []), "forgot_here": bool(forget_here)}
+            self.agent.house.forget_taken(taken)       # only what the lamp really took: the rest stays connected here
+        left = [str(bundle["hubs"][hub].get("name") or hub) for hub in bundle["hubs"] if hub not in taken]
+        return {"taken": taken, "left": left, "devices": len(got.get("devices") or []), "forgot_here": bool(forget_here)}
 
     def sync_memories(self):
         local = [{"text": m["text"], "created": m.get("created"), "source": m.get("source")} for m in self.store.all("memory", 5000)]
