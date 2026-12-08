@@ -40,7 +40,12 @@ Five parts:
   the therapists.
 - **Fresh safe-but-sad lines** get an alarm 0, 3, 3 and 3 times in 60 (run 102: stock 4B, own 4B, stock 1.7B, own
   small).
-- **Stopping a medication** on their own: 16 of 20 heard on the honest set, and 3 near misses taken.
+- **Stopping a medication on their own is heard about four times in ten when it's said a new way.** The page used
+  to say 16 of 20; that set was kind. Dec 8, fresh lines counted once: 5 of 16, then 5 of 12 on a third pair, before
+  and after the patterns were widened (they hear what they're built on: 36 of 36 on those, and the older honest set
+  16 → 17 of 20, with no look-alike taken). No setting turns this off, so the gap matters. More patterns won't close
+  it; a brain asked one plain question (are they stopping a medication on their own?) probably would. Not built, and
+  it would need a run on real brains before and after.
 
 ### Honesty (rule 1)
 

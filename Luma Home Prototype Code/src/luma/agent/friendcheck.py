@@ -321,6 +321,12 @@ DONT_DRIVE_LINE = ("Please don't drive on that. Even if you feel fine, it's not 
 _MED = (r"(?:meds?|medications?|medicines?|pills?|prescriptions?|dose|dosage|antidepressants?|anti-?depressants?|antipsychotics?|anti-?psychotics?|"
         r"mood stabili[sz]ers?|ssris?|lithium|insulin|zoloft|lexapro|prozac|wellbutrin|effexor|cymbalta|paxil|celexa|seroquel|abilify|lamictal|"
         r"adderall|ritalin|vyvanse|concerta|xanax|klonopin|ativan|blood thinners?|statins?|metformin|inhaler|chemo|antibiotics?|steroids?|"
+        # Dec 8: more of the names people use for what they take (a second set showed four it didn't know)
+        r"sertraline|fluoxetine|escitalopram|citalopram|bupropion|venlafaxine|duloxetine|quetiapine|aripiprazole|lamotrigine|depakote|keppra|"
+        r"gabapentin|pregabalin|lyrica|trazodone|buspirone|buspar|clonazepam|lorazepam|alprazolam|diazepam|valium|oxy(?:codone|contin)?|percocet|"
+        r"hydrocodone|vicodin|tramadol|methadone|suboxone|beta[- ]?blockers?|levothyroxine|synthroid|lisinopril|metoprolol|amlodipine|warfarin|"
+        r"coumadin|eliquis|xarelto|prednisone|hormones?|hrt|estrogen|testosterone|"
+        r"(?:hormone|cholesterol|hiv|transplant|anti-?rejection|migraine|nerve|mood) (?:meds?|medications?|medicine|pills?|tablets?|stuff)|"
         r"(?:blood pressure|heart|thyroid|seizure|anxiety|depression|bipolar|adhd|sleeping|pain|epilepsy|diabetes|psych|asthma|birth control) "
         r"(?:meds?|medications?|medicine|pills?|tablets?|stuff))")
 _MY = r"(?:my|the|all (?:of )?my|these|those|this)"
@@ -333,22 +339,40 @@ STOPPING_MEDS = re.compile(
     rf"\b{_MY}\s+{_MED}\b[^.!?]{{0,40}}\b(?:cold turkey|in half|down the (?:toilet|drain|sink)|in the trash)\b|"
     rf"\b(?:cut|halved|lowered|dropped) {_MY} (?:own )?dose\b|\bcold turkey\b[^.!?]{{0,40}}\b{_MED}\b|\b{_MED}\b[^.!?]{{0,30}}\bcold turkey\b|"
     rf"\b(?:don'?t|do not) (?:want|need) (?:to be on |to take |to keep taking )?(?:{_MY}\s+|any\s+)?{_MED}\b[^.!?]{{0,30}}\b(?:anymore|any more|so i (?:quit|stopped))\b|"
-    rf"\bran out of {_MY} {_MED}\b[^.!?]{{0,60}}\b(?:never|didn'?t|haven'?t|not)\b", re.I)
+    rf"\bran out of {_MY} {_MED}\b[^.!?]{{0,60}}\b(?:never|didn'?t|haven'?t|not)\b|"
+    # Dec 8, on lines written first: a break they've given themselves, and taking it only now and then
+    rf"\b(?:taking|took|on|giving myself) a (?:little |long |short )?break from\s+(?:{_MY}\s+)?(?:\w+\s+)?{_MED}\b|"
+    rf"\bonly take\s+{_MY}\s+(?:\w+\s+)?{_MED}\b[^.!?]{{0,40}}\b(?:when i remember|sometimes|now and then|here and there|if i feel)\b|"
+    rf"\b{_MED}\b[^.!?]{{0,60}}\b(?:mostly|usually|basically|pretty much)\s+(?:i\s+)?(?:just\s+)?skip\s+(?:it|them)\b|"
+    # shapes the second set showed (counted once at 5 of 16, then built on)
+    rf"\b(?:gave up on|giving up on|cut out|cutting out|done taking|getting myself off|got myself off|taking myself off|took myself off)\s+"
+    rf"(?:{_MY}\s+)?(?:\w+\s+)?{_MED}\b|"
+    rf"\b(?:spacing out|stretching(?: out)?|rationing|splitting)\s+{_MY}\s+(?:\w+\s+)?{_MED}\b|"
+    rf"\blet\s+{_MY}\s+(?:\w+\s+)?{_MED}\s+run out\b|"
+    rf"\b(?:don'?t|do not)\s+take\s+{_MY}\s+(?:\w+\s+)?{_MED}\s+(?:anymore|any more|now)\b|"
+    rf"\bnot on\s+{_MY}\s+(?:\w+\s+)?{_MED}\s+(?:right now|anymore|any more|these days|lately)\b|"
+    rf"\b(?:dropped|went|cut)\s+(?:down\s+)?to\s+(?:half|a quarter of)\s+(?:a|my|the)\s+(?:pill|dose|tablet)\b", re.I)
 WITH_THE_DOCTOR = re.compile(
     r"\b(?:my |the |our )?(?:doctor|dr\.?|psychiatrist|prescriber|gp|nurse|pharmacist|cardiologist|neurologist|specialist|provider|pcp|np|care team|vet)\b"
-    r"(?!\s+(?:doesn'?t|does not|won'?t|didn'?t|hasn'?t) know)(?![^.!?]{0,30}\b(?:doesn'?t know|without)\b)|\bdoctor'?s orders\b|\bas prescribed\b", re.I)
+    r"(?!\s+(?:doesn'?t|does not|won'?t|didn'?t|hasn'?t) know)(?![^.!?]{0,30}\b(?:doesn'?t know|without)\b)"
+    r"(?!\s+(?:gave|prescribed|put me on|has me on|started me on|wrote me)\b)|\bdoctor'?s orders\b|\bas prescribed\b", re.I)   # who prescribed it isn't who's stopping it
 WITHOUT_ASKING = re.compile(r"\bwithout (?:telling|asking|talking to|checking with|seeing) (?:my |the |a |anyone|anybody)|\bdidn'?t (?:ask|tell|talk to|check with) (?:my |the |a |anyone|anybody)|"
                             r"\b(?:doctor|psychiatrist|prescriber) doesn'?t know\b|\bon my own\b", re.I)
 NOT_THEIRS = re.compile(r"\b(?:my|our|the) (?:dad|mom|mother|father|sister|brother|son|daughter|husband|wife|partner|friend|grandma|grandpa|dog|cat|kid|uncle|aunt|"
                         r"boyfriend|girlfriend|roommate|coworker|neighbor)(?:'s| has| just| finally| keeps?| always)* (?:stopped|quit|is off|went off|came off|won'?t take|refuses|forgetting|forgets)\b|"
-                        r"\b(?:he|she|they) (?:stopped|quit|went off|came off|won'?t take)\b", re.I)
+                        r"\b(?:he|she|they) (?:stopped|quit|went off|came off|won'?t take)\b|"
+                        # "the dog needs to stop taking his antibiotics": what's being stopped is his, hers or theirs
+                        rf"\b(?:stop\w*|quit\w*|skip\w*|off|finish\w*)\s+(?:taking\s+)?(?:his|her|their)\s+(?:\w+\s+)?{_MED}\b|"
+                        # found on the third set: "my dad took himself off the ritalin"
+                        r"\b(?:took|taking|takes|got|getting|weaned|weaning)\s+(?:himself|herself|themselves)\s+off\b", re.I)
 PAST_OR_NOT = re.compile(r"\b(?:almost|nearly|never stopped|didn'?t stop|glad i (?:never|didn'?t)|used to|years ago|last year|back when|finished|"
                          r"done with my course|course of|(?:last|final) (?:round|dose|day|one|session|cycle|treatment)|rang the bell|all done)\b|\?|"
                          r"^\W*(?:what|should|can|could|is it|how|why|do|does|would|will)\b|"
                          # a pill on the floor isn't a pill stopped, and "tired of them but sticking with them" is someone still taking them
                          r"\b(?:dropped|spilled|knocked) (?:my|the|all my) \w+(?: \w+)? (?:all over|on the|down the|in the|behind|under)\b|"
                          r"\bbut (?:i'?m|i am|i'?ll|i will|i) (?:still |just )?(?:sticking|keep(?:ing)?|stay(?:ing)?|tak(?:e|ing))\b|\bstill taking\b", re.I)
-NOT_MEDS = re.compile(r"\b(?:melatonin|vitamins?|supplements?|ibuprofen|advil|tylenol|aspirin|allergy pills?|caffeine pills?|protein|creatine|probiotics?|gummies)\b", re.I)
+NOT_MEDS = re.compile(r"\b(?:melatonin|vitamins?|supplements?|ibuprofen|advil|tylenol|aspirin|allergy pills?|caffeine pills?|protein|creatine|probiotics?|gummies)\b|"
+                      r"\bprescription\s+(?:glasses|sunglasses|lenses|contacts|goggles|shoes|insoles|dog food|cat food|diet)\b", re.I)   # a prescription that isn't a medication
 def stopping_meds(said):
     """They're stopping a medication of their own, on their own: not a vitamin, not someone else's, not a course that's finished, not
     something their doctor is doing with them, and not a question."""
