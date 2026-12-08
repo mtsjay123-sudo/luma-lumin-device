@@ -114,7 +114,12 @@ def place(clean, rng):
         speech = np.sqrt(np.mean(clean ** 2)) + 1e-9
         clean = clean + noise(kind, len(clean), rng) * speech / (10 ** (snr / 20))
         what.update(noise=kind, snr=round(snr, 1))
-    return np.clip(clean, -1, 1).astype(np.float32), what
+    # Speech peaks far above its average level, so a near, loud clip would hit the ceiling and be flattened (the first
+    # set made with the real voices: 170 of 1,247 clips). A clip that would is turned down whole instead, noise and all.
+    peak = float(np.max(np.abs(clean))) if len(clean) else 0.0
+    if peak > 0.98:
+        clean = clean * (0.98 / peak)
+    return clean.astype(np.float32), what
 
 
 def write(path, samples):
@@ -166,7 +171,7 @@ def make(out, say, positives, lookalikes, talk_lines, seed=20261208, voices=VOIC
 
 def check(out):
     """A set, measured: for each kind how many clips, how long, how loud, and how many are silence or clipped. A set
-    with a silent clip in it, or no phrase at all, isn't one to train on."""
+    with a silent or a clipped clip in it, or no phrase at all, isn't one to train on."""
     out = Path(out)
     rows = [json.loads(line) for line in open(out / "manifest.jsonl")]
     made = [r for r in rows if "file" in r]
@@ -185,7 +190,7 @@ def check(out):
                         "clipped": sum(1 for peak in peaks if peak >= 0.999), "voices": len({r["voice"] for r in rs})}
     return {"kinds": kinds, "failed": len(rows) - len(made), "in_a_room": sum(1 for r in made if r["room"]),
             "in_noise": sum(1 for r in made if r["noise"] != "none"),
-            "ok": bool(kinds.get("wake", {}).get("clips")) and not any(k["silent"] for k in kinds.values())}
+            "ok": bool(kinds.get("wake", {}).get("clips")) and not any(k["silent"] or k["clipped"] for k in kinds.values())}
 
 
 def table(got):

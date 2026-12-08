@@ -163,6 +163,27 @@ class NothingBorrowed(unittest.TestCase):
             self.assertLessEqual(float(np.max(np.abs(sound))), 1.0)
             self.assertTrue(np.isfinite(sound).all())
 
+    def test_a_loud_clip_is_turned_down_never_flattened(self):
+        # Speech peaks far above its average. A smooth tone never showed it: the first set made with the real voices
+        # had 170 clipped clips in 1,247. This sound is as peaky as speech (a few tall bursts in near silence).
+        rng = np.random.default_rng(5)
+        peaky = np.zeros(16000, dtype=np.float32)
+        peaky[::400] = 1.0
+        peaky += 0.01 * rng.standard_normal(16000).astype(np.float32)
+        tallest = 0.0
+        for _ in range(200):
+            sound, _ = wake_data.place(peaky, rng)
+            tallest = max(tallest, float(np.max(np.abs(sound))))
+            self.assertLess(float(np.max(np.abs(sound))), 0.999)
+            self.assertLess(int(np.sum(np.abs(sound) >= 0.979)), 8, "turned down whole, never a flat top")
+        self.assertGreater(tallest, 0.9, "the test does reach the ceiling: some of these would have clipped")
+        wake_data.make(self.out, lambda text, voice, speed: (peaky, 16000), 40, 0, 0)
+        self.assertEqual(wake_data.check(self.out)["kinds"]["wake"]["clipped"], 0)
+        wake_data.write(self.out / "wake" / "000002.wav", np.ones(16000, dtype=np.float32))    # one clip flattened by hand
+        flat = wake_data.check(self.out)
+        self.assertEqual(flat["kinds"]["wake"]["clipped"], 1)
+        self.assertFalse(flat["ok"])
+
     def test_a_set_is_measured_and_a_silent_clip_fails_it(self):
         wake_data.make(self.out, tone, 10, 6, 12)
         got = wake_data.check(self.out)

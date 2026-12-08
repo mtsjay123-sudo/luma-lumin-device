@@ -127,8 +127,20 @@ Built: this plan and the scorer (`scripts/wake_eval.py`, `tests/test_wake_eval.p
   (a decaying tail of noise for the room; white, pink, brown, a mains hum, a wordless babble). The same seed makes
   the same set. Made once with the real voices on a GitHub machine (`wake-data.yml`, run 47970962910, Dec 8):
   400 phrases, 250 look-alikes and 597 lines of talk, 1.22 hours of sound, no line a voice couldn't say, in 25
-  minutes. Nobody has listened to it, and nothing has been trained from it. `python scripts/wake_data.py check DIR`
-  measures a set (lengths, voices, silent or clipped clips) and the workflow prints that from its next run on.
+  minutes. Measured by the next run (47976933343, the same seed, so the same set):
+
+  | kind | clips | minutes | shortest s | middle s | longest s | voices | silent | clipped |
+  |---|---|---|---|---|---|---|---|---|
+  | the phrase | 400 | 11.8 | 1.05 | 1.76 | 2.7 | 13 | 0 | 37 |
+  | look-alikes | 250 | 7.1 | 0.97 | 1.69 | 2.56 | 13 | 0 | 25 |
+  | talk | 597 | 54.4 | 1.66 | 4.52 | 16.19 | 13 | 0 | 108 |
+
+  878 of 1,247 in a room, 1,031 in noise. **170 clips were clipped: a fault in the script.** It set loudness by
+  average level, and speech peaks far above its average, so a near, loud clip hit the ceiling and was flattened. A
+  clip that would is now turned down whole instead, and `check` fails a set with a clipped clip in it (the test
+  that should have caught it used a smooth tone, which never peaks; it now uses a sound as peaky as speech: 27 of
+  200 flattened before, none after). That first set isn't one to train on. Nobody has listened to either; nothing
+  has been trained. `python scripts/wake_data.py check DIR` measures a set, and the workflow prints it.
 - **The two stages** (`src/luma/audio/wake.py`): a ring that holds two seconds and no more, and a gate that wakes
   only when the small model fires and the quick pass's words end on the phrase. A model or a quick pass that fails
   never wakes Luma. Tested with stand-ins (`tests/test_wake.py`, 15).
