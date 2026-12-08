@@ -213,6 +213,16 @@ class InItsRealBrowser(unittest.TestCase):
         self.agent.chat("yes")
         self.assertEqual(self.sites.posts[sites.GRAM], ["Good morning everyone"], "their words, as they said them")
 
+    def test_a_post_asked_for_from_far_down_the_feed_still_finds_the_box(self):
+        # Found by trying it: after "scroll down" the box was out of view, and Luma said it couldn't find where a post is written.
+        self.agent.chat("open instagram")
+        self.agent.chat("scroll down")
+        self.agent.chat("keep scrolling")
+        asked = self.agent.chat("post Good morning everyone on instagram")
+        self.assertEqual(asked.get("state"), "pending", asked.get("text"))
+        self.agent.chat("yes")
+        self.assertEqual(self.sites.posts[sites.GRAM], ["Good morning everyone"])
+
     def test_a_no_posts_nothing(self):
         self.agent.chat("post on facebook: the bake sale is saturday at ten")
         self.agent.chat("no")

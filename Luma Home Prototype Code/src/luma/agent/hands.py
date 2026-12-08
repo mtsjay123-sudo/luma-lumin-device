@@ -163,7 +163,7 @@ def scrolls(agent, text, lowered, cancel_event=None):
     said = None
     if agent.use_model and cancel_event is not None and page:
         said = agent._answer_from(text + " (You just scrolled the page that's open. Say in a sentence or two what's showing now.)", "browser.read", {"page": page[:6000]}, cancel_event)
-    return {"text": said or f"Scrolled {'up' if up else 'down'} on {where}." + (f" Showing now: {_showing(page)}" if page else ""), "section": "browser"}
+    return {"text": said or f"Scrolled {'up' if up else 'down'} on {where}." + (f" On the page: {_showing(page)}" if page else ""), "section": "browser"}
 
 
 # -- sign in ---------------------------------------------------------------------------------------------------------
@@ -239,8 +239,14 @@ def posts(agent, text, lowered):
     if agent.SIGNED_OUT.search(str(page.get("text") or "")[:3000]) and not any(COMPOSER.search(_words(e)) for e in elements):
         return {"text": f"{label} is asking you to sign in first. Say “log me in to {label}” if I hold that sign-in, or sign in yourself in the Browser tab, "
                         "then ask me again.", "section": "browser", "url": url}
-    box = next((e for e in elements if e.get("tag") in {"textarea", "div", "p", "span"} and COMPOSER.search(_words(e))), None) \
-        or next((e for e in elements if e.get("tag") == "textarea"), None)
+    box = _composer(elements)
+    if not box and first is None:
+        # Already on the site, somewhere down its feed: only what's in view is read, so go back to where a post is written.
+        # (Found Dec 8 by trying it: "scroll down", then "post ...", got "I couldn't find where a post is written".)
+        _, failed = _open(agent, label, url)
+        if failed:
+            return failed
+        box = _composer(_elements(agent.browser.read()))
     if not box:
         return {"text": f"{label} is open in my browser, but I couldn't find where a post is written. "
                         + ("On Instagram's website a post starts from a photo or a video, and I can't pick files yet. " if label == "Instagram" else "")
@@ -258,6 +264,11 @@ def posts(agent, text, lowered):
     elif asked.get("state") in {"succeeded", "ready"}:
         asked["text"] = f"Posted on {label}: “{words}”."     # a site they ticked "do what I ask without checking"
     return {**asked, "section": "browser"}
+
+
+def _composer(elements):
+    return next((e for e in elements if e.get("tag") in {"textarea", "div", "p", "span"} and COMPOSER.search(_words(e))), None) \
+        or next((e for e in elements if e.get("tag") == "textarea"), None)
 
 
 def _words(e):
