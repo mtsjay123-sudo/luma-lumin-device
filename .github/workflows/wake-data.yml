@@ -49,17 +49,11 @@ jobs:
           echo "### Plan A's sound, made with the real voices" >> "$GITHUB_STEP_SUMMARY"
           python scripts/wake_data.py --out "$RUNNER_TEMP/wake" --positives 400 --lookalikes 250 --talk 600 | tee -a "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
-          python - "$RUNNER_TEMP/wake/manifest.jsonl" >> "$GITHUB_STEP_SUMMARY" <<'PY'
-          import collections, json, sys
-          rows = [json.loads(line) for line in open(sys.argv[1])]
-          made = [r for r in rows if "file" in r]
-          by = collections.Counter(r["label"] for r in made)
-          print("| kind | clips | minutes |"); print("|---|---|---|")
-          for label in sorted(by):
-              print(f"| {label} | {by[label]} | {sum(r['seconds'] for r in made if r['label'] == label) / 60:.1f} |")
-          print(); print("voices used:", len({r["voice"] for r in made}), "· lines a voice couldn't say:", len(rows) - len(made))
-          PY
+      - name: The set, measured (fails on a silent clip or no phrase at all)
+        shell: bash   # with pipefail, so a failed check fails the job though its table is still printed
+        run: python scripts/wake_data.py check "$RUNNER_TEMP/wake" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: wake-plan-a
           path: ${{ runner.temp }}/wake

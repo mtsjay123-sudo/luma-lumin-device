@@ -163,6 +163,18 @@ class NothingBorrowed(unittest.TestCase):
             self.assertLessEqual(float(np.max(np.abs(sound))), 1.0)
             self.assertTrue(np.isfinite(sound).all())
 
+    def test_a_set_is_measured_and_a_silent_clip_fails_it(self):
+        wake_data.make(self.out, tone, 10, 6, 12)
+        got = wake_data.check(self.out)
+        self.assertTrue(got["ok"])
+        self.assertEqual(got["kinds"]["wake"]["clips"], 10)
+        self.assertEqual(got["kinds"]["wake"]["silent"], 0)
+        self.assertIn("| wake | 10 |", wake_data.table(got))
+        wake_data.write(self.out / "wake" / "000003.wav", np.zeros(16000, dtype=np.float32))   # one clip that says nothing
+        quiet = wake_data.check(self.out)
+        self.assertEqual(quiet["kinds"]["wake"]["silent"], 1)
+        self.assertFalse(quiet["ok"])
+
     def test_a_line_the_voice_cant_say_doesnt_stop_the_set(self):
         def picky(text, voice, speed):
             if "llama" in text: raise ValueError("no")

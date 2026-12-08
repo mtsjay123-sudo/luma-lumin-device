@@ -125,8 +125,10 @@ Built: this plan and the scorer (`scripts/wake_eval.py`, `tests/test_wake_eval.p
   the best-friend packs and everyday talk; never a held-out line, never a line with the name in it), said by thirteen
   of the classic voice's voices at five speeds, each clip put in a room and in noise that are both made in code
   (a decaying tail of noise for the room; white, pink, brown, a mains hum, a wordless babble). The same seed makes
-  the same set. Tested with a stand-in voice; **no set has been made with the real voices** (this machine doesn't hold
-  them; GitHub's can).
+  the same set. Made once with the real voices on a GitHub machine (`wake-data.yml`, run 47970962910, Dec 8):
+  400 phrases, 250 look-alikes and 597 lines of talk, 1.22 hours of sound, no line a voice couldn't say, in 25
+  minutes. Nobody has listened to it, and nothing has been trained from it. `python scripts/wake_data.py check DIR`
+  measures a set (lengths, voices, silent or clipped clips) and the workflow prints that from its next run on.
 - **The two stages** (`src/luma/audio/wake.py`): a ring that holds two seconds and no more, and a gate that wakes
   only when the small model fires and the quick pass's words end on the phrase. A model or a quick pass that fails
   never wakes Luma. Tested with stand-ins (`tests/test_wake.py`, 15).

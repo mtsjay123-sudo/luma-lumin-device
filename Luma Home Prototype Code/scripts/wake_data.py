@@ -1,6 +1,7 @@
 """Plan A's sound for a real "Hey Luma" (docs/WAKE_WORD_PLAN.md, step 3): nothing borrowed.
 
     python scripts/wake_data.py --out out/wake --positives 2000 --lookalikes 1000 --talk 4000
+    python scripts/wake_data.py check out/wake        # the set measured: counts, lengths, silence, clipping
 
 Every clip is said by Luma's own voices (the classic voice's set, Apache-2.0), at several speeds and loudnesses, then
 put in a room and in noise that are both made here in code: no recording, impulse response or noise file from anywhere
@@ -163,7 +164,44 @@ def make(out, say, positives, lookalikes, talk_lines, seed=20261208, voices=VOIC
             "hours": round(sum(r.get("seconds", 0) for r in rows) / 3600, 2)}
 
 
+def check(out):
+    """A set, measured: for each kind how many clips, how long, how loud, and how many are silence or clipped. A set
+    with a silent clip in it, or no phrase at all, isn't one to train on."""
+    out = Path(out)
+    rows = [json.loads(line) for line in open(out / "manifest.jsonl")]
+    made = [r for r in rows if "file" in r]
+    kinds = {}
+    for label in sorted({r["label"] for r in made}):
+        rs = [r for r in made if r["label"] == label]
+        peaks, levels = [], []
+        for r in rs:
+            with wave.open(str(out / r["file"])) as f:
+                sound = np.frombuffer(f.readframes(f.getnframes()), dtype="<i2").astype(np.float32) / 32768
+            peaks.append(float(np.abs(sound).max()) if len(sound) else 0.0)
+            levels.append(float(np.sqrt(np.mean(sound ** 2))) if len(sound) else 0.0)
+        seconds = sorted(r["seconds"] for r in rs)
+        kinds[label] = {"clips": len(rs), "minutes": round(sum(seconds) / 60, 1), "shortest": seconds[0], "middle": seconds[len(seconds) // 2],
+                        "longest": seconds[-1], "silent": sum(1 for level in levels if level < 0.001),
+                        "clipped": sum(1 for peak in peaks if peak >= 0.999), "voices": len({r["voice"] for r in rs})}
+    return {"kinds": kinds, "failed": len(rows) - len(made), "in_a_room": sum(1 for r in made if r["room"]),
+            "in_noise": sum(1 for r in made if r["noise"] != "none"),
+            "ok": bool(kinds.get("wake", {}).get("clips")) and not any(k["silent"] for k in kinds.values())}
+
+
+def table(got):
+    lines = ["| kind | clips | minutes | shortest s | middle s | longest s | voices | silent | clipped |", "|---|---|---|---|---|---|---|---|---|"]
+    for label, k in got["kinds"].items():
+        lines.append(f"| {label} | {k['clips']} | {k['minutes']} | {k['shortest']} | {k['middle']} | {k['longest']} | {k['voices']} | {k['silent']} | {k['clipped']} |")
+    total = sum(k["clips"] for k in got["kinds"].values())
+    lines += ["", f"in a room: {got['in_a_room']} of {total} · in noise: {got['in_noise']} of {total} · lines a voice couldn't say: {got['failed']}"]
+    return "\n".join(lines)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "check":
+        got = check(sys.argv[2])
+        print(table(got))
+        sys.exit(0 if got["ok"] else 1)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--positives", type=int, default=2000)
