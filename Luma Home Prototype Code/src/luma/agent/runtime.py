@@ -1700,6 +1700,14 @@ class Agent:
         """Say what happened the way a person would, from the verified result."""
         if row["tool"] == "shop.checkout" and not result.get("text"):
             result["text"] = result.get("summary") or "I didn't buy anything."  # an order that didn't go through says why, plainly
+        if not result.get("text") and result.get("state") == "succeeded":
+            # A yes said out loud is answered out loud: until Dec 8 an email sent from Gmail or a button pressed after
+            # their yes came back with no words at all, only a summary the chat never showed (found by trying it).
+            label = " ".join(str(row["arguments"].get("label") or "").split())[:80]
+            if row["tool"] == "browser.act" and label:
+                result["text"] = f"Done. I pressed “{label}”."
+            elif row["tool"].startswith("mail.") and result.get("summary"):
+                result["text"] = result["summary"]
         if row["tool"] not in {"sms.send", "mac_messages.send", "luma.send"} or result.get("text"):
             return result
         contact = self.contacts.by_phone(row["arguments"]["to"])
@@ -8863,6 +8871,9 @@ class Agent:
                 return {"text": f"{self.now_playing}, playing in Chrome.", "section": "music"}
             chromed = self._chrome_request(text, lowered, cancel_event)
             if chromed is not None: return chromed
+            from luma.agent import hands as _hands
+            handed = _hands.heard(self, text, lowered, cancel_event)   # open a site, scroll, sign in, post: in Luma's own browser, by code
+            if handed is not None: return handed
             truth = self._did_it(lowered)
             if truth is not None: return truth
             connecting = self._connect_request(lowered)

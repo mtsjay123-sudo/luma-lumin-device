@@ -150,6 +150,14 @@ Five parts:
 - **The passwords page's "do what I ask on this site without checking"** has tests with a stand-in browser only: no
   real site. (The page-steers-a-click hole it had is fixed, Dec 8: part 2.) What the new check costs isn't measured on
   real sites: a button whose label names something they didn't say, or uses a verb Luma's list doesn't know, now asks.
+- **Luma's hands (open, scroll, sign in, post, pay) have been tried in its real browser, on stand-in sites only**
+  (Dec 8, `tests/test_hands.py`). No real Instagram, Facebook, Gmail or bank, no real Mac's Messages, and none of it
+  with a brain driving. Real pages differ: a sign-in spread over two pages, a post box that isn't a plain box, Gmail
+  slow to draw. What Luma says when it can't find the box or the button is honest; how often that happens isn't known.
+- **A social media manager's judgement isn't built.** Luma can't pick a photo or a video (so it can't make a post on
+  Instagram's website, and says so), schedule a post, answer comments, or say how a post did.
+- **With no phone paired, nothing can be paid.** That's the rule (two verifications); there's no second way to
+  verify yet (a code by email or text isn't built).
 - **"I'm not a robot"**: Luma doesn't answer them, on purpose. It stops and hands them over. How many real sites' checks
   the reader spots hasn't been measured on real pages.
 - **The swarm** runs a piece of work's independent steps at once; Luma's browser is still one browser, so tasks on
@@ -259,6 +267,19 @@ Each of these went out, or would have, before it was found. Each now has a test.
 
 ### It acted without a real yes (rule 5)
 
+- **One yes was enough to pay, and on a ticked site none was needed (found and fixed Dec 8, on the owner's word:
+  "Luma does not make payments without 2 verifications").** "Check out my amazon cart" then "yes" placed the order. On
+  a site ticked "do what I ask without checking", "pay my chase card bill" pressed "Pay this bill" with no question.
+  And 7 of 32 paying buttons written first ("Withdraw", "Add funds", "Top up", "Leave a tip", "Renew for $119",
+  "Zelle", "Upgrade to Pro, $20 a month") weren't asked about at all, ticked or not: the reader of what needs a yes
+  didn't know them. Now a control that pays always waits, a ticked site never covers it, the yes is the first step and
+  pays nothing, and Confirm on the paired phone is the second; one message if it's left waiting a minute; never by
+  text (`tests/test_payments.py`: 32 of 32 and 0 of 33 built on; 20 of 20 and 0 of 20 counted once, same hand).
+- **A saved sign-in could never be typed by Luma's real browser (found and fixed Dec 8, by trying it).** The browser's
+  `type` refuses every password box, and the sign-in's tests used a stand-in browser that didn't, so the whole feature
+  passed its tests and couldn't work. A password box has one guarded way in now (`BrowserSession.secret`), and on a
+  stand-in bank over https the bank itself says the owner is signed in, after the phone's Confirm and not before.
+
 - **On a ticked site, a page could steer the click (found and fixed Dec 8).** A site ticked "do what I ask without
   checking" covered any button that wasn't one of the few that always ask, as long as they'd named the site that turn.
   So with "pay my chase card bill" said, a turned brain could press "Delete payee", "Invite a friend" or "Pay
@@ -288,6 +309,11 @@ Each of these went out, or would have, before it was found. Each now has a test.
   forgets only what the lamp took and says what stayed (`tests/test_house_handover.py`).
 
 ### It did the wrong thing, or nothing, with a plain request
+
+- **"Open instagram", "scroll down", "log me in to my bank", "post … on instagram" and "go to my apple messages" got
+  "Which site?" or "Did you mean …" with no brain running (found and fixed Dec 8).** Each is done by code now
+  (`luma.agent.hands`). The same try showed an email sent from Gmail, and a button pressed after their yes, coming
+  back with no words at all; and a sign-in the site refused would have been called "signed in".
 
 - "remind me on december 12 at 3pm to call the vet" rang today at 3 PM, eight days early. No date was read anywhere.
 - "the day after tomorrow at 9am" was set for tomorrow; "a week from today at noon" for today; "in an hour and a half"

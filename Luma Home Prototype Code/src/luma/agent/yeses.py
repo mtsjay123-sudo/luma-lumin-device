@@ -510,6 +510,12 @@ def _page(agent, fresh=False):
     return host_of(agent.store.setting("browser_url", "") or "")
 
 
+# What a site says when it didn't take the sign-in. Luma never says "you're signed in" over one of these.
+REFUSED_SIGNIN = re.compile(r"\b(?:didn'?t match|doesn'?t match|incorrect|wrong (?:password|username|email)|invalid (?:password|username|login|credentials|email)|"
+                            r"not recogni[sz]ed|couldn'?t (?:sign|log) you in|unable to (?:sign|log) (?:you )?in|try again|too many attempts|"
+                            r"enter (?:the|your) (?:code|verification)|verification code|two-?(?:step|factor))\b", re.I)
+
+
 def signin_asked(agent, ref, item):
     """A password box is about to be typed into (Agent.propose). With a standing yes for this site it's typed now.
     Otherwise this starts the two steps and returns what Luma says. Raises Refused with the sentence when it can't."""
@@ -524,10 +530,11 @@ def signin_asked(agent, ref, item):
         raise Refused(f"I don't have a sign-in for {page or 'this page'}. Add it under Sign-ins in the app, or sign in yourself in Luma's browser.")
     standing = next((y for y in _state(agent)["standing"] if y["kind"] == "signin" and y.get("site") == entry["host"]), None)
     theirs = _asked_for(agent, entry)      # this turn, in their own words, naming this site
+    submit = bool(getattr(agent, "_signin_submits", False)) and bool(theirs)   # only when they asked Luma itself to sign them in (luma.agent.hands)
     if standing and theirs:
-        return _type(agent, {"site": entry["host"], "ref": int(ref), "label": item.get("label", "")}, entry, "a standing yes")
+        return _type(agent, {"site": entry["host"], "ref": int(ref), "label": item.get("label", ""), "submit": submit}, entry, "a standing yes")
     waiting = _wait(agent, {"kind": "signin", "site": entry["host"], "row": entry["id"], "user": entry.get("user") or "", "ref": int(ref),
-                            "label": item.get("label", "")[:200], "step": "phone" if theirs else "voice"})
+                            "label": item.get("label", "")[:200], "step": "phone" if theirs else "voice", "submit": submit})
     said = (f"I can type your password for {entry['host']}. Tap Confirm on your phone and I'll do it." if theirs
             else f"Want me to type your password for {entry['host']}? Say yes, then confirm on your phone.")
     return {"state": "pending", "waiting": waiting["id"], "text": said, "asked": True, "section": "yes"}
@@ -545,8 +552,18 @@ def _type(agent, waiting, entry, by):
         raise Refused(f"The page isn't {entry['host']} anymore, so I haven't typed anything.")
     if not str(agent.store.setting("browser_url", "") or "").lower().startswith("https://"):
         raise Refused("That page isn't a secure one, so I haven't typed anything.")
-    agent.browser.type(waiting["ref"], entry["secret"], False, item.get("label"))
-    agent._audit("typed a sign-in", "browser.type", {"site": entry["host"], "yes": by}, "act")
+    # A password box has a way in of its own (BrowserSession.secret): the ordinary `type` refuses one, whoever asks.
+    typing = getattr(agent.browser, "secret", None) or (lambda ref, secret, submit=False, label=None: agent.browser.type(ref, secret, submit, label))
+    submit = bool(waiting.get("submit"))        # "log me in to my bank", asked of Luma itself: Enter is part of what they asked for
+    after = typing(waiting["ref"], entry["secret"], submit, item.get("label"))
+    agent._audit("typed a sign-in", "browser.type", {"site": entry["host"], "yes": by, "pressed_enter": submit}, "act")
+    if submit:
+        still = any((e or {}).get("type") == "password" for e in ((after or {}).get("elements") or [])) \
+            or bool(REFUSED_SIGNIN.search(str((after or {}).get("text") or "")[:3000]))
+        agent.store.set_setting("browser_url", str((after or {}).get("url") or agent.store.setting("browser_url", "") or "")[:2000])
+        text = (f"I typed your password on {entry['host']} and pressed Enter, but it's still asking. It may want a code, or the password has changed. "
+                "It's open in my browser for you." if still else f"You're signed in to {entry['host']}.")
+        return {"state": "succeeded", "typed": True, "signed_in": not still, "site": entry["host"], "section": "yes", "text": text}
     return {"state": "succeeded", "typed": True, "site": entry["host"], "section": "yes",
             "text": f"I've typed your password on {entry['host']}." + (f" Your name there is {entry['user']}." if entry.get("user") else "")}
 

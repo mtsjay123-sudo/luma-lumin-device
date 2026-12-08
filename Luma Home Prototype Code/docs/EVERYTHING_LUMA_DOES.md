@@ -112,8 +112,16 @@ How each line is marked:
 
 ### Real tasks, with the owner's yes
 - Texts, emails, calendar invites, the browser inside Luma where they've signed in. [built]
-- The passwords page: a sign-in saved once, typed only on its own site, after the owner's yes. [built, not tried on a
-  real site]
+- The passwords page: a sign-in saved once, typed only on its own site, after the owner's yes. [built; since Dec 8
+  typed by Luma's real browser on a stand-in bank, where before that day it could never have been typed at all; not
+  tried on a real site]
+- Asked plainly, done by code with no brain needed (Dec 8): "open instagram", "scroll down", "log me in to my bank",
+  "post good morning everyone on instagram" (the Post button waits for their yes), "go to my apple messages". [built,
+  tried in the real browser on stand-in sites; not tried on the real ones]
+- No payment without two verifications: their yes, then Confirm on their paired phone; one message if it's left
+  waiting; never by text. [built, Dec 8]
+- **[next]** A social media manager's judgement: a photo or a video picked for a post, a post scheduled for later,
+  comments answered, how posts did. Today Luma has the hands (open, scroll, write, post with a yes) and not these.
 - "I'm not a robot" boxes are always handed to the owner. [built; that won't change]
 - The swarm: a big job's steps run side by side, each a specialist. [built]
 - Projects: research, a deck, a website, checked piece by piece. [built]

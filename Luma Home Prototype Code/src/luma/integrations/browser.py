@@ -193,7 +193,8 @@ def clean_cookie(c):
 
 
 class BrowserSession:
-    def __init__(self, profile_dir, headless=True, allow_local=False, executable=None):
+    def __init__(self, profile_dir, headless=True, allow_local=False, executable=None, args=()):
+        self.args = tuple(args)   # more Chromium switches, from code only (the tests' stand-in sites); never read from the environment
         self.profile_dir = str(profile_dir)
         self.headless = headless
         self.allow_local = allow_local
@@ -239,7 +240,7 @@ class BrowserSession:
                         if self.executable: options["executable_path"] = self.executable
                         # No "controlled by automated test software" bar when the owner sees this window.
                         options["ignore_default_args"] = ["--enable-automation"]
-                        options["args"] = ["--disable-blink-features=AutomationControlled"]
+                        options["args"] = ["--disable-blink-features=AutomationControlled", *self.args]
                         context = playwright.chromium.launch_persistent_context(self.profile_dir, **options)
                         context.set_default_timeout(20000)
                         self._live = True
@@ -359,6 +360,26 @@ class BrowserSession:
         if submit:
             locator.press("Enter")
             page.wait_for_timeout(900)
+        check_url(page.url, self.allow_local)
+        return self._snapshot(page)
+
+    def _do_secret(self, page, ref, secret, submit, expected_label=None):
+        """The one way a password box is typed into: a sign-in the owner sealed in the app, after their yes
+        (luma.agent.yeses._type, and nothing else, calls this). Only a box that is a password box right now, on a
+        secure page. What was typed is never in what comes back. Until Dec 8 there was no such way: `type` refuses a
+        password box, so a saved sign-in could be typed by the stand-in browser of the tests and never by this one."""
+        locator = self._element(page, ref)
+        item = self.items[ref]
+        if item.get("type") != "password":
+            raise ValueError("That box isn't a password box, so I haven't typed anything.")
+        if expected_label is not None and item.get("label") != expected_label:
+            raise ValueError("The page changed since you said yes, so I haven't typed anything.")
+        if not str(page.url).lower().startswith("https://"):
+            raise ValueError("That page isn't a secure one, so I haven't typed anything.")
+        locator.fill(secret)
+        if submit:
+            locator.press("Enter")
+            page.wait_for_timeout(1200)
         check_url(page.url, self.allow_local)
         return self._snapshot(page)
 
@@ -524,6 +545,7 @@ class BrowserSession:
     def describe(self, ref): return self._call("describe", int(ref))
     def click(self, ref, expected_label=None): return self._call("click", int(ref), expected_label)
     def type(self, ref, text, submit=False, expected_label=None): return self._call("type", int(ref), text, bool(submit), expected_label)
+    def secret(self, ref, secret, submit=False, expected_label=None): return self._call("secret", int(ref), str(secret), bool(submit), expected_label)
     def screenshot(self): return self._call("screenshot")
     def products(self): return self._call("products")
     def pictures(self, ids): return self._call("pictures", list(ids))
