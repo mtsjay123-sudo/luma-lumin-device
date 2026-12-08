@@ -310,8 +310,8 @@
     else delete document.documentElement.dataset.theme;
     $("top-theme").replaceChildren(icon(darkNow(choice) ? "sun" : "moon"));
   }
-  let theme = "dark"; // the night look by default, like the website and the phone app
-  try { theme = localStorage.getItem("luma-theme") || "dark"; } catch (_) { /* private window */ }
+  let theme = "light"; // light by default, like the website; Dark is theirs to choose
+  try { theme = localStorage.getItem("luma-theme") || "light"; } catch (_) { /* private window */ }
   applyTheme(theme);
   function setTheme(v) { theme = v; try { localStorage.setItem("luma-theme", v); } catch (_) { /* private */ } applyTheme(v); }
 
@@ -658,31 +658,10 @@
   // memory you can flip through, this Luma (room left, listening, brain, the device) and what's in progress.
   // One call fills it: /api/today.
   const homeDay = { data: null, at: 0, loading: false, deckAt: 0 };
-  // LED dot numbers, like the device's own display: a 5x7 grid per digit, lit dots and faint ones.
-  const LED = {
-    0: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"], 1: ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    2: ["01110", "10001", "00001", "00010", "00100", "01000", "11111"], 3: ["11111", "00010", "00100", "00010", "00001", "10001", "01110"],
-    4: ["00010", "00110", "01010", "10010", "11111", "00010", "00010"], 5: ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    6: ["00110", "01000", "10000", "11110", "10001", "10001", "01110"], 7: ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    8: ["01110", "10001", "10001", "01110", "10001", "10001", "01110"], 9: ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-    ".": ["00", "00", "00", "00", "00", "11", "11"],
-  };
+  // A number, plain: the site has no dot-matrix display, so the apps don't either.
   function led(text) {
-    const wrap = el("span", "led");
+    const wrap = el("span", "led", String(text));
     wrap.setAttribute("aria-hidden", "true");
-    for (const ch of String(text)) {
-      const rows = LED[ch];
-      if (!rows) continue;
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", `0 0 ${rows[0].length * 10} 70`);
-      rows.forEach((row, y) => [...row].forEach((bit, x) => {
-        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        c.setAttribute("cx", x * 10 + 5); c.setAttribute("cy", y * 10 + 5); c.setAttribute("r", 3.6);
-        if (bit !== "1") c.setAttribute("class", "off");
-        svg.append(c);
-      }));
-      wrap.append(svg);
-    }
     return wrap;
   }
   function ledCount(id, n, label) { const box = $(id); box.replaceChildren(led(n)); box.title = label; }
