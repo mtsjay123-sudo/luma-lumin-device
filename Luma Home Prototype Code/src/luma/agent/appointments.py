@@ -36,7 +36,8 @@ LASTS = 60               # minutes, unless they say
 
 def _asked(said):
     """What they want on the calendar, as they said it with its day and time still in it; None when this isn't an ask."""
-    said = " ".join(str(said or "").split())
+    from luma.agent.later_mail import spoken_times
+    said = spoken_times(" ".join(str(said or "").split()))     # "for friday at three pm", as the microphone writes it
     if not said or len(said) > 300 or "?" in said.rstrip("?! "):
         return None
     found = ON_CALENDAR.match(said)
@@ -73,7 +74,8 @@ def no_such_day(said, now, zone):
 
 def read(said, now, zone):
     """What they asked to have on their calendar: {"title", "start", "minutes"}, or None when this isn't that."""
-    from luma.agent.later_mail import when
+    from luma.agent.later_mail import spoken_times, when
+    said = spoken_times(str(said or ""))                 # "friday at three pm", as the microphone writes it
     body = _asked(said)
     if not body or not CLOCK.search(" ".join(str(said or "").split())):
         return None
@@ -95,8 +97,8 @@ TIME = re.compile(r"^\W*(?:(?:at|around|about|like|say|maybe|probably|make it|le
 def read_what(said, now, zone):
     """An ask that names the thing and no day at all ("schedule a haircut", "book me a dentist appointment"): its title,
     so Luma can ask when. None when this isn't that, or when what's named isn't plainly a thing to schedule."""
-    from luma.agent.later_mail import when
-    said = " ".join(str(said or "").split())
+    from luma.agent.later_mail import spoken_times, when
+    said = spoken_times(" ".join(str(said or "").split()))
     body = _asked(said)
     if not body or CLOCK.search(said):
         return None
@@ -115,7 +117,8 @@ def read_what(said, now, zone):
 def read_day(said, now, zone):
     """An ask with a day and no clock time: {"title", "day" (that day's midnight), "part" (the part of the day they
     named, or None), "minutes"}. None when this isn't that."""
-    from luma.agent.later_mail import when
+    from luma.agent.later_mail import spoken_times, when
+    said = spoken_times(str(said or ""))
     body = _asked(said)
     if not body or CLOCK.search(" ".join(str(said or "").split())):
         return None

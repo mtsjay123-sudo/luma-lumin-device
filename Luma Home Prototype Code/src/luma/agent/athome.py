@@ -528,8 +528,8 @@ class AtHome:
         if re.search(r"\b(?:alarm|wake me|get me up)\b", low):
             # "wake me up at half past 6", "an alarm for quarter to 7", "630am": the plain time it means. (They got "What
             # should I remind you about, and when?")
-            from luma.agent.later_mail import plain_time
-            low = plain_time(low)
+            from luma.agent.later_mail import plain_time, spoken_times
+            low = plain_time(spoken_times(low, alarm=True))   # "wake me up at six thirty", "set an alarm for seven"
         m = ALARM_SET.match(low) or ALARM_SET2.match(low) or ALARM_SET3.match(low) or ALARM_SET4.match(low)
         if m:
             try:

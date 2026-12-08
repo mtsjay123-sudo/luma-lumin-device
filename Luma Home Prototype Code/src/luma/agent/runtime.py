@@ -6641,6 +6641,8 @@ class Agent:
         """'remind me to call mom at 5', 'don't let me forget the trash tonight', 'ping me tmrw to pay rent': a reminder, with or without the brain."""
         # "lmaooo ok ok. remind me friday at 9am to run the pitch": a later sentence that's a whole reminder on its own (it says
         # what to do) is the reminder; what came before it is talk. "pay rent. remind me tomorrow" keeps the task said first.
+        from luma.agent.later_mail import spoken_times
+        text = spoken_times(text)   # "remind me at six thirty to call sam", as the microphone writes it
         sentences = re.split(r"(?<=[.!?])\s+", text.strip())
         for i in range(1, len(sentences)):
             whole = self.REMIND_ASK.match(" ".join(sentences[i:]))
@@ -7235,6 +7237,12 @@ class Agent:
                 only = self._when_answer(text, now)
                 if only:
                     return unfinished["prefix"] + only
+            if unfinished.get("clean") == "time" and not re.search(r"\d|\bnoon\b|\bmidnight\b", self._the_answer(unfinished, text)):
+                if not unfinished.get("again"):
+                    self.unfinished = {**unfinished, "at": now, "again": True}
+                    return {"text": "I didn't catch a time. Something like 7am, or 6:30?", "asked": True}
+                unfinished = {}        # twice with no time in it: it's talk, and the question is let go
+        if unfinished and now - unfinished["at"] < 300:
             if unfinished.get("prefix"):
                 answer = self._the_answer(unfinished, text)
                 verb = unfinished["prefix"].split()[0].lower()
@@ -8033,6 +8041,21 @@ class Agent:
             return False
         return bool(self.TELLING.match(said) and not self.TO_DO.search(said))
 
+    _HOURS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+    _MINUTES = {"oh five": 5, "o five": 5, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "twenty-five": 25, "thirty": 30,
+                "thirty five": 35, "thirty-five": 35, "forty": 40, "forty five": 45, "forty-five": 45, "fifty": 50, "fifty five": 55, "fifty-five": 55}
+    _SPOKEN_CLOCK = re.compile(r"\b(" + "|".join(_HOURS) + r")(?:[ -](" + "|".join(sorted(_MINUTES, key=len, reverse=True)) + r"))?\b(?:\s+o'? ?clock\b)?", re.I)
+
+    @classmethod
+    def _spoken_clock(cls, said):
+        """A time the way it's said out loud, as the digits it means: "seven" is "7", "six thirty" is "6:30", "seven thirty
+        in the morning" is "7:30 in the morning", "half past six" is "half past 6". (Asked "What time should I set it for?",
+        every one of these got "What should I remind you about, and when?": the alarm reader reads digits.)"""
+        def digits(m):
+            hour, minute = cls._HOURS[m[1].lower()], cls._MINUTES.get((m[2] or "").lower())
+            return f"{hour}:{minute:02d}" if minute is not None else str(hour)
+        return cls._SPOKEN_CLOCK.sub(digits, str(said or ""))
+
     def _the_answer(self, unfinished, text):
         """Their answer, without the words around it: "how about some jazz" is "some jazz", "i need to call the bank" is
         "call the bank" (it was "I'll remind you about need to call the bank"), "at 6:30" is "6:30", "the grocery list"
@@ -8048,6 +8071,7 @@ class Agent:
         clean = unfinished.get("clean")
         if clean == "time":
             answer = re.sub(r"^(?:at|for|by|around|about)\s+", "", answer, flags=re.I) or answer
+            answer = self._spoken_clock(answer)
         elif clean == "list":
             answer = re.sub(r"^(?:(?:to|on)\s+)?(?:the|my|our)\s+", "", answer, flags=re.I)
             answer = re.sub(r"\s+list$", "", answer, flags=re.I) or answer

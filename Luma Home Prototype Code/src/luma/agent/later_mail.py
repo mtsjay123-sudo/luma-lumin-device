@@ -112,6 +112,43 @@ RUN_TOGETHER = re.compile(r"\b(?:(?:at|around|by)\s+)?(?P<h3>\d{1,2})(?P<m3>[0-5
 FIRST_THING = re.compile(r"\bfirst thing(?=\s+(?:tomorrow|in the morning|(?:on\s+|next\s+)?" + DAY + r"\b))")
 
 
+# A time said out loud comes off the microphone as words about as often as digits: "wake me up at six", "remind me at
+# seven thirty to call sam". Until Dec 8 only digits were read, so those got "What should I remind you about, and when?"
+# and "When should I remind you to call Sam at seven?".
+_HOUR_W = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
+_MIN_W = {"oh five": 5, "o five": 5, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "twenty-five": 25, "thirty": 30,
+          "thirty five": 35, "thirty-five": 35, "forty": 40, "forty five": 45, "forty-five": 45, "fifty": 50, "fifty five": 55, "fifty-five": 55}
+_AP = r"(?:a\.?m\.?|p\.?m\.?)(?![a-z])"
+_AFTER_A_BARE_HOUR = (r"(?=\s*(?:$|[,.!?;]|(?:to|tomorrow|tonight|today|in the|on|this|every|each|next|sharp|please|and|about|tell|remind|play|read|give|"
+                      r"turn|wake|say|text|send|check|start|set|call|i|we|he|she|they|you|so|but|then|because|if|or|is|was|works|would|will|should)\b))")
+SPOKEN_TIME = re.compile(
+    r"\b(?P<lead>(?:at|by|around|until|till|for)\s+)?(?P<h>" + "|".join(_HOUR_W) + r")\b"
+    r"(?:[ -](?P<m>" + "|".join(sorted(_MIN_W, key=len, reverse=True)) + r")\b)?(?:\s*(?P<ap>" + _AP + r")|(?P<oc>\s+o'? ?clock\b))?", re.I)
+
+
+def spoken_times(text, alarm=False):
+    """A clock time said in words, written as the digits it means, and only where it plainly is a time: after "at", "by",
+    "around" or "until" ("for" too when it's an alarm being set), or with "am", "pm" or "o'clock" on it. "at six" is
+    "at 6", "at seven thirty" is "at 7:30", "five forty five am" is "5:45 am". A bare hour needs the sentence to go on the
+    way a time does ("at six to call sam", "at seven tomorrow"), so "at five guys" and "by two of them" are left alone;
+    a bare "one" is never a time ("at one point")."""
+    def digits(m):
+        lead, hour, minute = m["lead"] or "", _HOUR_W[m["h"].lower()], _MIN_W.get((m["m"] or "").lower())
+        marked = bool(m["ap"] or m["oc"])
+        if lead.lower().startswith("for") and not alarm:
+            lead_ok = False
+        else:
+            lead_ok = bool(lead)
+        if not marked and not lead_ok:
+            return m.group(0)
+        if minute is None and not marked:
+            if m["h"].lower() == "one" or not re.match(_AFTER_A_BARE_HOUR, m.string[m.end():]):
+                return m.group(0)
+        clock = f"{hour}:{minute:02d}" if minute is not None else str(hour)
+        return f"{lead}{clock}{(' ' + m['ap'].replace('.', '').lower()) if m['ap'] else ''}"
+    return SPOKEN_TIME.sub(digits, str(text or ""))
+
+
 def plain_time(text):
     """A time said the long way, or with no colon, written as the plain time it means: "half past 6" is "6:30", "quarter
     to 7" is "6:45", "quarter to noon" is "11:45am", "630am" is "6:30am". For readers that know a plain time."""

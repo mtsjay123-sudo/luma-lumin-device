@@ -316,6 +316,10 @@ Each of these went out, or would have, before it was found. Each now has a test.
   haircut" got "Connect your calendar right here (paste its private iCal link)"; "book me a dentist appointment for
   friday at 3pm" was asked about a reminder; "start a list called camping" got "Did you mean make a little app, or
   give me a new name?" (`tests/test_first_question.py`).
+- A clock time said in words wasn't read anywhere (Dec 8): "wake me up at six" and "set an alarm for seven thirty" got
+  "What should I remind you about, and when?", "remind me to call sam at seven" got "When should I remind you to call
+  Sam at seven?". A microphone writes small numbers as words about as often as digits, so on a speaker this was most
+  alarms. Read now in alarms, reminders, appointments and tasks that repeat (`tests/test_spoken_times.py`).
 - With no brain, "you're my only friend" got "My brain isn't running right now, so I can only do quick things".
   Luma's own line now.
 - The same greeting twice in a row, and "Good morning" said back at night to someone who'd said good morning (Dec 8,
