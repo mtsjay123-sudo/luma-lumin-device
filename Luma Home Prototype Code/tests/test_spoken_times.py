@@ -84,3 +84,32 @@ class ThroughLuma(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MoreThatAMicrophoneWrites(unittest.TestCase):
+    """Dec 8, the same probe: "do not disturb until eight" got "Okay, I'll keep quiet for half an hour"; "volume five"
+    and "whats the time" went nowhere; "snooze for ten minutes" got "Did you mean start a timer?"."""
+
+    def test_do_not_disturb_until_a_time_said_in_words(self):
+        for said, want in (("do not disturb until eight", "until 8 AM"), ("dont disturb me until seven thirty", "until 7:30 AM")):
+            (reply,), _ = run([said])
+            self.assertIn(want, reply, said)
+
+    def test_the_volume_by_a_number_said_in_words(self):
+        for said, level in (("volume five", "5"), ("set the volume to five", "5"), ("turn the volume to seven", "7")):
+            (reply,), _ = run([said])
+            self.assertTrue(reply.rstrip(".").endswith(level), (said, reply))
+
+    def test_the_time_asked_without_an_apostrophe(self):
+        for said in ("whats the time", "tell me the time", "what time is it"):
+            (reply,), _ = run([said])
+            self.assertTrue(reply.startswith("It's"), (said, reply))
+
+    def test_snooze_with_a_length_and_nothing_ringing(self):
+        (reply,), _ = run(["snooze for ten minutes"])
+        self.assertEqual(reply, "Nothing's ringing.")
+
+    def test_goodnight_with_no_brain_is_goodnight(self):
+        for said in ("good night", "goodnight luma"):
+            (reply,), _ = run([said])
+            self.assertTrue(reply.startswith("Goodnight"), (said, reply))

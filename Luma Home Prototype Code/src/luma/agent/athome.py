@@ -104,7 +104,8 @@ ALARM_LIST = re.compile(LEAD + r"(?:what(?:'s| is| are)? (?:my |the )?alarms?(?:
                         r"|what time(?: is| did i set) my alarm(?: for| set for)?|is my alarm (?:on|set))" + END, re.I)
 ALARM_OFF = re.compile(LEAD + r"(?:cancel|delete|remove|turn off|switch off|clear|get rid of|disable) (?P<all>all )?(?:of )?(?:my |the |that )?"
                        r"(?:" + CLOCK + r" )?alarms?(?: for " + CLOCK.replace("?P<", "?P<x") + r")?(?: (?:for )?tomorrow)?" + END, re.I)
-SNOOZE = re.compile(LEAD + r"(?:snooze|five more minutes|5 more minutes|ten more minutes|10 more minutes|just a few more minutes|few more minutes)(?: it)?" + END, re.I)
+SNOOZE = re.compile(LEAD + r"(?:snooze|five more minutes|5 more minutes|ten more minutes|10 more minutes|just a few more minutes|few more minutes)(?: it)?"
+                    r"(?: for (?:\d{1,2}|a few|five|ten|fifteen|twenty)(?: more)? min(?:ute)?s?)?" + END, re.I)
 UP = re.compile(LEAD + r"(?:stop|ok(?:ay)?|i'?m up|i'?m awake|i'?m getting up|turn it off|alarm off|shut it off|got it|enough|stop the alarm|stop it)(?:,? (?:i'?m up|i'?m awake|stop|thanks))*" + END, re.I)
 
 LIST_NAME = r"(?P<list>shopping|grocery|groceries|to[- ]?do|todo|packing|christmas|gift|wish|bucket|movie|reading|book|chores?|errands?|costco|target|[a-z][a-z']{1,15}(?: [a-z][a-z']{1,15})?)"
@@ -119,7 +120,7 @@ LIST_ALL = re.compile(LEAD + r"(?:what lists do (?:i|we) have|(?:show|read) (?:m
 WATCH = re.compile(LEAD + r"(?P<act>start|stop|pause|reset|restart|resume)(?: (?:a|the|my))? stopwatch" + END
                    + r"|" + LEAD + r"how long (?:has|is) (?:the |my )?stopwatch(?: been)?(?: running| going| on)?" + END, re.I)
 
-TIME_ASK = re.compile(LEAD + r"(?:what(?:'s| is)(?: the)? time|what time is it|what time(?:'s| is) it|do you (?:have|know) the time|time check|what's the time now)"
+TIME_ASK = re.compile(LEAD + r"(?:what(?:'?s| is)(?: the)? time|what time is it|what time(?:'?s| is) it|do you (?:have|know) the time|time check|what'?s the time now|tell me the time)"
                       r"(?: right now| now)?(?: in (?P<place>[a-z .'-]{2,30}?))?(?: right now| now)?" + END, re.I)
 DATE_ASK = re.compile(LEAD + r"(?:what(?:'s| is) (?:the date|today'?s date|the date today)|what day is (?:it|today)(?: today)?|what(?:'s| is) today|what's the day today"
                       r"|what (?:date|day of the week) is (?:it|today))" + END, re.I)
@@ -138,7 +139,7 @@ SPELL = re.compile(LEAD + r"(?:how (?:do|would) (?:you|i|we) spell|how(?:'s| is)
 
 VOLUME = re.compile(LEAD + r"(?:(?P<up>volume up|turn (?:it|the volume|yourself|you) up|louder|speak up|be louder|get louder|(?:make (?:it|that|yourself) )?(?:a (?:little|bit) |much |way )?louder|up the volume|raise the volume)"
                     r"|(?P<down>volume down|turn (?:it|the volume|yourself|you) down|quieter|softer|be quieter|(?:make (?:it|that|yourself) )?(?:a (?:little|bit) |much |way )?(?:quieter|softer)|lower the volume|lower your voice)"
-                    r"|(?:set |change |put )?(?:the |your )?volume (?:to |at )?(?:level )?(?P<to>\d{1,2}|ten|max(?:imum)?|min(?:imum)?|half)(?: percent)?"
+                    r"|(?:set |change |put |turn |make )?(?:the |your )?volume (?:to |at )?(?:level )?(?P<to>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|max(?:imum)?|min(?:imum)?|half)(?: percent)?"
                     r"|(?P<max>(?:turn|crank|put) (?:it|the volume|yourself|you) (?:all the way |way |right )up(?: to (?:the )?max)?|(?:turn|crank) (?:it|the volume) (?:up )?to (?:the )?max|(?:full|max(?:imum)?|top) volume"
                     r"|as loud as (?:you can(?: go)?|you go|it goes|possible)|(?:volume )?all the way up)"
                     r"|(?P<min>(?:turn|put) (?:it|the volume|yourself|you) (?:all the way |way |right )down|as quiet as (?:you can(?: go)?|you go|it goes|possible)|(?:volume )?all the way down)"
@@ -566,7 +567,7 @@ class AtHome:
         m = ALARM_OFF.match(low)
         if m: return self.cancel_alarms(m)
         if SNOOZE.match(low) and self._last_rang_recently(): return self.snooze()
-        if re.match(LEAD + r"snooze(?: it| that| the alarm| my alarm)?" + END, low, re.I):
+        if re.match(LEAD + r"snooze(?: it| that| the alarm| my alarm)?(?: for (?:\d{1,2}|a few|five|ten|fifteen|twenty)(?: more)? min(?:ute)?s?)?" + END, low, re.I):
             return {"text": "Nothing's ringing.", "section": "alarms"}   # the word alone is never talk; it went to the brain
         return None
 
@@ -944,7 +945,7 @@ class AtHome:
         elif m["down"]: level = max(1, now - 2)
         else:
             to = m["to"].lower()
-            level = 10 if to in {"ten", "max", "maximum"} else 1 if to in {"min", "minimum"} else 5 if to == "half" else int(to)
+            level = 10 if to in {"ten", "max", "maximum"} else 1 if to in {"min", "minimum"} else 5 if to == "half" else int(_NUM.get(to, to))   # "volume five"
             if level > 10: level = 10 if level <= 100 and level % 10 else level // 10
             level = max(0, min(10, level))
         self.store.set_setting("volume", level)
@@ -960,6 +961,9 @@ class AtHome:
 
     # -- do not disturb -------------------------------------------------------------------------------------------
     def _dnd_cmd(self, text, low):
+        if "disturb" in low:
+            from luma.agent.later_mail import spoken_times
+            low = spoken_times(low)   # "do not disturb until eight" got "Okay, I'll keep quiet for half an hour"
         m = DND.match(low)
         if not m: return None
         if self._kids(): return {"text": "That one's for a grown-up to change.", "section": "quiet"}

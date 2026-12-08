@@ -8910,6 +8910,8 @@ class Agent:
                 if CHECKING_IN.fullmatch(lowered.strip(" !?.")):
                     casual = "lowercase" in str(self.store.setting("their_style") or "") or self.profile.get("language_style") == "contemporary" or lowered.split()[0] in {"wyd", "hbu", "wbu", "yo", "aye"}
                     return {"text": "chillin, just here with you. wbu?" if casual else "Doing good, just here with you. How about you?"}
+                if re.fullmatch(r"\W*(?:ok(?:ay)?\W+)?(?:good ?night|night night|nighty night|g'?night|nite|sleep well|sweet dreams)(?:\W+luma)?\W*", lowered):
+                    return {"text": "Goodnight. I'm here if you need me."}   # it got "My brain isn't running right now..."
                 felt = self._felt_without_brain(text)
                 if felt is not None:
                     return felt
