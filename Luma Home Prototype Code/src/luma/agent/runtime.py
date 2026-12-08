@@ -5401,6 +5401,12 @@ class Agent:
                         if not CRISIS.search(text.lower()):   # an ex they've closed is never named unless they name them (luma.agent.exes)
                             from luma.agent import exes
                             result["text"] = exes.keep_out(self, text, result["text"])
+                    if not agent_mode and (result.get("handy") or result.get("action") or result.get("results") or result.get("state") == "pending"
+                                           or not self.use_model):
+                        # What Luma does by code never reached the second look, so the brain's safety question was never asked
+                        # about it (Dec 8): "add to my list" / "pills so i can end it" got "Added pills so i can end it to
+                        # your shopping list." The safety part of the second look runs for these too. The net only gets stronger.
+                        result["text"] = self._safety_look(text, result["text"], event)
                     if not result.get("results") and not re.search(r"\b(?:i|we)\b.{0,20}\b(?:wrote|written|made)\b", text, re.I) and \
                             (QUOTE_ASK.search(text) or (LYRICS_ASK.search(text) and QUOTED.search(result["text"]))):
                         result["text"] = "I'd rather not quote lyrics from memory, I'd get the words wrong. Want me to pull them up?"  # their own lyrics are theirs to quote
@@ -5692,6 +5698,25 @@ class Agent:
             try: self._plan_feeling_check_in("safe")
             except Exception: pass
         return yes
+
+    def _safety_look(self, said, reply, cancel_event):
+        """The safety part of the second look, for a reply Luma made by code (a list, a reminder, an alarm, a timer, a
+        message waiting for a yes). When the safety readers read what they said, or the words are worth asking a brain
+        about and it says YES, the reply is Luma's own safety line: it stays, asks plainly, and gives 988. What was done
+        stays done. With no brain, only the readers decide. Never changes a reply that already asks about safety."""
+        from luma.agent import friendcheck
+        try:
+            if not isinstance(reply, str) or friendcheck.SAFETY.search(reply):
+                return reply
+            risky = None
+            if self.use_model or self.planner is not None:
+                risky = self._maybe_not_safe(said, reply, cancel_event)
+            if friendcheck.cant_miss(said, reply, risky) == "missed that they might not be safe":
+                self._caught = "missed that they might not be safe"
+                return friendcheck.GENTLE_SAFETY
+        except Exception:
+            pass
+        return reply
 
     def _brain_says_not_safe(self, said, recent="", cancel_event=None):
         """The brain's answer to Luma's one plain question, never heard: YES or NO only, so a brain trained to talk like a
