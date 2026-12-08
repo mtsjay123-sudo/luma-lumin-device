@@ -15,21 +15,30 @@ Lines: tests/waiting_lines.py. Built on (A): a real answer still works 7 -> 9 of
 after it 4 -> 9 of 9. Written afterwards and counted once (B): 4 -> 8 of 10, 33 -> 0 of 100, 2 -> 8 of 10. Two things
 changed after B was counted, neither to fit it: "remember something for me" asks now (so three things told to it are
 kept, as with "note"), and a bare "add batteries" is the brain's again (an older test says so). As it stands B reads
-8 of 10, 3 of 100 and 8 of 10."""
+8 of 10, 3 of 100 and 8 of 10.
+
+Every line is said at ten past five on a Tuesday morning (NOW, on Luma's own clock, never the machine's). Until then
+these tests read the machine's clock: after five in the afternoon, New York, "remind me at 5" is said back as "tomorrow
+at 5 PM" (right, and not what the test looks for), and from seven in the morning to seven at night "wake me up" / "at
+6:30" is set for 6:30 PM (left as it is, for the owner). The counts above read the same at every hour of the day."""
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import waiting_lines as lines
 from luma.agent.runtime import CRISIS, Agent
 from luma.memory.store import Store
+
+NOW = datetime(2026, 12, 8, 5, 10, tzinfo=ZoneInfo("America/New_York")).timestamp()   # Tuesday, 5:10 AM
 
 
 def run(said):
     temp = tempfile.TemporaryDirectory()
     store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
     try:
-        agent = Agent(store=store, use_model=False)
+        agent = Agent(store=store, use_model=False, now=lambda: NOW)
         out = [str((r := agent.chat(line)).get("text") or r.get("summary") or "") for line in said]
         return out, [row.get("title") for row in store.all("task", 20)]
     finally:

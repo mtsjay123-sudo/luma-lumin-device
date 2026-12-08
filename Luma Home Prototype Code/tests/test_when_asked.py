@@ -4,13 +4,22 @@ cup?", and "at 5pm" said after it was lost. Whatever they said next was swallowe
 
 Now a question or a request of their own is answered and the question about when still stands; the time in their
 answer is read and nothing else ("can you make it tonight at 8" put "can you make it" in the reminder's name); a bare
-"how about 6" is six in the evening; and a feeling with "today" in it isn't an answer about when."""
+"how about 6" is six in the evening; and a feeling with "today" in it isn't an answer about when.
+
+Every line is said at ten past five on a Tuesday morning (NOW, on Luma's own clock, never the machine's). Until then
+these tests read the machine's clock: after three in the afternoon, New York, a reminder "at 3" is said back as
+"tomorrow at 3 PM", and after five "at 5pm" as "tomorrow at 5 PM". Luma is right both times; the tests looked for the
+words it uses earlier in the day."""
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
+
+NOW = datetime(2026, 12, 8, 5, 10, tzinfo=ZoneInfo("America/New_York")).timestamp()   # Tuesday, 5:10 AM
 
 
 class AskedWhen(unittest.TestCase):
@@ -19,7 +28,7 @@ class AskedWhen(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.store = Store(Path(self.temp.name) / "s.db", Path(self.temp.name) / "k")
         self.addCleanup(self.store.close)
-        self.agent = Agent(store=self.store, use_model=False)
+        self.agent = Agent(store=self.store, use_model=False, now=lambda: NOW)
 
     def say(self, *lines):
         out = [self.agent.chat(line) for line in lines]

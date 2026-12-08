@@ -118,7 +118,12 @@ Five parts:
 ### Doing what they ask
 
 - **"wake me up at 6:30" said at ten in the morning** is set for 6:30 that evening, and said back that way. Left for the
-  owner.
+  owner. With Luma's clock set to each hour of a day (Dec 8): a bare hour on an alarm is the next time the clock says
+  it, so "wake me up at six" is 6 PM from six in the morning to six at night, and "do not disturb until eight" is 8 PM
+  from eight in the morning.
+- **"remind me to call Sam tonight" said after eight in the evening** is set for 8 PM tomorrow, and said back as
+  "tomorrow at 8 PM" (found Dec 8 with Luma's clock set to each hour; the same at 8:30, 9 and 11 at night, and when
+  "tonight" is the answer to "When should I remind you?"). Not fixed.
 - **An email asked for:** 7 of 10 on the set measured once. "tell alex …" with no "saying", and an ask with no person
   or nothing to say, aren't read by the new reader.
 - **Two reminders in one breath:** 6 of 8 made two on the honest set.
@@ -191,10 +196,6 @@ Five parts:
 
 ### Tests
 
-- **Some tests depend on the hour they're run (found Dec 8, not fixed).** Run after about 21:00 UTC, six to nine tests
-  about alarms and reminders written that day fail (`tests/test_spoken_times.py`, `test_waiting.py`,
-  `test_when_asked.py`): "wake me up" at half past six comes back as 6:30 PM tonight where the test expects the
-  morning, and the like. They fail the same way on the code from before that evening's changes, and pass by day.
 - **The Higgsfield connector has only met a stand-in.** Nobody has signed in to a real Higgsfield account through Luma.
 
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
@@ -381,6 +382,18 @@ Each of these went out, or would have, before it was found. Each now has a test.
 
 ### Tests
 
+- Fixed Dec 8: tests about alarms and reminders written that day read the machine's clock
+  (`tests/test_spoken_times.py`, `test_waiting.py`, `test_when_asked.py`). It was written down as "fail in the evening,
+  pass by day"; run with the machine's clock set to twenty past each hour, all 31 passed only from 05:00 to 10:59 UTC
+  (midnight to six in the morning, New York), and 1 to 9 failed at every other hour, nine different tests in all. Two
+  causes. After three or five in the afternoon a reminder "at 3" or "at 5" is said back as "tomorrow at 5 PM": Luma was
+  right and the tests looked for the words it uses earlier in the day. From about seven in the morning to seven at
+  night "wake me up" / "at 6:30", "set an alarm" / "seven" and "do not disturb until eight" are set for the evening
+  where the tests look for the morning: that is the owner's open question (part 1, Doing what they ask), unchanged.
+  Each file now gives Luma its own clock, ten past five on a Tuesday morning, where every time the tests look for is
+  the next one the clock comes to; no assertion was changed, and one test was added that moves the machine's clock and
+  checks nothing said changes (it fails with the fixed clock taken out). They pass at every hour of the day and on
+  seven other dates from 2026 to 2030. What a bare hour should mean later in the day is asserted nowhere.
 - Fixed Dec 6: two Japanese voice tests failed whenever the suite ran them after the speech-to-text tests. Transcribing
   records "heard English" for 20 seconds, and the voice tests asked for a Japanese turn inside that window. Changing
   the language setting now clears a stale guess (`language.configure`), and the speech-to-text tests put back only what

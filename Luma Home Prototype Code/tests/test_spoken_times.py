@@ -7,21 +7,33 @@ I set it for?", "seven", "six thirty" and "half past six" all got the reminder q
 
 Written as digits only where it plainly is a time (luma.agent.later_mail.spoken_times), and only inside the readers of
 alarms, reminders, appointments and tasks that repeat: what a brain is told is never changed. Built on these lines; no
-honest number."""
+honest number.
+
+Every line is said at ten past five on a Tuesday morning (NOW, on Luma's own clock, never the machine's). Until then
+these tests read the machine's clock and passed only from midnight to six in the morning, New York: "wake me up at six"
+said at ten in the morning is set for 6 PM (the next time the clock says six: left as it is, for the owner), where the
+tests look for 6 AM. At ten past five every time they look for is the next one the clock comes to, so nothing here says
+what a bare hour should mean later in the day."""
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 from luma.agent.later_mail import spoken_times
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
+
+NY = ZoneInfo("America/New_York")
+NOW = datetime(2026, 12, 8, 5, 10, tzinfo=NY).timestamp()   # Tuesday, 5:10 AM
 
 
 def run(said):
     temp = tempfile.TemporaryDirectory()
     store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
     try:
-        agent = Agent(store=store, use_model=False)
+        agent = Agent(store=store, use_model=False, now=lambda: NOW)
         return [str((r := agent.chat(line)).get("text") or r.get("summary") or "") for line in said], [row.get("title") for row in store.all("task", 20)]
     finally:
         store.close()
@@ -113,3 +125,15 @@ class MoreThatAMicrophoneWrites(unittest.TestCase):
         for said in ("good night", "goodnight luma"):
             (reply,), _ = run([said])
             self.assertTrue(reply.startswith("Goodnight"), (said, reply))
+
+
+class WhateverTheHourTheTestsRunAt(unittest.TestCase):
+    """Dec 8: this file passed only from midnight to six in the morning. What's said goes by Luma's clock, never the machine's."""
+
+    def test_the_machines_clock_changes_nothing_said(self):
+        said = (["wake me up at six"], ["set an alarm", "half past six"], ["do not disturb until eight"], ["remind me at 5", "call sam"],
+                ["remind me to pick up the kids and then go to the store at 3"])
+        want = [run(lines) for lines in said]
+        for hour, minute in ((3, 0), (10, 0), (16, 30), (18, 8), (23, 55)):
+            with self.subTest(hour=hour), mock.patch("time.time", return_value=datetime(2027, 6, 15, hour, minute, tzinfo=NY).timestamp()):
+                self.assertEqual([run(lines) for lines in said], want)
