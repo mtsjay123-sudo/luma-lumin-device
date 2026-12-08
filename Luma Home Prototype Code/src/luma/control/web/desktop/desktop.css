@@ -2551,6 +2551,16 @@ html[data-glass="clear"] .scene-night { display: none; }
 .hp-card.front { background: var(--primary); color: var(--primary-ink); }
 .hp-card.front .tag, .hp-card.front small { color: color-mix(in srgb, var(--primary-ink) 72%, transparent); }
 
+/* Home is talk first: one big button to start talking; the box to type in is below it and quieter. */
+.nl-talk { display: flex; align-items: center; gap: 14px; width: max-content; min-height: 76px; margin: 4px 0 12px; padding: 0 38px 0 30px; border-radius: 999px;
+  background: var(--primary); color: var(--primary-ink); font-size: 23px; font-weight: 600; letter-spacing: -0.025em; transition: transform 0.15s, background 0.2s; }
+.nl-talk svg.i { width: 28px; height: 28px; }
+.nl-talk:hover { transform: translateY(-1px); }
+.nl-talk:active { transform: scale(0.985); }
+.nl-talk.on { background: var(--nl-warm); color: #fff; }
+.nl-or { margin: 0 0 18px; font-size: 14.5px; color: var(--muted); }
+.chat-view.is-empty .composer { max-width: 620px; box-shadow: none; }
+
 /* Live view: a small window on what Luma sees, with a clear light while the camera is on. */
 .live-pip { position: fixed; right: 24px; top: 84px; width: 260px; aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; z-index: 60;
   background: #0b0b10; border: 1px solid var(--glass-line, rgba(255,255,255,.4)); box-shadow: 0 24px 60px -24px rgba(0,0,0,.55), 0 0 0 4px rgba(255, 70, 70, .14); }

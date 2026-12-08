@@ -688,7 +688,13 @@
     const e = el("div", "empty nl-home");
     const sub = el("p", "nl-sub", daySub(homeDay.data));
     sub.id = "nl-sub";
-    e.append(el("h1", "nl-hello", greeting()), sub);
+    // Talking comes first (the owner, Dec 8: "it's audio first ... talking directly to it and having it do tasks"):
+    // one big button that starts a spoken conversation. Typing is still there, below it, and quieter.
+    const talk = el("button", "nl-talk");
+    talk.type = "button"; talk.id = "home-talk";
+    talk.append(icon("wave"), el("span", null, "Talk to Luma"));
+    talk.addEventListener("click", () => (voice.on ? endConversation("tap") : startConversation({ greet: true })));
+    e.append(el("h1", "nl-hello", greeting()), sub, talk, el("p", "nl-or", "Just talk, and say “bye” when you're done. Or type below."));
     renderPanels();
     if (Date.now() - homeDay.at > 15000) refreshToday();
     return e;
@@ -5656,6 +5662,8 @@
     const ts = $("talk-state");
     if (ts) ts.textContent = voice.talking ? "Speaking" : state.busy ? "Thinking" : voice.expect ? "Yes or no?" : "Listening";
     $("top-talk").classList.toggle("on", voice.on);
+    const homeTalk = $("home-talk");
+    if (homeTalk) { homeTalk.classList.toggle("on", voice.on); homeTalk.querySelector("span").textContent = voice.on ? "Listening. Tap to end" : "Talk to Luma"; }
     const mic = $("mic");
     const waking = !voice.on && voice.wake && Boolean(voice.stream);
     mic.classList.toggle("on", voice.on);
