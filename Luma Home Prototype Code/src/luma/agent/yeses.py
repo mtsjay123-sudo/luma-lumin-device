@@ -577,10 +577,16 @@ PAY_NEEDS_PHONE = "That's your yes. One more step: tap Confirm on your phone and
 NUDGE_AFTER = 60
 
 
+APP_PAYS = re.compile(r"(?:^|_)(?:purchase|buy|pay|payment|payments|payout|checkout|order|transfer|subscribe|renew|refund|charge|capture|donate|"
+                      r"withdraw|topup|top_up|rent|send_money|invoice_pay)(?:_|$)", re.I)
+
+
 def is_payment(tool, args):
     """This action spends or moves the owner's money."""
     if tool == "shop.checkout":
         return True
+    if str(tool or "").startswith("mcp."):      # a connected app's own tool that buys or moves money ("…create_payment", "…purchase_credits")
+        return bool(APP_PAYS.search(str(tool).rsplit(".", 1)[-1]))
     if tool == "browser.act":
         from luma.integrations.browser import PAYING, PAYS
         return (args or {}).get("reason") == PAYING or bool(PAYS.search(str((args or {}).get("label", ""))))
@@ -590,6 +596,10 @@ def is_payment(tool, args):
 def _what(tool, args):
     if tool == "shop.checkout":
         return f"${float(args['total']):,.2f} at {args['store']}", f"place your {args['store']} order"
+    if str(tool).startswith("mcp."):           # a connected app's own tool: what it's called there, and where
+        _, app, name = (str(tool).split(".", 2) + ["", ""])[:3]
+        said = f"“{name.replace('_', ' ')}” in {app}"
+        return said, "do " + said
     label = " ".join(str(args.get("label") or "this").split())[:80]
     return f"“{label}”", f"press “{label}”"
 
@@ -599,7 +609,8 @@ def wait_payment(agent, row, token):
     if agent.mode == "kids":
         raise Refused("I don't pay for anything in kids mode.")
     what, do = _what(row["tool"], row["arguments"])
-    site = row["arguments"].get("store") or host_of(str(agent.store.setting("browser_url", "") or "")) or "this page"
+    site = (str(row["tool"]).split(".")[1] if str(row["tool"]).startswith("mcp.") and str(row["tool"]).count(".") >= 2
+            else row["arguments"].get("store") or host_of(str(agent.store.setting("browser_url", "") or "")) or "this page")
     waiting = _wait(agent, {"kind": "payment", "site": site, "what": what, "do": do, "action": row["id"], "token": token, "user": "", "step": "phone"})
     waiting["expires"] = min(waiting["expires"], row["expires"])
     agent._audit("first yes to a payment; waiting for the phone", row["tool"], {"what": what, "site": site}, "act", action=row["id"])

@@ -39,6 +39,7 @@ MAX_RESULT = 6000       # characters of an app's answer that reach the brain
 # One sign-in, 1,500+ apps: Composio's hosted MCP server. People sign in with their own Composio account in the browser (no
 # developer key), then connect each app (Gmail, Calendar, Slack…) on that app's own consent page. The same idea Open Dot uses.
 COMPOSIO_MCP = "https://connect.composio.dev/mcp"
+HIGGSFIELD_MCP = "https://mcp.higgsfield.ai/mcp"    # Higgsfield's own address, from its help centre (sign-in, no key)
 # Hub tools that run code on someone else's machine or manage the hub itself: Luma doesn't take them.
 HUB_HIDDEN = re.compile(r"REMOTE_BASH|REMOTE_WORKBENCH|SKILL|SUBMIT_FEEDBACK|WAIT_FOR_CONNECTIONS")
 # An action that only reads (GMAIL_FETCH_EMAILS, GOOGLECALENDAR_LIST_EVENTS) runs on its own. Send, post, create, update, delete ask first.
@@ -92,6 +93,15 @@ PRESETS = [
     {"id": "paypal", "name": "PayPal", "about": "Invoices, orders and transactions. Press Connect and sign in to PayPal. I always ask before anything that moves money.",
      "url": "https://mcp.paypal.com/http", "needs": "signin"},
     {"id": "sentry", "name": "Sentry", "about": "Errors and issues in your apps. Press Connect and sign in to Sentry.", "url": "https://mcp.sentry.dev/mcp", "needs": "signin"},
+    # Higgsfield (the owner, Dec 8: "install a Higgsfield connector ... so they can connect their Higgsfield to use their
+    # models"). Their own Higgsfield account, signed in to on Higgsfield's page; what's made spends their own credits
+    # there, so every picture, video or sound waits for their yes. Of the hundreds of tools Higgsfield offers, only the
+    # ones for making things and seeing what they cost are brought in (`only`): nothing that buys credits or changes a plan.
+    {"id": "higgsfield", "name": "Higgsfield", "about": "Make pictures, videos and sound with the models in your own Higgsfield account. "
+     "Press Connect and sign in to Higgsfield. What I make uses your Higgsfield credits, so I always ask first and say what it costs when Higgsfield tells me.",
+     "url": HIGGSFIELD_MCP, "needs": "signin",
+     "only": r"^(?:generate_(?:image|video|audio)|estimate_(?:image|video|audio)_cost|jobs_wait|balance|models_explore|media_import_url|upscale_(?:image|video)|"
+             r"remove_background|outpaint_image|reframe|list_voices|get_preferences)$"},
     # One sign-in, then Gmail, Calendar, Slack, Notion and 1,500+ more, each with one Allow on the app's own page.
     {"id": "apps", "name": "Gmail & 1,500+ apps", "about": "Gmail, Google Calendar, Drive, Slack, Notion, Outlook and 1,500+ more, through Composio. "
      "Press Connect and sign in once (it's free). Then say “connect my Gmail” and press Allow on Google's page. I read on my own and always ask before I send anything.",
@@ -271,11 +281,14 @@ class McpClient:
         self.server = info.get("serverInfo") or {}
         return info
 
-    def tools(self):
+    def tools(self, only=None):
+        """The app's tools, forty at most. `only` (a pattern of tool names, from a ready-made connector) keeps just those,
+        looking through every page of a very big app's list to find them."""
+        keep = re.compile(only) if only else None
         found, cursor = [], None
-        for _ in range(10):
+        for _ in range(40 if keep else 10):
             result = self._call("tools/list", {"cursor": cursor} if cursor else {})
-            found += [t for t in result.get("tools") or [] if isinstance(t, dict) and t.get("name")]
+            found += [t for t in result.get("tools") or [] if isinstance(t, dict) and t.get("name") and (not keep or keep.search(str(t["name"])))]
             cursor = result.get("nextCursor")
             if not cursor or len(found) >= MAX_TOOLS:
                 break
@@ -553,7 +566,7 @@ class Connectors:
             client = McpClient(self._transport(config))
             try:
                 client.start()
-                tools = client.tools()
+                tools = client.tools(next((p.get("only") for p in PRESETS if p.get("only") and p.get("url") == config.get("url")), None))
             except Exception:
                 client.close()
                 raise

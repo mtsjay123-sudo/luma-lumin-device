@@ -118,6 +118,10 @@ How each line is marked:
 - Asked plainly, done by code with no brain needed (Dec 8): "open instagram", "scroll down", "log me in to my bank",
   "post good morning everyone on instagram" (the Post button waits for their yes), "go to my apple messages". [built,
   tried in the real browser on stand-in sites; not tried on the real ones]
+- A Higgsfield connector: sign in to your own Higgsfield and Luma makes pictures, videos and sound with its models,
+  asking first each time since it spends your credits there. [built, Dec 8; not tried on a real account]
+- A Claude connector isn't built: Claude can't be signed in to from another app, only reached with a paid key, and
+  that would be a brain in the cloud, which is parked. [the owner's decision]
 - No payment without two verifications: their yes, then Confirm on their paired phone; one message if it's left
   waiting; never by text. [built, Dec 8]
 - **[next]** A social media manager's judgement: a photo or a video picked for a post, a post scheduled for later,
