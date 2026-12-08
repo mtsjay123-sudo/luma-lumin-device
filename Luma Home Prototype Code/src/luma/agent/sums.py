@@ -36,6 +36,7 @@ MORE = re.compile(r"%|\b(?:percent|tip|tax|off|discount|coupon|split|divided|eac
                   r"take\s+away|and\s+then|then\s+(?:split|multiply|divide|double|halve))\b")
 EXPR = rf"{NUM}(?:\s*[+*]\s*{NUM}|\s+[-/]\s+{NUM})+"
 ASKED = re.compile(rf"(?:\bwhat'?s|\bwhat is|\bhow much is|\bcalculate|\bcompute|\bwork out|\bsolve|\badd up)\s+(?:the\s+)?(?:answer to\s+|sum of\s+|total of\s+)?({EXPR})(?![\d/-])")
+ADD = re.compile(r"^\W*(?:(?:can|could) you |please )*add(?: up)? ((?:\$?\d[\d,]*(?:\.\d+)?)(?:(?:,? and |, | plus | \+ | to )(?:\$?\d[\d,]*(?:\.\d+)?)){1,7})\W*$", re.I)
 ALONE = re.compile(rf"^\W*({EXPR})\W*$")
 SPOKEN_OPS = [(r"\s+multiplied\s+by\s+", " * "), (r"\s+divided\s+by\s+", " / "), (r"\s+plus\s+", " + "), (r"\s+minus\s+", " - "), (r"\s+times\s+", " * "),
               (r"\s+[x×]\s+", " * "), (r"\s*÷\s*", " / ")]
@@ -121,6 +122,9 @@ def find(text):
     """The sum in a message, worked out: {"ask", "say", "also", "about", "value"}, or None when it isn't a sum, or when
     the message asks for more than the one sum that was worked out."""
     plain = _plain(text)
+    added = ADD.match(plain)
+    if added:   # "add 5 and 7", "add up 12, 30 and 8": the sum, said the way people say it (it got "What should I remind you about?")
+        plain = _plain("what's " + " plus ".join(n.rstrip(",") for n in re.findall(r"\$?\d[\d,]*(?:\.\d+)?", added[1])))
     try:
         found = TIP.search(plain)
         if found:

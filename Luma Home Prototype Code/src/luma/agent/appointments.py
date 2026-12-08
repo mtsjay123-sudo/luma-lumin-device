@@ -20,6 +20,8 @@ LEAD = r"^\W*(?:(?:hey |ok(?:ay)? |yo )?luma[, ]+)?(?:(?:can|could|would|will) y
 ON_CALENDAR = re.compile(LEAD + r"(?:put|add|stick|throw|pop|get)\s+(?P<what>.+?)\s+(?:on|to|in|into|onto)\s+(?:my|the|our)\s+calendar\b(?P<rest>.*)$", re.I)
 APPOINTMENT = re.compile(LEAD + r"(?:set ?up|make|book|schedule|create|add)\s+(?:me\s+)?an?\s+appointment\b(?:\s+(?:on|in|to)\s+(?:my|the|our)\s+calendar)?\s*"
                          r"(?:(?P<with>with\s+.+)|(?:for|about|to see|at)\s+(?P<for>.+))$", re.I)
+# "book me a dentist appointment for friday at 3pm" (it got "What should I remind you about, and when?")
+KIND = re.compile(LEAD + r"(?:set ?up|make|book|schedule|create|add|get)\s+(?:me\s+)?(?:an?|my|the)\s+(?P<kind>[a-z][a-z' -]{1,30}?)\s+appointment\b(?P<rest>.*)$", re.I)
 SCHEDULE = re.compile(LEAD + r"schedule\s+(?P<body>.+)$", re.I)
 COLON = re.compile(r"^\W*calendar\s*[:,-]\s*(?P<body>.+)$", re.I)
 NOT_AN_EVENT = re.compile(r"^(?:me\s+)?(?:an?\s+|the\s+|this\s+|that\s+)?(?:e-?mail|text|message|reminder|post|tweet|send|payment|delivery of an email)\b", re.I)
@@ -43,6 +45,9 @@ def _asked(said):
     found = APPOINTMENT.match(said)
     if found:
         return ("appointment " + found["with"]) if found["with"] else found["for"]
+    found = KIND.match(said)
+    if found and not NOT_AN_EVENT.match(found["kind"]):
+        return f"{found['kind']} appointment {found['rest']}"
     found = SCHEDULE.match(said) or COLON.match(said)
     if not found or NOT_AN_EVENT.match(found["body"]) or ABOUT_A_SCHEDULE.match(found["body"]):
         return None
@@ -85,6 +90,26 @@ MINUTES = {"thirty": 30, "fifteen": 15, "forty-five": 45, "forty five": 45, "o'c
 TIME = re.compile(r"^\W*(?:(?:at|around|about|like|say|maybe|probably|make it|let'?s say|let'?s do|how about)\s+)*"
                   r"(?:(?P<word>noon|midnight)|(?P<h>\d{1,2}|" + "|".join(NUMBERS) + r")(?::(?P<m>\d{2})|\s+(?P<mw>" + "|".join(MINUTES) + r"))?"
                   r"\s*(?P<ap>am|pm|a\.m\.|p\.m\.|in the (?:morning|afternoon|evening)|at night)?)\W*(?:please|thanks)?\W*$", re.I)
+
+
+def read_what(said, now, zone):
+    """An ask that names the thing and no day at all ("schedule a haircut", "book me a dentist appointment"): its title,
+    so Luma can ask when. None when this isn't that, or when what's named isn't plainly a thing to schedule."""
+    from luma.agent.later_mail import when
+    said = " ".join(str(said or "").split())
+    body = _asked(said)
+    if not body or CLOCK.search(said):
+        return None
+    due, spans = when(body, now, zone)
+    if due or spans:
+        return None
+    plain = SCHEDULE.match(said)
+    if plain and not KIND.match(said) and not re.match(r"(?:me\s+)?(?:an?|the|my|our)\s+\w", plain["body"], re.I):
+        return None                                     # "schedule sucks", "schedule lunch"? only "schedule a haircut"
+    title = _title(body, [])
+    if not title or title.lower() in {"it", "that", "this", "them", "something", "stuff", "things", "everything"}:
+        return None
+    return title
 
 
 def read_day(said, now, zone):
@@ -189,6 +214,15 @@ def heard(agent, said):
                     return _hold(agent, {"title": held["day"]["title"], "start": float(start), "minutes": held["day"]["minutes"]})
                 if at:
                     return {"text": "That time's already gone by. Nothing's on your calendar."}
+            if "what" in held and not NO.match(said):                # they were asked "What day and time?"
+                again = f"put {held['what']} on my calendar for {said}"
+                event = read(again, agent.clock(), agent.zone)
+                if event:
+                    return _hold(agent, event)
+                day = read_day(again, agent.clock(), agent.zone)
+                if day:
+                    agent._appointment = {"day": day, "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
+                    return {"text": f"What time {which_day(day['day'], agent.clock(), agent.zone, day['part'])}?", "asked": True}
             if NO.match(said) and len(said.split()) <= 6:
                 return {"text": "Okay. I've left your calendar alone."}
     event = read(said, agent.clock(), agent.zone) if safe else None
@@ -199,6 +233,10 @@ def heard(agent, said):
         missing = no_such_day(said, agent.clock(), agent.zone) if safe else None
         if missing:                                       # "february 30": nothing is made, and Luma says why
             return {"text": f"I can't find {missing} on the calendar, so I haven't made anything. Tell me the day again and I'll set it up."}
+        what = read_what(said, agent.clock(), agent.zone) if safe else None
+        if what:                                          # "schedule a haircut" got "Connect your calendar right here (paste its private iCal link)"
+            agent._appointment = {"what": what, "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
+            return {"text": "Sure. What day and time?", "asked": True}
         return None
     agent._appointment = {"day": day, "at": agent.clock(), "turn": getattr(agent, "_turn_no", 0)}
     return {"text": f"What time {which_day(day['day'], agent.clock(), agent.zone, day['part'])}?", "asked": True}

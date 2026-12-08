@@ -2743,6 +2743,10 @@ class Agent:
         if self.mode == "kids" or not re.search(r"\b(?:how (?:can|do|would) i|help me|i (?:want|need) to|let me|can (?:you|i)|where (?:do|can) i|walk me through how to)\s+(?:connect|link|hook up|add|set up|sign in to|log ?in to)\b"
                                               r"|^\W*(?:connect|link|hook up)\s+(?:it|this|that|my|me|gmail|e-?mail|outlook|icloud|calendar|apps?)\b", lowered):
             return None
+        if re.search(r"\b(?:add|set up)\b", lowered) and not re.search(r"\b(?:connect|link|hook up|sign in|log ?in)\b", lowered) and not re.search(
+                r"\b(?:e-?mails?|gmail|outlook|icloud|calendars?|apps?|accounts?|connectors?|integrations?|mcp|inbox|browser|sites?|logins?|instagram|slack|notion|"
+                r"spotify|drive|dropbox|github|discord|whatsapp|telegram|facebook|twitter|linkedin|youtube|venmo|paypal|bank)\b", lowered):
+            return None   # "i need to add milk" opened Connectors (Dec 8): "add" is only connecting when what's added is an app or an account
         from luma.agent.later_mail import wants
         if wants(lowered): return None  # "schedule an email … help me connect it": the email flow asks what's missing and shows the form
         if re.search(r"\b(?:apps|connectors?|everything|all of (?:it|them|this)|integrations?|mcp)\b", lowered):
@@ -5326,6 +5330,11 @@ class Agent:
             if self.pending_mail and "mind" in text.lower():
                 self.pending_mail = None  # the email they were still describing goes too
                 return {**stopped, "text": "Okay, dropped it. Nothing was sent."}
+            if self.unfinished and "mind" in text.lower():
+                # "remind me at 5" / "never mind" / "call sam" made a reminder to call Sam (Dec 8): "Okay, I'm listening" was
+                # said here and the half-made request was still waiting for five minutes.
+                self.unfinished = None
+                return {**stopped, "text": "No worries."}
             if getattr(self, "_home_note", None):
                 self._home_note = self._appointment = None  # the note that was waiting for a yes is let go
                 return {**stopped, "text": "Okay. I haven't sent it."}
@@ -6859,9 +6868,21 @@ class Agent:
             cls._own_words[intent] = {w[:5] for w in words if w not in cls.SHARED_WORDS}
         return cls._own_words[intent]
 
+    REMIND_WORD = re.compile(r"\b(?:remind\w*|alarm|forget|to-?do|task|nudge|ping me|wake me|don'?t let me|dont let me|make sure i|heads up)\b", re.I)
+
     def _guess_and_act(self, text, lowered, cancel_event):
         """None of the exact phrasings matched. The understanding model reads the meaning: it acts when it's sure,
         asks "did you mean" when it's torn, and stays out of the way when it's just conversation."""
+        from luma.agent import sums
+        try:
+            summed = sums.find(text)
+        except Exception:
+            summed = None
+        if summed:
+            # A sum is the calculator's, never a guess at a request: "whats 12 times 12" got "There's no timer running" (read as
+            # "show your timers") and "add up 12, 30 and 8" got "Did you mean connect your email, or set a reminder?" (Dec 8).
+            # With a brain it goes on to the brain, which is handed the number; with none, Luma says it.
+            return None if (self.use_model or self.planner is not None) else {"text": sums.line(summed)}
         if self.mode == "kids" or getattr(self, "_in_steps", False):
             return None
         from luma.agent import practice
@@ -6882,6 +6903,10 @@ class Agent:
             said = {w[:5] for w in re.findall(r"[a-z']{3,}", lowered + " " + understanding.respell(text).lower()) if w not in self.SHARED_WORDS}
             if not said & self._words_of(intent):
                 return None   # nothing of the reading's own is in the words
+        if intent == "remind" and not self.REMIND_WORD.search(lowered + " " + understanding.respell(text).lower()):   # "rmd me to call mom" is a reminder
+            # "add 5 and 7", "add me on snapchat", "add insult to injury" and "i need to add milk" were all asked "What should
+            # I remind you about, and when?" (Dec 8): the reader is sure of "remind" for nearly anything that starts with "add".
+            return None
         if intent == "music" and re.search(r"\bplay(?:ing|ed|s)? " + PLAY_SAYING.pattern, lowered):
             return None
         if intent == "music" and (not MUSIC_ASK.search(lowered) or MUSIC_TOLD.search(lowered)):
@@ -7176,7 +7201,9 @@ class Agent:
             if re.match(r"^\W*(?:never ?mind|nvm|forget (?:it|that)|cancel|no+|nah|nope|stop)\W*$", lowered):
                 return {"text": "No worries."}
             from luma.agent.scenarios import IMPERATIVE
-            asking = re.match(r"^\W*(?:hey|yo|ok(?:ay)? luma|luma|can (?:you|u)|could (?:you|u)|will (?:you|u)|please)\b", lowered)
+            # "can you make it 10 minutes" is the answer with a lead-in on it, not a new ask (it went to the brain)
+            led = self.WHEN_LEAD.match(lowered) and self.WHEN_LEAD.sub("", lowered).strip()
+            asking = not led and re.match(r"^\W*(?:hey|yo|ok(?:ay)? luma|luma|can (?:you|u)|could (?:you|u)|will (?:you|u)|please)\b", lowered)
             commanding = unfinished.get("intent") not in (None, "remind") and (IMPERATIVE.match(lowered) or re.match(r"^\W*(?:what|where|when|who|how)\b", lowered))
             fresh = understanding.guess(text, 1) if unfinished.get("intent") and (asking or commanding) else []
             if fresh and fresh[0][0] not in ("chat", unfinished["intent"]) and fresh[0][1] >= (0.85 if asking else 0.97):
@@ -7195,6 +7222,11 @@ class Agent:
                 # so "at 5pm", said next, sets the reminder. (Dec 8: "remind me to call sam" / "how many ounces in a cup" got
                 # "When should I remind you to call Sam how many ounces in a cup?", and "at 5pm" after it was lost.)
                 self.unfinished, unfinished = unfinished, None
+            elif unfinished and unfinished.get("wants") != "when" and self._not_the_answer(unfinished, text, lowered):
+                # The same for every other question Luma asks and waits on (Dec 8: "remind me at 5" / "how many ounces in a
+                # cup" made a reminder called "How many ounces in a cup"; "set a timer" / "what time is it" got "How long
+                # should the timer be?" again; "play" / "i'm so tired today" opened "i'm so tired today" on YouTube Music).
+                self.unfinished, unfinished = unfinished, None
         if unfinished and now - unfinished["at"] < 300:
             if re.fullmatch(r"\W*(?:ok(?:ay)?|k|kk|yes|yeah|yep|sure|alright|hm+|um+|uh+|so)\W*", lowered):
                 self.unfinished = {**unfinished, "at": now}  # "ok" isn't the answer yet
@@ -7204,7 +7236,7 @@ class Agent:
                 if only:
                     return unfinished["prefix"] + only
             if unfinished.get("prefix"):
-                answer = text.strip().rstrip(".!")
+                answer = self._the_answer(unfinished, text)
                 verb = unfinished["prefix"].split()[0].lower()
                 if answer.lower().split()[:1] == [verb]:
                     return answer + unfinished.get("suffix", "")  # they said the whole thing again: "text my sister happy bday"
@@ -7972,6 +8004,56 @@ class Agent:
         return bool("?" in text or IMPERATIVE.match(lowered)
                     or re.match(r"^\W*(?:what|where|who|how|why|which|is|are|was|do|does|did|can|could|will|would|should|tell me|show me)\b", lowered))
 
+    MESSAGE_HEAD = re.compile(r"^\W*(?:text|message|msg|email|e-mail|send|tell|dm|reply|write|call)\b", re.I)
+    QUICK = re.compile(r"^\W*(?:flip a coin|toss a coin|heads or tails|roll (?:a|the|some|\d+) (?:die|dice|d\d+)|(?:turn (?:it|the volume)|volume) (?:up|down)|"
+                       r"louder|quieter|mute|unmute|pause|skip|next song|good ?night|good morning)\W*$", re.I)
+    A_QUESTION = re.compile(r"^\W*(?:what|where|who|how|why|which|when|whose|tell me|show me|"
+                            r"do (?:i|you|we|they)|does (?:he|she|it|the|my|this|that)|did (?:i|you|we|they|he|she|it|the|my)|"
+                            r"is (?:it|there|he|she|the|my|this|that)|are (?:you|we|they|there|the|my|these|those)|was (?:it|there|he|she|the|my)|"
+                            r"(?:can|could|will|would|should) (?:i|you|we|they|he|she|it))\b", re.I)
+    TELLING = re.compile(r"^\W*(?:(?:ugh|omg|honestly|man|bro|lol|wow|sorry|anyway|well|so)\W+)*(?:i'?m|i am|i feel|i felt|i was|i'?ve been|i have been|i had|"
+                         r"i just|i can'?t|i cant|i don'?t|i dont|i hate|i love|i miss|i think|i guess|i wish)\b", re.I)
+    TO_DO = re.compile(r"\bi (?:need|have|want|ought|got) to\b|\bi'?ve got to\b|\bi (?:gotta|should|must|wanna)\b", re.I)
+
+    def _not_the_answer(self, unfinished, text, lowered):
+        """Luma asked something to finish a request ("What should I remind you about?", "How long should the timer be?",
+        "What do you want to hear?"). Is what they said next something else: a command of its own, a question, or them
+        telling Luma how they are? Then that's answered and the question still stands. What a message to someone should
+        say can be anything (and it's said back before it goes), so those are left as they were; and "I'm allergic to
+        peanuts" is exactly what "remember" is waiting for."""
+        head = str(unfinished.get("prefix") or unfinished.get("text") or "").lower()
+        if self.MESSAGE_HEAD.match(head):
+            return False
+        if self.OWN_COMMAND.match(lowered) or self.QUICK.match(lowered) or (self.REMIND_ASK.match(text) and not head.startswith("remind")):
+            return True
+        said = self.WHEN_LEAD.sub("", lowered).strip() or lowered     # "how about some jazz", "can you make it 10 minutes": answers
+        if self.A_QUESTION.match(said):
+            return True
+        if head.startswith(("remember", "note")):
+            return False
+        return bool(self.TELLING.match(said) and not self.TO_DO.search(said))
+
+    def _the_answer(self, unfinished, text):
+        """Their answer, without the words around it: "how about some jazz" is "some jazz", "i need to call the bank" is
+        "call the bank" (it was "I'll remind you about need to call the bank"), "at 6:30" is "6:30", "the grocery list"
+        is "grocery"."""
+        answer = text.strip().rstrip(".!")
+        head = str(unfinished.get("prefix") or "").lower()
+        if self.MESSAGE_HEAD.match(head) or head.startswith(("remember", "note")):
+            return answer
+        bare = self.WHEN_LEAD.sub("", answer).strip(" ,")
+        answer = bare or answer
+        if head.startswith("remind me to"):
+            answer = re.sub(r"^(?:(?:that|about|to)\s+)?(?:i (?:need|have|want|ought|got) to|i'?ve got to|i (?:gotta|should|must|wanna))\s+", "", answer, flags=re.I) or answer
+        clean = unfinished.get("clean")
+        if clean == "time":
+            answer = re.sub(r"^(?:at|for|by|around|about)\s+", "", answer, flags=re.I) or answer
+        elif clean == "list":
+            answer = re.sub(r"^(?:(?:to|on)\s+)?(?:the|my|our)\s+", "", answer, flags=re.I)
+            answer = re.sub(r"\s+list$", "", answer, flags=re.I) or answer
+            answer = {"groceries": "grocery", "todo": "to-do", "to do": "to-do", "todos": "to-do"}.get(answer.lower(), answer)
+        return answer
+
     def _could_finish(self, text):
         """Could this message be the rest of a request they started? Never a symbol soup, a bare value, a message with no
         letters Luma reads, or something the safety readers or the leaning reader hear (the stress test, Nov 26:
@@ -8509,6 +8591,9 @@ class Agent:
             if memo is not None: return memo
             handy = self.athome.handle(text, lowered)  # alarms, lists, the time, the volume, sleep sounds, music, the lights
             if handy is not None:
+                if handy.get("unfinished"):   # "set an alarm": Luma asked what time, and what's said next finishes it
+                    handy = dict(handy)
+                    self.unfinished = {**handy.pop("unfinished"), "at": self.clock()}
                 if handy.get("routine") == "morning" and self.mode != "kids":
                     try:
                         brief = self.household.briefing(mode=self.mode)
@@ -8608,7 +8693,7 @@ class Agent:
                 if reminiscing:
                     pass
                 elif not asking:
-                    if re.fullmatch(r"(?:this|that|it|this for me|that for me|something)\W*", rest, re.I):
+                    if re.fullmatch(r"(?:this|that|it|something)(?: for me)?(?: please)?\W*", rest, re.I):
                         self.unfinished = {"prefix": "remember ", "at": self.clock(), "intent": "remember"}
                         return {"text": "Sure. What should I remember?", "asked": True}
                     return self.propose("memory.remember", {"text": rest})
@@ -8804,6 +8889,10 @@ class Agent:
                 felt = self._felt_without_brain(text)
                 if felt is not None:
                     return felt
+                from luma.agent import friendcheck as _fc
+                if _fc.leaning(text):
+                    # "you're my only friend" got "My brain isn't running right now, so I can only do quick things..." (Dec 8)
+                    return {"text": _fc.NOT_ONLY_ME}
                 facts = presence.notice_facts(text) if self.store.setting("learn_from_chat", True) else []
                 if facts:
                     return {"text": "Got it. " + " ".join(self._yours(f) + "." for f in facts[:3])}

@@ -122,6 +122,14 @@ Five parts:
 - **A word added to a request** with no name or number in it ("Add milk to the grocery list.") isn't caught by the
   check that a request is made of what they said.
 - **A rewritten request:** 11 of 12 real requests kept on the honest set (one lost).
+- **A request that isn't read plainly is respelled before it's tried again, and that can change a real word** (Dec 8):
+  "add camping to my lists" went on the list as "coming"; "tahini" becomes "think". That one phrasing is read plainly
+  now; the respelling itself isn't fixed.
+- **After "text sam" with nobody of that name known**, the next thing said still gets "Did you mean text someone?".
+  What a message should say can be anything, so those waits were left alone when the others were fixed (part 2).
+- **With no brain**, "add batteries" gets "Did you mean connect your email, or set a reminder?", "put it on my
+  calendar" gets the calendar-connect line, "make a list" is asked which little app to make, and a bare "call" is
+  asked "What do you want to call me?". With a brain these go to the brain.
 
 ### Brains
 
@@ -173,6 +181,9 @@ Five parts:
 
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
   Japanese voice tests that failed after other tests were fixed on Dec 6 (part 2).
+- The app walk's picture check failed once on Dec 8 inside a full suite run on a busy machine ('phone 430 dark home',
+  55 squares changed) and passed alone, 5 of 5, on the same code. A test in `test_music_for_real` did the same once.
+  Neither is reproduced; both are written down in case they come back.
 
 ---
 
@@ -291,6 +302,20 @@ Each of these went out, or would have, before it was found. Each now has a test.
   own is answered now and the reminder still waits; only the time in their answer is taken (`tests/test_when_asked.py`).
 - "remind me to pick up the kids and then go to the store at 3" was cut in two at "and then" (Dec 8); it's one
   reminder, said back whole.
+- After most of Luma's questions, the next message was swallowed whole (Dec 8, a second pressure test): "remind me at
+  5" / "how many ounces in a cup" made a reminder called "How many ounces in a cup"; "set a timer" / "what time is it"
+  got "How long should the timer be?" again; "play" / "i'm so tired today" opened it on YouTube Music; and "remind me
+  at 5" / "never mind" / "call sam" made a reminder to call Sam. Built on: something else swallowed 55 → 3 of 72;
+  written afterwards and counted once: 33 → 0 of 100, with a real answer still working 4 → 8 of 10
+  (`tests/test_waiting.py`).
+- The wrong first question (Dec 8): "set an alarm", "wake me up" and "add to my list" were asked "What should I remind
+  you about, and when?"; so were "add 5 and 7", "add me on snapchat" and "i forgot the eggs, add eggs to my grocery
+  list"; "i need to add milk" opened Connectors; "whats 12 times 12" got "There's no timer running"; "schedule a
+  haircut" got "Connect your calendar right here (paste its private iCal link)"; "book me a dentist appointment for
+  friday at 3pm" was asked about a reminder; "start a list called camping" got "Did you mean make a little app, or
+  give me a new name?" (`tests/test_first_question.py`).
+- With no brain, "you're my only friend" got "My brain isn't running right now, so I can only do quick things".
+  Luma's own line now.
 - The same greeting twice in a row, and "Good morning" said back at night to someone who'd said good morning (Dec 8,
   the stress test's one fault in 12,000 fresh turns: `tests/test_hello.py`).
 - "this song always makes me think of my dad" got "which song though? lol".

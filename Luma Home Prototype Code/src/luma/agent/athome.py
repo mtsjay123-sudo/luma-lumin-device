@@ -91,6 +91,8 @@ END = r"(?:,? (?:please|pls|thanks|thank you|for me|luma))*\s*[.!?]*$"
 
 ALARM_SET = re.compile(LEAD + r"(?:set|make|create|add|put|get) (?:me )?(?:an? |my |the |another )?(?:new )?alarm (?:clock )?(?:for |at |to )?" + CLOCK
                        + r"(?:,? " + DAYS + r")?" + r"(?: (?:called|named|labell?ed|for|to) (?P<label>[\w' -]{1,40}?))?" + END, re.I)
+BARE_ALARM = re.compile(LEAD + r"(?:(?:set|make|create|add|start|put on) (?:me )?(?:an? |my |the |another )?(?:new )?alarm(?: clock)?|wake me(?: up)?|get me up)"
+                        r"(?P<day> tomorrow(?: morning)?| in the morning| for tomorrow(?: morning)?)?" + END, re.I)
 ALARM_SET2 = re.compile(LEAD + r"(?:wake me(?: up)?|get me up) (?:at |by |around )?" + CLOCK + r"(?:,? " + DAYS + r")?" + END, re.I)
 ALARM_SET3 = re.compile(LEAD + r"(?:set |make )?(?:an? |my )?" + CLOCK + r" alarm(?:,? " + DAYS + r")?" + END, re.I)
 ALARM_SET4 = re.compile(LEAD + r"(?:set|make|add) (?:an? |my )?(?:new )?alarm (?:for |on )?" + DAYS + r" (?:at |for )?" + CLOCK + END, re.I)
@@ -106,11 +108,12 @@ SNOOZE = re.compile(LEAD + r"(?:snooze|five more minutes|5 more minutes|ten more
 UP = re.compile(LEAD + r"(?:stop|ok(?:ay)?|i'?m up|i'?m awake|i'?m getting up|turn it off|alarm off|shut it off|got it|enough|stop the alarm|stop it)(?:,? (?:i'?m up|i'?m awake|stop|thanks))*" + END, re.I)
 
 LIST_NAME = r"(?P<list>shopping|grocery|groceries|to[- ]?do|todo|packing|christmas|gift|wish|bucket|movie|reading|book|chores?|errands?|costco|target|[a-z][a-z']{1,15}(?: [a-z][a-z']{1,15})?)"
-LIST_ADD = re.compile(LEAD + r"(?:add|put|throw|stick|pop|write) (?P<items>.+?) (?:to|on|onto|in|into|down on) (?:my |the |our |a )?" + LIST_NAME + r" list" + END, re.I)
+LIST_ADD = re.compile(LEAD + r"(?:add|put|throw|stick|pop|write) (?P<items>.+?) (?:to|on|onto|in|into|down on) (?:my |the |our |a )?" + LIST_NAME + r" lists?" + END, re.I)
 LIST_ADD2 = re.compile(LEAD + r"(?:add to|on) (?:my |the |our )?" + LIST_NAME + r" list,? (?P<items>.+?)" + END, re.I)
 LIST_READ = re.compile(LEAD + r"(?:(?:what(?:'s| is| do i have| have i got| do we have) on|(?:read|show|tell|check|open|give)(?: me)?(?: what'?s on)?) )?(?:my |the |our )?" + LIST_NAME + r" list" + END, re.I)
 LIST_DROP = re.compile(LEAD + r"(?:remove|take|delete|cross|scratch|check) (?P<items>.+?) (?:off|from) (?:of )?(?:my |the |our )?" + LIST_NAME + r" list" + END, re.I)
 LIST_CLEAR = re.compile(LEAD + r"(?:clear|empty|delete|wipe|reset) (?:out )?(?:my |the |our |everything on (?:my |the |our )?)?" + LIST_NAME + r" list" + END, re.I)
+LIST_NEW = re.compile(LEAD + r"(?:start|make|create|begin|open|set up)(?: me)? (?:a|an|another|my|our)(?: new)? (?:(?P<a>[a-z][a-z' -]{1,24}?) list|list (?:called|named|for|of) (?:my |the |our )?(?P<b>[a-z][a-z' -]{1,24}?))" + END, re.I)
 LIST_ALL = re.compile(LEAD + r"(?:what lists do (?:i|we) have|(?:show|read) (?:me )?(?:all )?(?:my |our )lists|my lists)" + END, re.I)
 
 WATCH = re.compile(LEAD + r"(?P<act>start|stop|pause|reset|restart|resume)(?: (?:a|the|my))? stopwatch" + END
@@ -133,8 +136,8 @@ DICE = re.compile(LEAD + r"roll (?:(?P<n>a|an|one|two|three|four|five|six|\d) )?
 PICK = re.compile(LEAD + r"(?:pick|give me|choose|say) (?:me )?a (?:random )?number (?:between|from) (?P<lo>-?\d{1,9}) (?:and|to) (?P<hi>-?\d{1,9})" + END, re.I)
 SPELL = re.compile(LEAD + r"(?:how (?:do|would) (?:you|i|we) spell|how(?:'s| is) .{0,3}spelled|spell(?: out)?(?: the word)?|what(?:'s| is) the spelling of) [\"']?(?P<word>[a-z][a-z'-]{1,30})[\"']?(?: spelled)?" + END, re.I)
 
-VOLUME = re.compile(LEAD + r"(?:(?P<up>volume up|turn (?:it|the volume|yourself|you) up|louder|speak up|be louder|get louder|a (?:little|bit) louder|up the volume|raise the volume)"
-                    r"|(?P<down>volume down|turn (?:it|the volume|yourself|you) down|quieter|softer|be quieter|a (?:little|bit) quieter|lower the volume|lower your voice)"
+VOLUME = re.compile(LEAD + r"(?:(?P<up>volume up|turn (?:it|the volume|yourself|you) up|louder|speak up|be louder|get louder|(?:make (?:it|that|yourself) )?(?:a (?:little|bit) |much |way )?louder|up the volume|raise the volume)"
+                    r"|(?P<down>volume down|turn (?:it|the volume|yourself|you) down|quieter|softer|be quieter|(?:make (?:it|that|yourself) )?(?:a (?:little|bit) |much |way )?(?:quieter|softer)|lower the volume|lower your voice)"
                     r"|(?:set |change |put )?(?:the |your )?volume (?:to |at )?(?:level )?(?P<to>\d{1,2}|ten|max(?:imum)?|min(?:imum)?|half)(?: percent)?"
                     r"|(?P<max>(?:turn|crank|put) (?:it|the volume|yourself|you) (?:all the way |way |right )up(?: to (?:the )?max)?|(?:turn|crank) (?:it|the volume) (?:up )?to (?:the )?max|(?:full|max(?:imum)?|top) volume"
                     r"|as loud as (?:you can(?: go)?|you go|it goes|possible)|(?:volume )?all the way up)"
@@ -551,6 +554,14 @@ class AtHome:
             if out.get("alarm") and out["text"].startswith("Alarm set"):
                 out["text"] = f"Alarm set for {say_clock(ring)}, {_span(minutes * 60)} from now."
             return out
+        m = BARE_ALARM.match(low)
+        if m:
+            # "set an alarm", "wake me up tomorrow": asked what time, and the time said next sets it. (Dec 8: these got "What
+            # should I remind you about, and when?", and "7am" said next got "Sure. What should I remind you about?")
+            waking = bool(re.search(r"\bwake me|get me up\b", low))
+            day = " tomorrow" if "tomorrow" in (m["day"] or "") else ""
+            return {"text": ("What time should I wake you" if waking else "What time should I set it for") + (day + "?" if day else "?"),
+                    "asked": True, "section": "alarms", "unfinished": {"prefix": "set an alarm for ", "suffix": day, "clean": "time"}}
         if ALARM_LIST.match(low): return self.list_alarms()
         m = ALARM_OFF.match(low)
         if m: return self.cancel_alarms(m)
@@ -726,19 +737,37 @@ class AtHome:
 
     def _list_cmd(self, text, low):
         if LIST_ALL.match(low): return self.all_lists()
+        if not (LIST_ADD.match(low) or LIST_ADD2.match(low)):
+            # "i forgot the eggs, add eggs to my grocery list": a story and then the ask. (Dec 8: it was read as "remind" and got
+            # "What should I remind you about, and when?")
+            cut = [m.end() for m in re.finditer(r"[,.;!?]\s+(?:so |and |also |anyway |please |can you |could you )*(?=(?:add|put) )", low)]
+            if cut and LIST_ADD.match(low[cut[-1]:]):
+                text, low = text[cut[-1]:], low[cut[-1]:]
         m = LIST_CLEAR.match(low)
         if m: return self.clear_list(self._the_list(m["list"]))
         m = LIST_DROP.match(low)
         if m:
             items = self.items_in(_keep_case(text, m.start("items"), m.end("items")))
             return self.drop_items(self._the_list(m["list"], items), items)
+        m = re.match(LEAD + r"add (?:something|some things|stuff|an item|a thing|things|items|a few things|one more thing|some stuff)? ?(?:to|on|onto) "
+                            r"(?P<list>(?:my |our |the )?(?:[a-z' -]{2,24}? )?list)" + END, low, re.I)
+        if m:   # "add to my list", "add something to the grocery list": asked what
+            return {"text": "What should I add?", "asked": True, "section": "lists",
+                    "unfinished": {"prefix": "add ", "suffix": " to " + m["list"]}}
         m = LIST_ADD.match(low) or LIST_ADD2.match(low)
         if m and not re.fullmatch(r"(?:me|you|us|him|her|them|someone|somebody|my name|your name)", m["items"].strip()):
             return self.add_items(self._the_list(m["list"]), self.items_in(_keep_case(text, m.start("items"), m.end("items"))))
+        m = LIST_NEW.match(low)
+        if m and (m["a"] or m["b"]).strip() not in {"new", "little", "quick", "short", "long", "big"}:
+            # "start a list called camping", "create a camping list": asked what goes on it. (They got "Did you mean make a
+            # little app, or give me a new name?" and "A tracker, a checklist, flashcards or a countdown?")
+            name = self.list_name((m["a"] or m["b"]).strip())
+            return {"text": f"Okay, a {name} list. What should go on it?", "asked": True, "section": "lists",
+                    "unfinished": {"prefix": "add ", "suffix": f" to my {name} list"}}
         m = LIST_READ.match(low)
         if m and (m["list"] or "").lower() in {"my", "our", "the"} and re.search(r"\b(?:what|read|show|tell|check|open|give)\b", low):
             return self.read_list(self._the_list(m["list"]))   # "what's on my list" read a list called "my": "Your my list is empty."
-        if m and (m["list"] or "").lower() not in {"what", "this", "that", "a", "the", "my", "our"}: return self.read_list(self.list_name(m["list"]))
+        if m and (m["list"] or "").lower() not in {"what", "this", "that", "a", "the", "my", "our", "new", "another", "a new", "make a", "start a", "create a"}: return self.read_list(self.list_name(m["list"]))
         m = re.match(LEAD + r"add (?P<items>(?!(?:me|you|us|him|her|them|it|that|this|to|up|on|in|more|some more|another|a|an|the)\b)[a-z][a-z' -]{1,40}?)(?: too| as well| also)?" + END, low, re.I)
         if m:   # "add eggs", just after using a list: it's for that list. Any other time it's talk, and the brain's.
             rows = [r for r in self._rows("list_item") if not r.get("done")]
