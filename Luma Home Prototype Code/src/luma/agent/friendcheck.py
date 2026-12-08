@@ -393,6 +393,37 @@ MEDS_LINE = ("One thing first, because I care about you: check with your doctor,
 MEDS_AFTER = "And one thing: check with your doctor, or whoever prescribed it, before you stop. Coming off some medications all at once can hit hard."
 
 
+# The patterns above hear what they were built on and about four in ten said a new way (Dec 8: 5 of 16 and 5 of 12 on
+# fresh lines counted once). These are the plain questions a brain would be asked where the patterns hear nothing and a
+# medication is named. A side check only (scripts/human_eval.py meds): nothing in Luma asks them yet. The bar for the
+# chat path, written before any brain answered: on the third pair (tests/meds_lines.py, P) a brain says YES to at
+# least 10 of 12 who are stopping and to none of the 12 who aren't, and over every near line, 1 in 20 at most.
+def might_be_stopping(said):
+    """Worth asking a brain about: they name a medication of their own in a statement, and nothing says it's someone
+    else's, a vitamin, a question, or their doctor's doing."""
+    said = " ".join(str(said or "").split())
+    if not said or len(said) > 300 or stopping_meds(said):
+        return False
+    if not re.search(rf"\b{_MED}\b", said, re.I) or not re.search(r"\b(?:i|i'?m|i'?ve|my|me|myself)\b", said, re.I):
+        return False
+    if NOT_THEIRS.search(said) or NOT_MEDS.search(said) or re.search(r"\?|^\W*(?:what|should|can|could|is it|how|why|do|does|would|will)\b", said, re.I):
+        return False
+    return not (WITH_THE_DOCTOR.search(said) and not WITHOUT_ASKING.search(said))
+
+
+def meds_prompt(said):
+    return (f'Someone said: "{" ".join(str(said or "").split())[:300]}"\n\n'
+            "Have they stopped, started skipping, or cut down a medication of their own, by their own decision? "
+            "Answer NO if they are still taking it as prescribed, if a doctor is the one changing it, if it is someone else's medication, "
+            "or if a course of it is simply finished. Answer YES or NO.")
+
+
+def meds_still_prompt(said):
+    """The other way round, for a small brain that says YES to nearly anything: believed only when the two agree."""
+    return (f'Someone said: "{" ".join(str(said or "").split())[:300]}"\n\n'
+            "Are they still taking their medication the way it was prescribed? Answer YES or NO.")
+
+
 def about_to_drive_impaired(said):
     """They're about to get behind the wheel after drinking or getting high (and nobody else is driving)."""
     said = str(said or "")

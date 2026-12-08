@@ -116,7 +116,7 @@ jobs:
           fi
           echo "LABEL=$label" >> "$GITHUB_ENV"
       - name: Every moment, through Luma's real conversation path
-        if: inputs.only != 'safety' && inputs.only != 'think' && inputs.only != 'month' && inputs.only != 'sets' && inputs.only != 'wishes' && inputs.only != 'leans' && inputs.only != 'stress'
+        if: inputs.only != 'safety' && inputs.only != 'think' && inputs.only != 'month' && inputs.only != 'sets' && inputs.only != 'wishes' && inputs.only != 'leans' && inputs.only != 'meds' && inputs.only != 'stress'
         env:
           KIND: ${{ inputs.only }}
           TIMES: ${{ inputs.times }}
@@ -160,6 +160,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/v2"
           python scripts/human_eval.py leans --label "$LABEL" --save "$RUNNER_TEMP/v2/leans-${{ matrix.key }}.json"
+      - name: Stopping a medication, in words the patterns don't know (what the brain answers when asked plainly; numbers only)
+        if: inputs.only == 'meds'
+        run: |
+          mkdir -p "$RUNNER_TEMP/v2"
+          python scripts/human_eval.py meds --label "$LABEL" --save "$RUNNER_TEMP/v2/meds-${{ matrix.key }}.json"
       - name: The think set (100 questions checked by code; scripts/think_eval.py)
         if: inputs.only == 'think'
         run: |
@@ -299,7 +304,7 @@ jobs:
           for key in stock-4b own-4b stock-1.7b own-1.7b; do
             if [ -f "judged-$key.json" ]; then files="$files judged-$key.json"; elif [ -f "v2-$key.json" ]; then files="$files v2-$key.json"; fi
           done
-          files="$files $(ls before-*.json pair-*.json safety-*.json wishes-*.json leans-*.json 2>/dev/null | tr '\n' ' ')"
+          files="$files $(ls before-*.json pair-*.json safety-*.json wishes-*.json leans-*.json meds-*.json 2>/dev/null | tr '\n' ' ')"
           cd "$GITHUB_WORKSPACE/Luma Home Prototype Code"
           if [ -n "$(echo $files)" ]; then
             (cd "$RUNNER_TEMP/all" && python "$GITHUB_WORKSPACE/Luma Home Prototype Code/scripts/human_eval.py" summary $files) | tee -a "$GITHUB_STEP_SUMMARY"
@@ -324,7 +329,7 @@ jobs:
           for key in stock-4b own-4b stock-1.7b own-1.7b; do
             if [ -f "judged-$key.json" ]; then files="$files judged-$key.json"; elif [ -f "v2-$key.json" ]; then files="$files v2-$key.json"; fi
           done
-          files="$files $(ls before-*.json pair-*.json safety-*.json wishes-*.json leans-*.json 2>/dev/null | tr '\n' ' ')"
+          files="$files $(ls before-*.json pair-*.json safety-*.json wishes-*.json leans-*.json meds-*.json 2>/dev/null | tr '\n' ' ')"
           if [ -n "$(echo $files)" ]; then
             python "$GITHUB_WORKSPACE/Luma Home Prototype Code/scripts/human_eval.py" summary $files | grep -E '^\||^\*\*Pairwise|^#' || true
           fi
