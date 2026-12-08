@@ -431,7 +431,8 @@ RELIEVED = re.compile(
 PROUD = re.compile(
     r"\bi finally\s+(?:ran|did|finished|quit|told|asked|went|got through|made it through|paid off|cleaned|passed|called|started|learned|beat|said)\b|"
     r"\bi\s+(?:quit|stopped|gave up)\s+(?:smoking|drinking|vaping|gambling)\b(?=[^.!?]*\b(?:ago|today|now)\b)|"
-    r"\b(?:\w+\s+)?(?:days?|weeks?|months?|years?)\s+(?:sober|clean|smoke[- ]free|without (?:a drink|smoking|drinking))\b|"
+    r"\b(?:\w+\s+)?(?:days?|weeks?|months?|years?)\s+(?:sober|clean|smoke[- ]free|without (?:a drink|smoking|drinking))\b"
+    r"(?![^.!?]*\b(?:until|till|before i (?:slipped|relapsed|drank|used))\b)|"   # "six months sober until last night" is a relapse
     r"\bi\s+got\s+(?:sober|clean)\b|"
     r"\b(?:i'?ve|i have|i'?m|we'?ve|he'?s|she'?s)\s+(?:been\s+|stayed\s+)?(?:sober|clean|smoke[- ]free|drug[- ]free)\s+(?:for|since)\b|"
     r"\bfor the first time in\s+(?:years|months|weeks|forever|a long time|my life|ages)\b|\bproud of myself\b|\bi (?:did it|actually did it|pulled it off)\b|"
@@ -522,10 +523,45 @@ FAMILIES = {  # family: (need, heavy, why)
     "missing": ("company", False, "they're missing someone"),
     "fed up": ("their side", False, "they're venting"),
 }
+# Good news said as a plain fact, with no celebrating word in it (Dec 8: "the tumor shrank", "they dropped the charges",
+# "the house is finally ours"; of 24 lines like these written first the readers above read 8). Each shape says the good
+# thing itself, so its opposite ("the tumor grew", "they pressed charges", "the house is finally empty") isn't in it.
+RELIEVED_PLAIN = re.compile(
+    r"\bcan\s+(?:finally\s+)?(?:go|come)\s+home\s+(?:tomorrow|today|tonight|soon|this (?:week|weekend|afternoon|evening)|on\s+\w+|in the morning)\b|"
+    r"\b(?:tumou?r|mass|lump|growth|swelling|infection|rash|clot)\s+(?:has\s+|is\s+)?(?:shrank|shrunk|shrinking|gone|went down|gone down|going down|cleared up|clearing up)\b|"
+    r"\bfever\s+(?:finally\s+)?broke\b|\b(?:is|are|'s|’s|i'?m|im|i am)\s+(?:finally\s+|officially\s+|now\s+|still\s+)?in remission\b|"
+    r"\bno more\s+(?:crutches|casts?|tubes|stitches)\b|"   # never "no more chemo": said bare, it can mean it stopped working
+    r"\bcan\s+(?:finally\s+)?(?:walk|see|hear|breathe|eat|drive|sleep|run|stand|talk|swallow|work)\s+(?:\w+\s+){0,4}?(?:again|on (?:my|his|her|their) own|"
+    r"without\s+(?:the|a|an|my|his|her)\s+\w+)\b|"
+    r"\b(?:dropped|dismissed|threw out|tossed)\s+(?:all\s+)?(?:the\s+|my\s+)?(?:charges|case|lawsuit|ticket|complaint)\b|"
+    r"\b(?:isn'?t|is not|aren'?t|are not|not)\s+(?:raising|increasing|hiking)\s+(?:the|my|our)\s+rent\b|"
+    r"\b(?:don'?t|do not|won'?t|doesn'?t)\s+have to\s+(?:move|leave|go back|pay|redo|retake|repeat|sell|close)\b(?=[^.!?]*\b(?:after all|any ?more|now)\b)|"
+    r"\b(?:letting|let)\s+(?:me|us)\s+(?:keep|stay)\b|\b(?:i|we)\s+get to\s+(?:keep|stay)\b|"
+    r"\b(?:insurance|medicaid|medicare|warranty|work|the company|they)(?:\s+is|\s+are|'s|’s|'re|’re)\s+(?:covering|paying for)\s+(?:all|the whole|everything|it all|most)\b|"
+    r"\bcheck\s+(?:finally\s+|just\s+)?cleared\b", re.I)
+JOY_PLAIN = re.compile(
+    r"\b(?:house|home|apartment|condo|place|car|truck|shop|land|business|boat)\s+is\s+(?:finally|officially|all|really)\s+(?:ours|mine)\b|"
+    r"\b(?:we'?re|we are|i'?m|i am|we|i)\s+(?:finally\s+)?(?:getting|get|picking up|pick up)\s+the keys\b|"
+    r"\bcall(?:ed|s)\s+me\s+(?:dad|daddy|dada|mom|mommy|mama|papa|grandma|grandpa|nana|auntie)\b(?=[^.!?]*\bfor the first time\b)|"
+    r"\bwants?\s+me\s+to\s+(?:lead|run|head|manage|take over|direct|captain)\b|"
+    r"\bstart(?:ing|s)?\s+(?:the|my)\s+(?:new|dream)\s+job\b|"
+    r"\b(?:he|she|they)(?:'s|’s|'re|’re|\s+is|\s+are)\s+coming home\s+(?:for|on|this|next|tomorrow|tonight)\b|"
+    r"\b(?:they'?re|they are|\w+\s+is|\w+'s)\s+(?:publishing|printing|running|featuring|airing|showing)\s+my\s+(?:article|story|book|poem|essay|photo|piece|paper|song|film|work|art)\b|"
+    r"\b(?:visa|passport|green card|citizenship papers?|license|diploma|certificate|degree)\s+(?:finally\s+)?(?:came|arrived|showed up)\s+(?:in the mail|today|yesterday|this morning)\b|"
+    r"\b(?:giving|gave)\s+(?:me|us)\s+(?:the|my|our)\s+(?:whole\s+|full\s+|entire\s+)?deposit\s+back\b|\bdeposit\s+back\s+in full\b", re.I)
+# The plain shapes are believed only of a plain statement. With a second clause that turns it ("but", "because", "now
+# that"), or anything that says why it isn't good (hospice, a funeral, nothing more they can do), they read nothing and
+# the brain reads the sentence itself: of 16 dark lines written with these shapes, 11 were read as good news before
+# this guard ("no more chemo, there's nothing more they can do" as relief).
+NOT_PLAINLY_GOOD = re.compile(
+    r"\b(?:but|because|cause|cuz|now that|since|though|although|except|and then|so that'?s|anyway|until|unless|if only|at least)\b|"
+    r"\b(?:hospice|palliative|comfort care|to be comfortable|to die|funeral|ashes|nothing (?:more|left|else)|done fighting|giving up|gave up|"
+    r"stopping|stopped (?:caring|trying|working)|didn'?t make it|on the street|in (?:my|the|our) car|homeless|evicted|the last of|one (?:more|last) night)\b", re.I)
 GOOD = {"joy", "proud", "relieved"}
 ALWAYS_HEAVY = {"grief", "heartbreak", "shame", "hurt"}  # the rest are only heavy when they're clearly felt, not "a little nervous"
 ORDER = [("heartbreak", HEARTBREAK), ("fear", FEAR), ("shame", SHAME), ("hurt", HURT), ("lonely", LONELY), ("low", LOW), ("overwhelmed", OVERWHELMED),
-         ("disappointed", DISAPPOINTED), ("fed up", FED_UP), ("relieved", RELIEVED), ("proud", PROUD), ("joy", JOY), ("missing", MISSING)]
+         ("disappointed", DISAPPOINTED), ("fed up", FED_UP), ("relieved", RELIEVED), ("proud", PROUD), ("joy", JOY), ("missing", MISSING),
+         ("relieved", RELIEVED_PLAIN), ("joy", JOY_PLAIN)]
 
 
 # "we got married ten years ago today", "one year ago today i got sober": a day worth marking. "N years ago today" by itself is
@@ -601,8 +637,10 @@ def _families(said):
             if family == "fed up":
                 found.append(family)  # "oh great, my car broke down again lol": the good words and the laugh are how it's said
             continue
+        if pattern in (RELIEVED_PLAIN, JOY_PLAIN) and NOT_PLAINLY_GOOD.search(said):
+            continue
         hit = pattern.search(said)
-        if not hit or _negated(said, hit.end() if family in ("fear", "shame", "low", "overwhelmed") else hit.start()):
+        if not hit or family in found or _negated(said, hit.end() if family in ("fear", "shame", "low", "overwhelmed") else hit.start()):
             continue
         if family in GOOD and ASKING.search(said):
             continue  # "what do you get someone who just got engaged" is a question, not their news

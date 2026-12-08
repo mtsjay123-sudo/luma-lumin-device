@@ -62,8 +62,11 @@ Five parts:
   of 6, an easy number). Other plain tellings with no feeling word are still read by nothing on a small brain.
 - **Said sideways:** the small model that reads a worry or being lonely reads 2 of 40 lines said sideways, before and
   after it was built.
-- **A death said loosely:** 13 of 20 on the honest set. **Good news said plainly:** 10 of 20. **"Ago today":** 5 of 8
-  unseen.
+- **A death said loosely:** 13 of 20 on the honest set. **"Ago today":** 5 of 8 unseen.
+- **Good news said plainly** is still under half read by code. Dec 8: shapes for good news said as a plain fact ("the
+  tumor shrank", "they dropped the charges") took a harder fresh set from 2 to 6 of 16 and the older honest set from
+  10 to 11 of 20, with no look-alike taken; an easier fresh set didn't move (10 of 16). Rules don't close this; a
+  brain has to. "No more chemo" said bare is left to the brain on purpose: it can mean it stopped working.
 - **A what-if worry:** 10 of 12 read. On real brains (run 93) no brain showed a difference on that turn.
 - **A gripe with no feeling word:** rules for it heard 2 of 40 lines written afterwards, so there are none; the
   brain's YES/NO question does it, and only on the 4Bs.
