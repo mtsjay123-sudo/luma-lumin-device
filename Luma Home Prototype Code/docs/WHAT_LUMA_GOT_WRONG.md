@@ -185,9 +185,13 @@ Five parts:
 
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
   Japanese voice tests that failed after other tests were fixed on Dec 6 (part 2).
-- The app walk's picture check failed once on Dec 8 inside a full suite run on a busy machine ('phone 430 dark home',
-  55 squares changed) and passed alone, 5 of 5, on the same code. A test in `test_music_for_real` did the same once.
-  Neither is reproduced; both are written down in case they come back.
+- **The app walk's picture check fails inside a full suite run, and nobody knows why** (Dec 8). In two of three full
+  runs one screen ('phone 430 dark home') differed from its accepted picture by 55 squares of 1,024, where the limit
+  is 48; the third run passed. The same test on the same code passes alone (three times), with the machine kept busy,
+  run in one process after every test that comes before it, and with Luma's clock moved to the minute it failed at.
+  So it isn't load, the tests before it, or the time of day as Luma sees it. Not explained; the full suite's count is
+  12 known failures plus this one until it is.
+- A test in `test_music_for_real` failed once on Dec 8 under load and never again.
 
 ---
 
