@@ -139,8 +139,12 @@ Built: this plan and the scorer (`scripts/wake_eval.py`, `tests/test_wake_eval.p
   average level, and speech peaks far above its average, so a near, loud clip hit the ceiling and was flattened. A
   clip that would is now turned down whole instead, and `check` fails a set with a clipped clip in it (the test
   that should have caught it used a smooth tone, which never peaks; it now uses a sound as peaky as speech: 27 of
-  200 flattened before, none after). That first set isn't one to train on. Nobody has listened to either; nothing
-  has been trained. `python scripts/wake_data.py check DIR` measures a set, and the workflow prints it.
+  200 flattened before, none after). That first set isn't one to train on.
+
+  **The set made again with the fix** (run 47981535842, the same seed, 21 minutes): the same 400, 250 and 597 clips,
+  the same lengths and thirteen voices, no silent clip and **no clipped clip** in any kind; the job's own check
+  passed. It's kept as an artifact for two weeks (`wake-plan-a`). Nobody has listened to it and nothing has been
+  trained from it. `python scripts/wake_data.py check DIR` measures a set, and the workflow prints it.
 - **The two stages** (`src/luma/audio/wake.py`): a ring that holds two seconds and no more, and a gate that wakes
   only when the small model fires and the quick pass's words end on the phrase. A model or a quick pass that fails
   never wakes Luma. Tested with stand-ins (`tests/test_wake.py`, 15).
