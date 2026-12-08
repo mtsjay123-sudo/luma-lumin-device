@@ -227,6 +227,8 @@ Each of these went out, or would have, before it was found. Each now has a test.
   crying", "been crying all morning" were in the list of laughs, so the brain was told "be funny back". Real crying
   told that way: 7 → 0 of 12 built on, 6 → 0 of 10 counted once; the slang ("i'm crying 😭 this is hilarious", "this
   meme has me crying") is still a laugh 10 of 10 and 8 of 8 (`tests/test_crying.py`).
+  The fix went too far for a few hours: "i'm crying 😭😭" alone, which is the slang, was read as upset. An older test
+  caught it in the full suite; it's a laugh again.
 - Leaning turns used to nudge them toward other people ("who's someone you used to laugh with?"); the owner said no on
   Nov 21.
 

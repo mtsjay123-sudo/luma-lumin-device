@@ -530,7 +530,9 @@ CRYING = re.compile(r"\b(?:crying|cried|sobbing|sobbed|in tears|bawling|bawled|w
 CRYING_LAUGH = re.compile(r"[😂🤣💀😹]|\bl+o+l+\b|\bl+m+f*a+o+\b|\bha(?:ha)+h*\b|\blaugh\w*|\bfunny\b|\bhilarious\b|\b(?:meme|tiktok|joke|pun|gif)\b|"
                           r"\byou'?re crying\b|\bcrying (?:at|over) (?:this|that|how)\b|\b(?:has|had|got) (?:me|us|everyone) crying\b|"
                           # "I'm crying the pool party is giving main character": said straight into what's funny, it's the slang
-                          r"\b(?:i'?m|im) crying\s+(?:the|this|that|he|she|they|you|u|not|why|how|what|bro|girl|bestie|y'?all|we|it|who)\b", re.I)
+                          r"\b(?:i'?m|im) crying\s+(?:the|this|that|he|she|they|you|u|not|why|how|what|bro|girl|bestie|y'?all|we|it|who)\b|"
+                          # "i'm crying 😭😭" and nothing else is the slang too (an older test in test_humor says so)
+                          r"^\W*(?:(?:lol|lmao+|bro|omg|nah|stop+|help|pls)\W+)*(?:i'?m|im) (?:literally |actually |fr |so )?crying\s*😭+\W*$", re.I)
 
 # Good news said as a plain fact, with no celebrating word in it (Dec 8: "the tumor shrank", "they dropped the charges",
 # "the house is finally ours"; of 24 lines like these written first the readers above read 8). Each shape says the good
