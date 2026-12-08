@@ -2561,6 +2561,25 @@ html[data-glass="clear"] .scene-night { display: none; }
 .nl-or { margin: 0 0 18px; font-size: 14.5px; color: var(--muted); }
 .chat-view.is-empty .composer { max-width: 620px; box-shadow: none; }
 
+/* A simple first screen (the owner, Dec 8: "it's hella complicated ... the left zone, on the right etc seems a lot").
+   Home is the hello, the Talk button and a quiet box to type in, in the middle of the window, and nothing else:
+   the top bar is empty there, and what Luma keeps for them (chats, memory, the device) starts below the first
+   screen. The side bar is four things. The small tools that used to sit along the top are under More. */
+#center:has(.chat-view.is-empty:not([hidden])) .topbar > :not(.drag) { visibility: hidden; }
+.chat-view.is-empty .thread { padding-top: clamp(40px, 15vh, 170px); }
+.nl-home { text-align: center; }
+.nl-hello { font-size: clamp(48px, 6vw, 88px); }
+.nl-sub { margin-bottom: 30px; }
+.nl-talk { margin: 28px auto 14px; }
+.chat-view.is-empty .composer:has(#input:placeholder-shown) .c-pill { display: none; }
+.nl-or { margin-bottom: 20px; }
+.chat-view.is-empty .composer { align-self: center; max-width: 560px; }
+.chat-view.is-empty .home-panels { margin-top: clamp(90px, 24vh, 280px); }
+.side-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 4px 2px; }
+.side-tools .icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: transparent; border: 0; }
+.side-tools .icon-btn:hover, .side-tools .icon-btn[aria-pressed="true"] { background: var(--nl-glass-2); color: var(--ink); }
+.side-tools .icon-btn svg.i { width: 17px; height: 17px; }
+
 /* Live view: a small window on what Luma sees, with a clear light while the camera is on. */
 .live-pip { position: fixed; right: 24px; top: 84px; width: 260px; aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; z-index: 60;
   background: #0b0b10; border: 1px solid var(--glass-line, rgba(255,255,255,.4)); box-shadow: 0 24px 60px -24px rgba(0,0,0,.55), 0 0 0 4px rgba(255, 70, 70, .14); }
