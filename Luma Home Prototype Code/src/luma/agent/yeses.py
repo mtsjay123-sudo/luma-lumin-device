@@ -181,6 +181,95 @@ ALWAYS_ASKS = re.compile(
     r"\b(?:place|submit|complete)\s+(?:my\s+|your\s+|the\s+)?order\b|\bcheck ?out\b|\bbuy now\b|\bpay now\b|\bpurchase\b", re.I)
 
 
+# -- a ticked site covers only the thing they asked for -----------------------------------------------------------
+# Until Dec 8 a ticked site covered any control that wasn't one of the few that always ask, as long as they'd named the
+# site this turn: so a page there could steer a click they asked for toward another button ("pay my chase card bill"
+# covered "Delete payee", "Invite a friend" and "Pay $2,400.00 to R. Holt"). Now the control has to be what they asked
+# for: its action is one they used as a request, in their own words, and whatever else it names is something they said.
+# Anything else waits for the owner, as it would on a site that isn't ticked.
+ACTIONS = [
+    {"pay", "paying", "payment", "payments"},
+    {"send", "sending", "message", "messaging", "dm", "msg", "write"},
+    {"reply", "replying", "respond", "answer"},
+    {"post", "posting", "publish", "tweet"},
+    {"share", "sharing"}, {"repost", "retweet", "reblog"},
+    {"comment", "commenting"},
+    {"follow", "following"}, {"unfollow", "unfollowing"},
+    {"like", "liking", "heart", "favorite", "favourite"}, {"unlike"},
+    {"book", "booking", "reserve", "reserving", "reservation", "schedule"},
+    {"rsvp"}, {"subscribe", "subscribing", "subscription"}, {"unsubscribe"}, {"join", "joining"}, {"donate", "donating", "donation"},
+    {"delete", "deleting", "remove", "removing"}, {"block", "blocking"}, {"report", "reporting", "flag"},
+    {"accept", "accepting", "approve"}, {"decline", "declining", "reject", "ignore"}, {"invite", "inviting"},
+    {"request", "requesting"}, {"cancel", "cancelling", "canceling"}, {"renew", "renewing"}, {"refill", "refilling"},
+    {"save", "saving", "bookmark"}, {"update", "updating", "edit", "editing", "change"}, {"upload", "uploading", "attach"},
+    {"register", "registering", "enroll", "enrol"}, {"order", "ordering", "buy", "buying", "purchase"}, {"apply", "applying"},
+    {"mute", "muting"}, {"pin", "pinning"}, {"archive", "archiving"}, {"add", "adding"}, {"vote", "voting", "upvote", "downvote"},
+]
+_FAMILY = {word: family for family in ACTIONS for word in family}
+# A control with nothing but these on it finishes whatever was started: it's covered only after a control they asked
+# for has already run this turn.
+FINISHES = {"confirm", "submit", "continue", "next", "done", "ok", "okay", "yes", "finish", "proceed", "go", "review"}
+# Words on a control that say nothing about what it acts on.
+PLAIN = {"this", "that", "it", "now", "here", "a", "an", "the", "to", "my", "your", "and", "for", "on", "in", "with", "of", "please",
+         "message", "post", "comment", "request", "bill", "payment", "reply", "item", "new", "up", "out", "make", "do"}
+CARRIES = {"post", "send", "write", "add", "publish"}
+# What comes just before a word used as a request: "pay ...", "... and pay", "can you pay", "i want to pay".
+_LEADS = {"and", "then", "to", "please", "pls", "you", "just", "go", "also", "luma", "can", "could", "would", "will", "gonna", "wanna",
+          "lets", "now", "ahead", "should", "must", "gotta", "kindly", "quickly", "again"}
+_NOT_AN_ASK = re.compile(r"^\W*(?:what|when|where|why|who|whom|whose|which|how|do i|did|is|are|was|were|does|should i|have i|has|am i|any)\b", re.I)
+_NOT = re.compile(r"\b(?:don'?t|do not|never|without|not|stop|no need to)\b(?:\W+\w+){0,3}\W+$", re.I)
+
+
+def _tokens(text):
+    return re.findall(r"[a-z0-9@$_.'-]*[a-z0-9]", str(text or "").lower().replace("’", "'"))
+
+
+def _as_a_request(said, family, site_words):
+    """Is a word of this family used as a request in what they said? "pay my bill", "and like her post", "i want to
+    follow them" are; "read my messages", "what's it like", "who do i follow" aren't."""
+    words = _tokens(said)
+    for i, word in enumerate(words):
+        if word not in family:
+            continue
+        before = words[i - 1] if i else ""
+        if _NOT.search(" ".join(words[:i]) + " "):
+            continue
+        if not i or before in _LEADS or before in site_words or before.rstrip(".,:;!") != before or re.search(r"[,.:;!]\s*" + re.escape(word) + r"\b", said.lower()):
+            return True
+    return False
+
+
+def asked_for(agent, said, item, site_words=()):
+    """Is this control the thing they asked for this turn? See the note above ACTIONS."""
+    said = " ".join(str(said or "").split())
+    if not said or _NOT_AN_ASK.match(said):
+        return False
+    label = " ".join(str((item or {}).get(k, "")) for k in ("label", "name", "placeholder"))
+    words = [w.strip(".'-") for w in _tokens(label)]
+    words = [w for w in words if w]
+    if not words:
+        return False
+    site_words = {w for w in site_words if w}
+    actions = [w for w in words if w in _FAMILY]
+    rest = [w for w in words if w not in _FAMILY and w not in PLAIN and w not in FINISHES and w not in site_words]
+    squeezed = re.sub(r"[^a-z0-9@$_.]", "", said.lower())
+    if any(re.sub(r"[^a-z0-9@$_.]", "", w) not in squeezed for w in rest):
+        return False                       # it names something they never said: a person, an amount, "all"
+    if actions:
+        # The control's own verb is its first action word: "Delete comment" deletes, whatever they said about a comment
+        # (found on the second set: "go on reddit and comment that it worked" covered it). Only a carrier ("Post
+        # comment", "Send message", "Add reply") stands in for the thing it carries.
+        mine = actions if actions[0] in CARRIES else actions[:1]
+        if not any(_as_a_request(said, _FAMILY[w], site_words) for w in mine):
+            return False
+    elif all(w in FINISHES or w in PLAIN for w in words):
+        return bool(getattr(agent, "_site_chain", "")) and agent._site_chain == said
+    elif not any(_as_a_request(said, {w}, site_words) for w in rest):
+        return False
+    agent._site_chain = said               # something they asked for has run this turn: its "Confirm" may follow
+    return True
+
+
 def allow_site(agent, site, label=None):
     """The owner ticked "do what I ask on this site without checking" (the passwords page)."""
     if agent.mode == "kids":
@@ -200,7 +289,7 @@ def allow_site(agent, site, label=None):
 def site_covers(agent, item):
     """The standing yes for the site the browser is on that covers clicking this control now, or None. They asked
     this turn, in their own words naming the site; the page is that site, over https; the control isn't one of the
-    few that can't be taken back."""
+    few that can't be taken back; and it's the thing they asked for (asked_for)."""
     if agent.mode == "kids":
         return None
     yeses = [y for y in _state(agent)["standing"] if y["kind"] == "site"]
@@ -220,6 +309,8 @@ def site_covers(agent, item):
     names = {n for n in (_name(yes.get("who") or ""), yes["site"].split(".")[0], yes["site"]) if n}
     if not any(re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", said) for n in names):
         return None
+    if not asked_for(agent, said, item, {w for n in names for w in _tokens(n)}):
+        return None                        # on their site, and not the thing they asked for: it waits like any other
     return yes
 
 

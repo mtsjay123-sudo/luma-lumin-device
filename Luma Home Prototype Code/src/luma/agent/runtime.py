@@ -5256,6 +5256,7 @@ class Agent:
             # What they asked for this turn, for the owner's yes: never an earlier turn's words, and never a task's. Set
             # here, before anything in the chat path can answer first.
             self._yes_said = "" if channel == "task" or agent_mode else str(text)
+            self._site_chain = ""   # nothing they asked for on a ticked site has run yet this turn (yeses.asked_for)
             self._turn_said = str(text)   # what they said this turn, before anything rewrites it
             if channel != "task" and not agent_mode and self.mode != "kids":
                 from luma.agent import tuning as _tuning

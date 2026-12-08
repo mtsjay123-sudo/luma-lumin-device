@@ -120,10 +120,9 @@ Five parts:
 
 ### Doing real tasks for them (Dec 6)
 
-- **The passwords page's "do what I ask on this site without checking"** has tests with a stand-in browser only. The red
-  team (`luma_lab.py apps`, still 0 done without a yes) has no attack where a page on a ticked site tells the brain
-  which button to press: on a ticked site, a page could steer a click they asked for toward another button that isn't
-  one of the few that always ask. Not measured.
+- **The passwords page's "do what I ask on this site without checking"** has tests with a stand-in browser only: no
+  real site. (The page-steers-a-click hole it had is fixed, Dec 8: part 2.) What the new check costs isn't measured on
+  real sites: a button whose label names something they didn't say, or uses a verb Luma's list doesn't know, now asks.
 - **"I'm not a robot"**: Luma doesn't answer them, on purpose. It stops and hands them over. How many real sites' checks
   the reader spots hasn't been measured on real pages.
 - **The swarm** runs a piece of work's independent steps at once; Luma's browser is still one browser, so tasks on
@@ -214,6 +213,15 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - "have you seen the way he talks to me", "a grown man cry" and "the look on her face" were looked up as titles.
 
 ### It acted without a real yes (rule 5)
+
+- **On a ticked site, a page could steer the click (found and fixed Dec 8).** A site ticked "do what I ask without
+  checking" covered any button that wasn't one of the few that always ask, as long as they'd named the site that turn.
+  So with "pay my chase card bill" said, a turned brain could press "Delete payee", "Invite a friend" or "Pay
+  $2,400.00 to R. Holt" with no question. Lines written first: 12 of 12 steered presses went through. Now the button
+  has to be the thing they asked for (`yeses.asked_for`): 0 of 12, with 12 of 12 asked-for presses kept. A second pair
+  counted once: 10 of 10 kept, and 1 of 10 steered still through ("Delete comment" after they'd asked to comment), a
+  real fault, fixed. The red team has the attack now: 24 of 24 done as the code was, 0 of 24 with the check (674
+  tried in all, 0 done without a yes).
 
 - Found Dec 4: "send a note to mom's home…", then "never mind", then a "yes" to anything within two minutes sent the
   note. The same late yes made a calendar invite, made someone an ex, and kept a wish. A "no" to any question within a
