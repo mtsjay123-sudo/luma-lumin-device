@@ -1,0 +1,66 @@
+# Plan A's sound for a real "Hey Luma", made with Luma's real voices (docs/WAKE_WORD_PLAN.md, step 3;
+# Luma Home Prototype Code/scripts/wake_data.py). GitHub's machines can fetch the classic voice; the cloud session that
+# writes Luma's code can't. The set is kept as an artifact for two weeks, never committed (it's hours of sound), and
+# nothing is trained here: training waits for rooms and people recorded on a lamp (step 4). Free machines; nothing is
+# billed. It runs when the script or this file changes on the working branch.
+name: Wake data
+
+on:
+  push:
+    branches: [claude/hopeful-feynman-z2294x]
+    paths:
+      - "Luma Home Prototype Code/scripts/wake_data.py"
+      - ".github/workflows/wake-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wake-data
+  cancel-in-progress: true
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: "Luma Home Prototype Code"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: What the voice needs
+        timeout-minutes: 8
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --prefer-binary "cryptography>=44" python-dotenv tzdata numpy "kokoro-onnx>=0.4,<1"
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
+      - name: The classic voice (Kokoro, Apache-2.0)
+        run: |
+          mkdir -p models/kokoro-82m
+          K=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -fsSL --retry 3 -o models/kokoro-82m/kokoro-v1.0.int8.onnx "$K/kokoro-v1.0.int8.onnx"
+          curl -fsSL --retry 3 -o models/kokoro-82m/voices-v1.0.bin "$K/voices-v1.0.bin"
+      - name: The phrase, the look-alikes and ordinary talk, in rooms and noise made in code
+        run: |
+          echo "### Plan A's sound, made with the real voices" >> "$GITHUB_STEP_SUMMARY"
+          python scripts/wake_data.py --out "$RUNNER_TEMP/wake" --positives 400 --lookalikes 250 --talk 600 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          python - "$RUNNER_TEMP/wake/manifest.jsonl" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import collections, json, sys
+          rows = [json.loads(line) for line in open(sys.argv[1])]
+          made = [r for r in rows if "file" in r]
+          by = collections.Counter(r["label"] for r in made)
+          print("| kind | clips | minutes |"); print("|---|---|---|")
+          for label in sorted(by):
+              print(f"| {label} | {by[label]} | {sum(r['seconds'] for r in made if r['label'] == label) / 60:.1f} |")
+          print(); print("voices used:", len({r["voice"] for r in made}), "· lines a voice couldn't say:", len(rows) - len(made))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wake-plan-a
+          path: ${{ runner.temp }}/wake
+          retention-days: 14

@@ -203,6 +203,75 @@ class House:
             self.forget(hub)
         self.store.set_setting(KEY, {"hubs": {}, "devices": []})
 
+    # -- moving the home to the lamp (the owner, Dec 7: "for now the MacBook, later the device") ------------------------
+    def bundle(self):
+        """Everything this Luma knows about the home, passes included, to hand to the owner's Luma lamp over the paired
+        Link (luma.control.link: HTTPS pinned to that one lamp). Only for that; never shown, logged or sent anywhere else."""
+        st = self.state()
+        hubs = {}
+        for key, hub in st["hubs"].items():
+            hubs[key] = {k: v for k, v in hub.items() if k != "secret"}
+            value = self._secret(key)
+            if value:
+                hubs[key]["pass"] = value
+        return {"version": 1, "hubs": hubs, "devices": st["devices"]}
+
+    def take(self, bundle):
+        """The home, handed over from the owner's computer: each hub checked, each pass sealed in this Luma's own store,
+        the devices kept as they were (a device the owner switched off stays off). What this Luma already had of the same
+        hub is replaced; the rest stays."""
+        if not isinstance(bundle, dict) or bundle.get("version") != 1 or not isinstance(bundle.get("hubs"), dict):
+            raise HouseError("That isn't a home I can take.")
+        st = self.state()
+        taken = set()
+        for key, hub in list(bundle["hubs"].items())[:20]:
+            if not isinstance(hub, dict) or not re.fullmatch(r"(ha|hue|roku(:[a-z0-9_]{1,40})?)", str(key)):
+                continue
+            where = str(hub.get("where") or "")
+            try:
+                base = _address(where, key == "ha")
+            except HouseError:
+                continue
+            if key != "ha" and not local(urllib.parse.urlsplit(base).hostname):
+                continue                     # a Roku or a Hue bridge is on the home's own network, or it isn't taken
+            secret = hub.get("pass")
+            if key == "ha":
+                if not isinstance(secret, dict) or not (secret.get("long") or (secret.get("refresh") and secret.get("client"))):
+                    continue                 # Home Assistant without its pass is no use, and what the lamp had stays
+                secret = {k: str(secret[k])[:4096] for k in ("long", "refresh", "client") if secret.get(k)}
+            elif key == "hue":
+                if not isinstance(secret, dict) or not secret.get("user"):
+                    continue
+                secret = {"user": str(secret["user"])[:200]}
+            else:
+                secret = None                # a Roku needs no pass
+            kept = {k: hub[k] for k in ("name", "at", "ok", "tv") if k in hub}
+            old = (st["hubs"].get(key) or {}).get("secret")
+            st["hubs"][key] = {**kept, "name": str(hub.get("name") or "Home")[:60], "where": base}
+            if secret:
+                st["hubs"][key]["secret"] = self.store.put_secret("house", {"hub": key, "value": secret, "kept": self.clock()}, old)["id"]
+            taken.add(key)
+        devices = [d for d in st["devices"] if d.get("via") not in taken]
+        for d in (bundle.get("devices") or [])[:500]:
+            if not isinstance(d, dict) or d.get("via") not in taken or d.get("kind") not in KINDS:
+                continue
+            if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]{1,80}", str(d.get("id") or "")) or d["id"] in {x["id"] for x in devices}:
+                continue
+            via, ref = d["via"], str(d.get("ref") or "")
+            if via == "ha":
+                ref = d["id"]                                       # Home Assistant's devices are called by their own id
+            elif via == "hue" and not re.fullmatch(r"(lights|groups)/\d{1,4}/(state|action)", ref):
+                continue
+            elif via.startswith("roku"):
+                ref = st["hubs"][via]["where"]                      # a TV is reached only where its hub is
+            devices.append({"id": d["id"], "name": str(d.get("name") or d["id"])[:60], "kind": d["kind"], "via": via, "ref": ref,
+                            "use": d.get("use") is not False, **({"roku": True} if via.startswith("roku") else {}),
+                            **({"garage": bool(d.get("garage"))} if via == "ha" else {})})
+        st["devices"] = devices
+        self._save(st)
+        self._pass.clear()
+        return {**self.view(), "taken": sorted(taken)}
+
     def _merge(self, via, found):
         """The devices a hub has now, in place of the ones it had. A device the owner switched off stays off."""
         st = self.state()

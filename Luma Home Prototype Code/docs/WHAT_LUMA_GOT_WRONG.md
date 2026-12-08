@@ -132,7 +132,7 @@ Five parts:
 ### The house (Dec 7)
 
 - **No real home has been connected.** Home Assistant's one-time sign-in, a Roku and Philips Hue are built and tested with stand-in hubs only (`tests/test_house.py`). Whether a real Home Assistant accepts Luma's address as its sign-in's return page, and whether a Roku set to "Limited" mobile control answers, is unknown until someone tries it at home.
-- **No Wi-Fi setup of the device from the app for the house yet**: today the house is connected from the Mac. The device joining the home's Wi-Fi from the phone exists (`hardware/firstrun.py`, `/api/wifi`), but no lamp has been built.
+- **The home has never been moved to a real lamp.** The house is connected from the Mac; with a lamp paired, "Move my home to my Luma" hands it over the Link (Dec 8: `House.bundle`, `House.take`, `tests/test_house_handover.py`, two Lumas on one machine with stand-in hubs). The device joining the home's Wi-Fi from the phone exists (`hardware/firstrun.py`, `/api/wifi`). No lamp has been built, so neither has run on one. Unknown until then: whether Home Assistant's refresh pass, made for the Mac's address as its client, keeps working from the lamp's (a pasted long-lived token will).
 - **An older TV with no Wi-Fi** needs an infrared remote added to Home Assistant; Luma has no infrared of its own.
 - **A garage with no Home Assistant** (a MyQ opener on its own) can't be reached: MyQ's makers closed it to other apps. A ratgdo or a Meross opener through Home Assistant works.
 - **Music on a speaker** goes through Home Assistant only, and only the radio (behind Music), not a song from their own folder.
@@ -318,6 +318,8 @@ Each of these went out, or would have, before it was found. Each now has a test.
 ### Voice
 
 - A person's voice: no one has recorded. Only Apple Silicon's voice can learn one.
+- A real "Hey Luma": no wake model is trained. The training sound's script and the two-stage gate exist (Dec 8,
+  stand-ins only); the gate isn't in the voice loop, and a "hey lumen" said on purpose would pass its second stage.
 - The newer voice on a lamp: on a GitHub machine it took 3.69 s for each second said; it needs about four times that
   speed on a lamp, and only a lamp can say.
 

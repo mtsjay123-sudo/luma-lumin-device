@@ -4344,6 +4344,24 @@
     const other = el("div", "homes-line");
     other.append(where, btn("Sign in", "pill soft small", () => send({ action: "ha_start", where: where.value.trim() })));
     body.append(other, el("p", "backup-note", "An older TV with no Wi-Fi: a small infrared remote (a Broadlink RM4 mini, about $25) added to Home Assistant makes it one of Luma's devices."));
+    // The home, moved to the Luma lamp once it's paired: it runs the house from then on, even with this computer off.
+    if (page.hubs.length) {
+      let link = null;
+      try { link = await api("/api/link/status", {}); } catch (_) { /* no Link here */ }
+      if (link && link.device) {
+        body.append(el("h4", "homes-head", "Your Luma device"));
+        body.append(el("p", "backup-note", `Move everything connected here to ${link.device.name || "your Luma"}, so it runs the house even when this computer is off.`));
+        const move = btn("Move my home to my Luma", "pill primary", async () => {
+          move.disabled = true; move.textContent = "Moving…";
+          try {
+            const r = await api("/api/link/give-house", { forget_here: true });
+            toast(`Done. Your Luma has ${r.taken.length === 1 ? "it" : "all of it"} now.`);
+            await houseSheet(); renderSettings();
+          } catch (e) { toast(e.message); move.disabled = false; move.textContent = "Move my home to my Luma"; }
+        });
+        body.append(move);
+      }
+    }
   }
   async function vaultSheet() {
     const body = el("div", "backup-form homes-form");

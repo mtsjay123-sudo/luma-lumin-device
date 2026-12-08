@@ -104,7 +104,9 @@ How each line is marked:
 - An older TV with no Wi-Fi: a small infrared remote added to Home Assistant. [said in the app; nothing of our own]
 - Alarms, timers, lists, reminders (said any way, any date), routines, naps, do not disturb, sleep sounds, the time
   anywhere, sums and conversions, all by code. [built]
-- **[next]** The device joins the home's Wi-Fi from the phone app and takes the house over from the MacBook.
+- The device joins the home's Wi-Fi from the phone (its own setup network, then the same spoken code pairs the phone),
+  and takes the house over from the MacBook with one tap ("Move my home to my Luma" in the computer's Home sheet,
+  over the paired Link; every pass sealed again on the lamp; never in kids mode). [built, not tried for real]
 - **[next]** Try it in a real home: a Roku, Hue and Home Assistant.
 - **[future]** Luma's own infrared and Matter, so no hub is needed; a garage with no Home Assistant.
 
@@ -139,7 +141,8 @@ How each line is marked:
 - Its own voice, picked by the owner's ear (Chatterbox-Turbo on a Mac, the dusk mix elsewhere), a male voice to choose,
   a person's own voice with their agreement. [built; not heard from a lamp]
 - Its own sounds, its living-water look, a phone that opens on Luma itself. [built]
-- **[next]** A real wake word, trained with nothing borrowed. [planned]
+- **[next]** A real wake word, trained with nothing borrowed. [the training sound's script and the two-stage gate are
+  built and tested with stand-ins; nothing is trained, and the gate isn't in the voice loop yet]
 
 ## 5. The far future
 

@@ -279,6 +279,16 @@ class LinkHost:
                 except (ValueError, TypeError): pass
         return [{"text": m["text"], "created": m.get("created"), "source": m.get("source")} for m in self.store.all("memory", 5000)]
 
+    # the home, handed over from the paired computer (luma.agent.house.House.take)
+    def take_house(self, bundle):
+        if getattr(self.agent, "mode", "adult") == "kids":
+            raise LinkError("Your Luma is in kids mode. Switch it back to take the home over.")
+        from luma.agent.house import HouseError
+        try:
+            return self.agent.house.take(bundle)
+        except HouseError as error:
+            raise LinkError(str(error)) from error
+
     # found on the Wi-Fi
     def start_discovery(self, port=DISCOVERY_PORT, bind=""):
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -413,6 +423,19 @@ class LinkClient:
         raw = bytes.fromhex(d["fingerprint"])
         return {"url": f"https://{d['host']}:{d['port']}/link/enter?ticket={ticket}", "origin": f"https://{d['host']}:{d['port']}",
                 "fingerprint": "sha256/" + base64.b64encode(raw).decode()}
+
+    def give_house(self, forget_here=False):
+        """The owner pressed "Move your home to your Luma": everything connected here goes to the paired lamp over the
+        pinned Link, and the lamp runs the house from then on. This computer forgets its own copy only when they said so."""
+        bundle = self.agent.house.bundle()
+        if not bundle["hubs"]:
+            raise LinkError("Nothing in your home is connected on this computer yet.")
+        got = self.call("POST", "/link/house/take", {"house": bundle}, timeout=20)
+        if got.get("error"):
+            raise LinkError(got["error"])
+        if forget_here:
+            self.agent.house.forget_all()
+        return {"taken": got.get("taken") or [], "devices": len(got.get("devices") or []), "forgot_here": bool(forget_here)}
 
     def sync_memories(self):
         local = [{"text": m["text"], "created": m.get("created"), "source": m.get("source")} for m in self.store.all("memory", 5000)]

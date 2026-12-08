@@ -119,5 +119,20 @@ phrases at 3 m. The test people's numbers are read once for each model, never tu
 | 5. Train; bench test; second stage wired into the voice loop | Steps 3 and 4 |
 | 6. The 2,000 and the 24 hours | The lamp, 40 people |
 
-Built today: this plan and the scorer (`scripts/wake_eval.py`, `tests/test_wake_eval.py`). Not built: the data
-script, the trainer's run, the second stage in the voice loop. Not measured: anything.
+Built: this plan and the scorer (`scripts/wake_eval.py`, `tests/test_wake_eval.py`). Added Dec 8:
+
+- **The data script** (`scripts/wake_data.py`, step 3): the phrases, 25 look-alikes and ordinary talk (the dev half of
+  the best-friend packs and everyday talk; never a held-out line, never a line with the name in it), said by thirteen
+  of the classic voice's voices at five speeds, each clip put in a room and in noise that are both made in code
+  (a decaying tail of noise for the room; white, pink, brown, a mains hum, a wordless babble). The same seed makes
+  the same set. Tested with a stand-in voice; **no set has been made with the real voices** (this machine doesn't hold
+  them; GitHub's can).
+- **The two stages** (`src/luma/audio/wake.py`): a ring that holds two seconds and no more, and a gate that wakes
+  only when the small model fires and the quick pass's words end on the phrase. A model or a quick pass that fails
+  never wakes Luma. Tested with stand-ins (`tests/test_wake.py`, 15).
+- **A limit the tests found:** the quick pass often writes "Luma" as "lumen", so `presence.WAKE` accepts it. A "hey
+  lumen" said on purpose therefore passes the second stage; only the small model can refuse it. Of the 25 look-alikes
+  it's the only one the words let through.
+
+Not built: the trainer's run, the gate wired into the voice loop (`audio/vad.py` still hands everything it hears to
+speech-to-text), rooms and people recorded for real. Not measured: anything.

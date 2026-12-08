@@ -668,6 +668,9 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             if path == '/link/ticket': return self.send({'ticket': link.ticket(peer['id'])})
             if path.startswith('/link/work/'): return work_api.post(agent, '/api/work/' + path[len('/link/work/'):], data, self.send, viewer='laptop')
             if path == '/link/memory/sync': return self.send({'memories': link.sync(data.get('memories'))})
+            if path == '/link/house/take':
+                try: return self.send(link.take_house(data.get('house')))
+                except ValueError as error: return self.send({'error': str(error)}, 400)
             if path == '/link/hands/done':
                 link.done(data.get('id'), data.get('result'))
                 return self.send({'ok': True})
@@ -1228,6 +1231,10 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             result={'device':agent.link.pair(str(data.get('host') or ''),int(data.get('port') or luma_link.LINK_PORT),str(data.get('fingerprint') or ''),str(data.get('code') or ''))}
                         elif what=='enter': result=agent.link.enter()
                         elif what=='forget': agent.link.forget(); result=link_status(ctx)
+                        elif what=='give-house':
+                            # The owner's tap in the app is the yes: the home goes to their paired lamp.
+                            if agent.mode=='kids': return self.send({'error':'Not in kids mode.'},403)
+                            result=agent.link.give_house(bool(data.get('forget_here')))
                         elif what=='host':
                             result=start_link(ctx) if data.get('on') else stop_link(ctx)
                             agent.store.set_setting('link_host',bool(data.get('on')))
