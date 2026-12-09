@@ -85,6 +85,24 @@ class OwnBrainTests(unittest.TestCase):
         self.assertIn("no trained Luma brain published yet", brain.own_fetching["error"])
         self.assertIsNone(brain.own_path())
 
+    def test_releases_that_cant_be_read_are_said_plainly_and_the_brain_here_stays(self):
+        # A private repository answers 404 to anyone not signed in; no network raises too. Neither is "the cloud brain".
+        import urllib.error
+
+        def private(url, timeout):
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+        def offline(url, timeout):
+            raise OSError("no network")
+
+        for opener in (private, offline):
+            brain.fetch_own(opener=opener)
+            self.wait()
+            self.assertEqual(brain.own_fetching["error"], brain.OWN_UNREACHED)
+            self.assertNotIn("cloud", brain.own_fetching["error"].lower())
+            self.assertIsNone(brain.own_path())
+            self.assertFalse(brain.own_on())
+
     def test_a_download_that_isnt_a_brain_is_never_used(self):
         brain.fetch_own(opener=self.releases(payload=b"<html>rate limited</html>"))
         self.wait()

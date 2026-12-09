@@ -115,6 +115,21 @@ Five parts:
 - **Month test:** the 75% bar isn't met by any brain. Held-out lives: 60%, 71%, 52% and 45% (run 100). Nobody has read
   a sample of the pairs against the judge.
 
+### The code was public
+
+- **`luma-lumin-device` is still public on GitHub until the owner switches it (found Dec 9; the owner: "always
+  private").** No secret is in it or in any of its 557 commits (checked for keys, tokens, database addresses and
+  personal emails). What anyone can read: all of Luma's code, the business model and pre-order plan, and the safety
+  test sets, the held-out ones included. Only the owner can change it: GitHub, the repository's Settings, General,
+  Danger Zone, Change visibility, Make private. Once it's private:
+  - the site's developer download (`/dev`) stops until a read-only GitHub token is saved in Vercel as
+    `DEV_RELEASES_TOKEN`;
+  - "download Luma's own brain" can't read the releases. Luma says so plainly and keeps the brain that's here (until
+    Dec 9 it would have said "The cloud brain had a problem (HTTPError)"). Where own brains are published for homes
+    to fetch, once the code is private, isn't decided or built;
+  - GitHub's test runs count against a private repository's monthly minutes (2,000 on the free plan; Mac builds
+    count ten times, Windows twice). One real-brain run is hours.
+
 ### Doing what they ask
 
 - **An email asked for:** 7 of 10 on the set measured once. "tell alex …" with no "saying", and an ask with no person

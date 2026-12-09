@@ -137,6 +137,7 @@ def pick_parts(files, gb, quants=STUDIO_QUANTS, share=0.7):
 OWN_FILE = "luma-brain-lora.gguf"
 RELEASES = "https://api.github.com/repos/mtsjay123-sudo/luma-lumin-device/releases?per_page=100"
 own_fetching = {"running": False, "error": None}
+OWN_UNREACHED = "I couldn't get Luma's own brain just now. I'm still thinking with the brain that's here."
 
 
 def own_file():
@@ -218,8 +219,11 @@ def fetch_own(opener=None):
             _store.set_setting("brain_own_release", release.get("tag_name"))
             _store.set_setting("brain_own", True)
             _apply_own()
-        except Exception as error:
-            own_fetching["error"] = _plain_error(error)
+        except Exception:
+            # The releases couldn't be read: no network, or the code's repository is private (the owner, Dec 9), where its
+            # releases answer nobody without a sign-in. It used to say "The cloud brain had a problem (HTTPError), so I
+            # used the local one", and no cloud brain is in this.
+            own_fetching["error"] = OWN_UNREACHED
         finally:
             own_fetching["running"] = False
 
