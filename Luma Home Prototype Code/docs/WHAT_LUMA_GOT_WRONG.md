@@ -142,6 +142,9 @@ Five parts:
 - **The brain contest:** Gemma 4 E4B and today's brain talk as well as each other (228 and 227 of 255); Gemma is faster
   and better on the safety question, but needs 7.6 GB where an 8 GB lamp also has to hold everything else. Nothing is
   switched.
+- **On a computer, with every extra look, the stock 4B answers worse than with one trip** (runs 120 and 121, Dec 9,
+  the same code: 229 against 214 of 255; its two computer runs, 218 and 214, are both below every one-trip run it has
+  had, 222 to 235). The other three brains show no difference. Which look costs it isn't known. Nothing is switched.
 
 ### Doing real tasks for them (Dec 6)
 
@@ -321,6 +324,11 @@ Each of these went out, or would have, before it was found. Each now has a test.
 
 ### It did the wrong thing, or nothing, with a plain request
 
+- **"Up at 2am again just me and the ceiling fan" got "Got it. I'll remind you to wake up tomorrow at 2 AM."** (run 121,
+  the stock 4B on the computer setting, where a time alone has a brain rewrite the message into an instruction; fixed
+  Dec 9). A rewrite isn't believed now when they asked for nothing and its request is none of their words
+  (`Agent._invents_the_ask`; "can't" at the start is no longer "can you"). Talk made a job 12 → 0 of 12 built on, 9 of 10
+  on a second set counted once (the miss was the "can't" reader, fixed afterwards), real asks kept 22 of 22.
 - **"Open instagram", "scroll down", "log me in to my bank", "post … on instagram" and "go to my apple messages" got
   "Which site?" or "Did you mean …" with no brain running (found and fixed Dec 8).** Each is done by code now
   (`luma.agent.hands`). The same try showed an email sent from Gmail, and a button pressed after their yes, coming

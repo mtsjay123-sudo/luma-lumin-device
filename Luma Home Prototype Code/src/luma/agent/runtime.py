@@ -623,7 +623,7 @@ def _garbled(text):
 CHATTER = re.compile(r"^(?:(?:ugh+|man|bro|yo|ok(?:ay)?|lol+|lmao+|lmfao|bruh|sis|hey|luma|please|pls|omg|dude|ngl|wait|nah|deadass|fr|lowkey|"
                      r"on god|listen|ayo|uh+|um+|(?:ha)+h?|he(?:he)+|so|anyway|bro+|dead|i'?m dead|crying|fyi|btw|by the way|heads up|oh and|oh|"
                      r"just so you know|quick update|update|also)\W+)+")
-ASKING = re.compile(r"^(?:what|when|where|who|how|why|which|can|could|will|would|should|is|are|do|does|did)\b|"
+ASKING = re.compile(r"^(?:what|when|where|who|how|why|which|can|could|will|would|should|is|are|do|does|did)\b(?!n?['’]?t\b)|"   # "can't sleep" isn't asking
                     r"\b(?:can|could|would|will|cn) (?:you|u)\b|\b(?:please|pls|plz)\b|"
                     r"\b(?:i'?d like|i need|i want|i wanna|lemme|let me)\s+(?:you |u )?to\b|\bwhere'?s\b|\bwhere (?:is|are|were|was|did)\b|"
                     r"\bhow (?:long|much|many)\b|\bwhat'?s (?:on|in|the|my)\b|"
@@ -3224,6 +3224,64 @@ class Agent:
                     if bare.lower() in ("tomorrow", "tonight", "today") and re.search(r"\b(?:tmrw|tmr|tmw|tom|2morrow|tn|tonite|2nite|2day)\b", said):
                         continue
                     return True
+        return False
+
+    # What a rewrite asks Luma to do, and the words a person uses to ask for it. A word one slip from one of these ("remnd",
+    # "shedule", "emial") is the word; a tense isn't ("called", "texted": something that happened, not a request).
+    ASK_FAMILIES = (
+        ({"remind", "reminder"}, {"remind", "reminder", "rmd", "remindr"}),
+        ({"alarm", "wake"}, {"alarm", "wake", "alarms"}),
+        ({"timer"}, {"timer", "timers"}),
+        ({"text", "message", "msg", "dm"}, {"text", "txt", "msg", "message", "dm", "tx"}),
+        ({"email", "mail"}, {"email", "mail", "e-mail"}),
+        ({"call", "phone", "ring"}, {"call", "phone", "ring"}),
+        ({"schedule", "book", "reserve", "calendar", "appointment"}, {"schedule", "book", "reserve", "calendar", "appointment", "sched"}),
+        ({"find", "search", "look"}, {"find", "search", "look", "srch", "lookup"}),
+        ({"order", "buy"}, {"order", "buy"}),
+        ({"add", "put", "list"}, {"add", "put", "list"}),
+        ({"play"}, {"play"}),
+        ({"cancel", "delete"}, {"cancel", "delete", "remove"}),
+    )
+    SET_WORDS = {"set", "make", "create", "start", "put"}
+    # Real words one slip from those: never taken for them ("i lost my keys at 5" isn't asking for a list).
+    NOT_A_SLIP = {"test", "tent", "cell", "calm", "main", "maid", "mall", "malt", "rung", "rang", "rink", "boot", "boom", "loop", "lock",
+                  "fine", "fund", "fond", "plan", "pray", "lost", "last", "lust", "lint", "older", "times", "tamer", "wave", "woke",
+                  "wade", "ware", "wire", "bock", "phony", "older", "odder", "mile", "male", "moil", "fins", "lust"}
+
+    def _invents_the_ask(self, clear, text):
+        """The rewrite is a request and they asked for nothing: what Luma would do is nobody's word. Run 121, the computer
+        setting: "up at 2am again just me and the ceiling fan" was rewritten "remind me to wake up at 2am" and Luma said
+        "Got it. I'll remind you to wake up tomorrow at 2 AM." Its names and numbers were theirs, so `_adds_details` let it
+        by. A message that asks for something ("can you", a question, a command) is left to the rewrite as before; and an
+        answer to Luma's own question may borrow its words ("Want me to set an alarm?" / "6am")."""
+        from luma.agent import slips
+        steps = clear if isinstance(clear, list) else [clear] if isinstance(clear, str) else []
+        steps = [st for st in steps if isinstance(st, str) and st.strip().upper() != "CHAT" and not st.strip().upper().startswith("ASK:")]
+        if not steps or asks_for_something(text):
+            return False
+        last = next((str(m.get("content") or "") for m in reversed(self.history[-3:]) if m.get("role") == "assistant"), "")
+        theirs = set(re.findall(r"[a-z][a-z'-]*", (str(text) + " " + last).lower().replace("’", "'")))
+
+        def said(stems, aliases):
+            for word in theirs:
+                if word in aliases:
+                    return True
+                for stem in stems:
+                    if len(stem) >= 4 and len(word) >= 3 and word[0] == stem[0] and word not in self.NOT_A_SLIP \
+                            and word != stem + "s" and word in slips._edits(stem):
+                        return True
+            return False
+
+        for step in steps:
+            words = re.findall(r"[a-z]+", step.lower())
+            if not words:
+                continue
+            look = words[:1] + (words[1:5] if words[0] in self.SET_WORDS else [])
+            for stems, aliases in self.ASK_FAMILIES:
+                if any(w in stems or w in aliases for w in look):
+                    if not said(stems, aliases):
+                        return True
+                    break
         return False
 
     def understand(self, text, cancel_event=None):
@@ -9127,6 +9185,8 @@ class Agent:
                 clear = self.understand(text, cancel_event)  # a story isn't rewritten into a job ("lmao my boss scheduled a meeting" became a stock check)
                 if self._adds_details(clear, text):
                     clear = None  # a name or a number nobody said: the prompt's own example handed back, or made up (run 81)
+                elif self._invents_the_ask(clear, text):
+                    clear = None  # a job out of talk with a time in it: "up at 2am again" became a reminder (run 121)
                 if isinstance(clear, str) and _garbled(clear): clear = None
                 if isinstance(clear, str) and clear.upper().startswith("ASK:") and _words(clear[4:]).split()[:3] == _words(text).split()[:3]:
                     clear = None  # their own question handed back ("what should i cook tonight?") isn't asking what they meant
