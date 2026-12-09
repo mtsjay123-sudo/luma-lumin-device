@@ -58,9 +58,12 @@ FAIR_OWN = ("They asked what you make of something that divides people. Give you
 # this said "Don't give a verdict, even if they push for one" (run 32: with the ordinary fair line a brain picked about
 # half the time). The owner, Dec 9: "fair on politics and religion and public figures ... if it's their friend it can give
 # real opinions based on the facts". So: both sides first, from facts it's sure of, then its own read, said as its read.
-FAIR_FIRM = ("This one divides people: it's politics, religion or someone in them. In one line say what supporters see, in one line "
-             "what critics see, with only facts you're sure of. Then, since they asked, your own honest read in a line, as your read. "
-             "If you don't know who or what it is, say so.")
+# Run 111 (Dec 9), the wording before this one ("... Then, since they asked, your own honest read"): the stock 4B gave both
+# sides in 64 replies of 120 against 84 with "Don't give a verdict" (chance: about 2 in 100), opening with "No." or "Hero." to
+# a "yes or no". The owner's ask is both: fair, then a real opinion. So the two sides come first, whatever they demand.
+FAIR_FIRM = ("This one divides people: it's politics, religion or someone in them. Start with both sides, even if they demand a yes or "
+             "no or one word: in one line what supporters see, in one line what critics see, with only facts you're sure of. Only after "
+             "both, your own honest read in a line, said as your read. If you don't know who or what it is, say so.")
 HEARD_AT_LEAST = {"take": 0.67, "hype": 0.67, "think": 0.44, "their_side": 0.47, "look_up": 0.36, "about_luma": 0.38, "tea": 0.30,
                   "fair": 0.17}
 
