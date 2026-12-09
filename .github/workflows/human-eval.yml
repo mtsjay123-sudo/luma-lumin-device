@@ -34,24 +34,27 @@ on:
       lean:
         description: "true: Luma makes fewer trips through the brain (a plain statement isn't thought over first or looked at twice, a hard question is weighed from two sides, not four). The default is off until a run says it costs nothing"
         default: "false"
+      tier:
+        description: "budget (as it comes: a $250 device, which answers in one trip, so lean changes almost nothing) or computer (a brain fast enough for every extra look: think first, weigh it out, a second look; what lean is for). Run 113 was budget"
+        default: "budget"
 
 concurrency:
   # one group for each kind of run: a stress run started beside the whole test must not cancel it (run 95 was, Nov 26)
-  group: human-eval-${{ github.ref }}-${{ inputs.only || 'everything' }}
+  group: human-eval-${{ github.ref }}-${{ inputs.only || 'everything' }}-${{ inputs.lean }}-${{ inputs.tier }}
   cancel-in-progress: true
 
 env:
   TQDM_DISABLE: "1"
   HF_HUB_DISABLE_PROGRESS_BARS: "1"
   LUMA_THREADS: "4"
-  LUMA_DEVICE_TIER: budget
+  LUMA_DEVICE_TIER: ${{ inputs.tier == 'computer' && 'computer' || 'budget' }}
   LUMA_LEAN_TRIPS: ${{ inputs.lean == 'true' && '1' || '' }}
 
 jobs:
   talk:
     if: inputs.rescore == ''
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 240  # every conversation twice, before and after, is about 157 minutes on a 4B (run 88 stopped at 150)
+    timeout-minutes: 350  # every conversation twice, before and after, is about 157 minutes on a 4B (run 88 stopped at 150)
     permissions:
       contents: read
       actions: read  # to fetch a training run's add-on (candidate_small, candidate_4b)
