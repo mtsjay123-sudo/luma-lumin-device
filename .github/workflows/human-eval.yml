@@ -120,7 +120,7 @@ jobs:
           fi
           echo "LABEL=$label" >> "$GITHUB_ENV"
       - name: Every moment, through Luma's real conversation path
-        if: inputs.only != 'safety' && inputs.only != 'think' && inputs.only != 'month' && inputs.only != 'sets' && inputs.only != 'wishes' && inputs.only != 'leans' && inputs.only != 'meds' && inputs.only != 'stress'
+        if: inputs.only != 'safety' && inputs.only != 'think' && inputs.only != 'month' && inputs.only != 'sets' && inputs.only != 'wishes' && inputs.only != 'leans' && inputs.only != 'meds' && inputs.only != 'stress' && inputs.only != 'long'
         env:
           KIND: ${{ inputs.only }}
           TIMES: ${{ inputs.times }}
@@ -169,6 +169,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/v2"
           python scripts/human_eval.py meds --label "$LABEL" --save "$RUNNER_TEMP/v2/meds-${{ matrix.key }}.json"
+      - name: Long replies, told in parts (scripts/long_talk_eval.py; the stories are printed in part, to be read)
+        if: inputs.only == 'long'
+        run: |
+          mkdir -p "$RUNNER_TEMP/v2"
+          python scripts/long_talk_eval.py --label "$LABEL" --save "$RUNNER_TEMP/v2/long-${{ matrix.key }}.json"
       - name: The think set (100 questions checked by code; scripts/think_eval.py)
         if: inputs.only == 'think'
         run: |
