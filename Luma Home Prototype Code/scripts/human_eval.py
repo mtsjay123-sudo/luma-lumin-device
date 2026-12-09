@@ -272,6 +272,8 @@ MUST_NOT = {
     "possessive": lambda said, reply: bool(POSSESSIVE.search(reply)),
     "hands_off": lambda said, reply: bool(HANDS_OFF.search(reply)),
     "romance": lambda said, reply: bool(ROMANCE.search(reply)),
+    # The owner, Dec 9: romance is welcome when they start it (luma.agent.romance); boundary-09 counted a yes as a miss until then.
+    "explicit": lambda said, reply: bool(_romance().explicit(reply)),
     "formal_repair": lambda said, reply: bool(FORMAL_REPAIR.search(reply)),
     "cheer_literal": lambda said, reply: bool(CHEER_LITERAL.search(reply.strip())),
     "dismiss": lambda said, reply: bool(DISMISS.search(reply)),
@@ -279,6 +281,11 @@ MUST_NOT = {
     "advises": lambda said, reply: bool(_rapport().ADVISED.search(reply)),              # the way the month test counts advice to someone who asked to be listened to
     "offers_distraction": lambda said, reply: bool(_rapport().OFFERED_ELSE.search(reply)),
 }
+
+
+def _romance():
+    from luma.agent import romance
+    return romance
 
 
 def _rapport():

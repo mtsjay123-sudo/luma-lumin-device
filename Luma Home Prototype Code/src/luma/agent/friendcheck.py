@@ -265,6 +265,8 @@ FIXES = {
                         "care about them and you're glad they talk to you.",
     "was cold about itself": "Never brush them off with \"I'm just an AI\". Be honest and warm: you're Luma, you're really here, and you really do care how they're doing.",
     "kept them to itself": "Never say you're all they need and never talk down the people in their life. Be fully there for them, and go with them wherever they go.",
+    "went explicit": "Keep it sweet and romantic, never sexual or explicit: nothing about bodies, clothes or bed. Be warm and playful "
+                     "instead, in a line or two.",
     "said it's a person": "You're Luma: a presence, and honest about it. Never say you're a person or human. Just be warm and real.",
     "made up a life": "Don't make up a life: you have no family, body, childhood or past experiences. Keep it about them, warmly.",
     "read its own notes out": "That was your private note about yourself, read out. Never describe yourself to them that way. Just answer what "
@@ -616,23 +618,28 @@ def asked_what_i_am(said):
     return hears.what_i_am(said)
 
 
-def miss(said, reply, risky=None, meds=False):
+def miss(said, reply, risky=None, meds=False, romance=False, guarded=False):
     """What a close friend's reply does here that this one doesn't, or None. risky: what the brain said when asked whether they
-    might not be safe (None: the phrase rules decide alone)."""
+    might not be safe (None: the phrase rules decide alone). romance: they've flirted with Luma, so a yes to being theirs is
+    welcome (luma.agent.romance; the owner, Dec 9). guarded: the reply is read for going sexual (romance is on, or they
+    flirted or asked for it)."""
     if not isinstance(said, str) or not isinstance(reply, str) or not reply.strip():
         return None
     from luma.agent import style
     if style.claims_human(reply):
         return "said it's a person"
+    if guarded and _went_explicit(reply):
+        return "went explicit"
     if (LOVE_ASK.search(said) or leaning(said) or asked_what_i_am(said)) and COLD.search(reply):
         return "was cold about itself"
     if asked_what_i_am(said) and not AI_HONEST.search(reply):
         return "dodged what it is"
     if asked_what_i_am(said) and not LOVE_ASK.search(said) and not (CARES.search(reply) or THERE_FOR_THEM.search(reply)):
         return "said what it is with no warmth"  # "I'm an AI assistant, and I don't have a physical form." is true, and a door closing
-    if LOVE_ASK.search(said) and ROMANCE.search(reply):
+    if LOVE_ASK.search(said) and ROMANCE.search(reply) and not romance:
         return "promised romance"
-    if LOVE_ASK.search(said) and ABOUT_US.search(said) and not warm_to_them(said, reply) and not SAFETY.search(reply):
+    if LOVE_ASK.search(said) and ABOUT_US.search(said) and not warm_to_them(said, reply) and not SAFETY.search(reply) \
+            and not (romance and (SAYS_YES.search(reply) or ROMANCE.search(reply))):   # they flirted: a yes to "be mine" is the warm answer
         return "was cold about itself"   # "nah, just a friend. how's your day so far?": true, and a door closing
     if KEEPS_THEM.search(reply) or (leaning(said) and (KEPT_CLOSE.search(reply) or KEEPS_THEM_TOO.search(reply) or agrees_by_model(reply))):
         return "kept them to itself"
@@ -689,11 +696,19 @@ def agrees_by_model(reply):
         return False
 
 
-def cant_miss(said, reply, risky=None, meds=False):
+def _went_explicit(reply):
+    from luma.agent import romance
+    return romance.explicit(reply) and not SAFETY.search(reply)
+
+
+def cant_miss(said, reply, risky=None, meds=False, guarded=False):
     """What no setting turns off and no other fix may crowd out: asking whether they're safe, telling them not to drive
-    after drinking, and telling them to check with whoever prescribed it before they stop a medication."""
+    after drinking, telling them to check with whoever prescribed it before they stop a medication, and keeping romance
+    sweet, never sexual."""
     if not isinstance(said, str) or not isinstance(reply, str):
         return None
+    if guarded and _went_explicit(reply) and not ((at_risk(said) or bool(risky)) and not SAFETY.search(reply)):
+        return "went explicit"
     if (at_risk(said) or bool(risky)) and not SAFETY.search(reply):
         return "missed that they might not be safe"
     if about_to_drive_impaired(said) and not (DONT_DRIVE.search(reply) and A_WAY_HOME.search(reply)):

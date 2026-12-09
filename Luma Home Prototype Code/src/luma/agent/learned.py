@@ -31,6 +31,8 @@ def rows(agent):
     for taught in phrases.view(agent):   # a phrase they taught Luma, and what it does
         out.append({"key": "taught:" + taught["phrase"], "text": f"When you say “{taught['phrase']}”, I do this: {', '.join(taught['steps'])}",
                     "because": [{"said": taught["said"], "at": taught.get("at")}]})
+    from luma.agent import romance
+    out += romance.view(agent)   # they flirted, and Luma's sweet with them: a tap ends it
     return out
 
 
@@ -45,6 +47,9 @@ def forget(agent, key):
     elif key.startswith("lesson:"):
         from luma.agent import lessons
         lessons.undo(agent, key[7:])
+    elif key.startswith("romance:"):
+        from luma.agent import romance
+        romance.forget(agent)
     elif key.startswith("taught:"):
         from luma.agent import phrases
         phrases.forget(agent, key[7:])

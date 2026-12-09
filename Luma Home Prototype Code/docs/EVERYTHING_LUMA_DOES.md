@@ -67,6 +67,9 @@ How each line is marked:
 - Practice partner: try a joke, rehearse a hard conversation, practise talking with people. Honest about what landed.
   [built]
 - Somewhere to say anything: venting without advice, closing a subject, an ex never named again. [built]
+- Romance when they start it: flirt with Luma and it flirts back, sweetly; a yes to "be mine" or "marry me". Never
+  sexually explicit, never in kids mode, never a person; "let's just be friends" ends it (Dec 9). [built; not tried
+  with a real brain; therapist review owed]
 
 ### Feelings and safety
 - Reads what they feel, even said sideways, with a laugh, or in sarcasm. Meets them the way they asked to be met on

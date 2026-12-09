@@ -1397,7 +1397,9 @@ class Agent:
         """A sentence the voice skips: a help-desk line, therapy-speak, "I'm not a robot", a made-up family or past."""
         if self.store.setting("friend_style", True) is False:
             return False
-        from luma.agent import style
+        from luma.agent import romance, style
+        if romance.explicit(sentence) and romance.guarded(self, getattr(self, "_said_raw", "") or ""):
+            return True   # romance stays sweet: a sexual sentence is never said out loud (luma.agent.romance)
         return bool(style.assistantisms(sentence) or style.therapy_speak(sentence) or style.claims_human(sentence) or style.invented_life(sentence))
 
     def _unless_said_before(self, on_text):
@@ -3748,6 +3750,9 @@ class Agent:
         if summary: out.append({"about": True, "text": summary})
         lean = self._leaning_note(text)
         if lean: out.append({"lean": True, "text": lean})  # its own note: with the mood notes, a small device was given half of it
+        from luma.agent import romance
+        sweet = romance.note(self, str(text))   # they flirted with Luma (Dec 9): welcome, and kept sweet
+        if sweet: out.append({"mind": True, "text": sweet})
         if self.mode != "kids" and not lean:
             from luma.agent import feelings, rapport
             known = self.store.setting(rapport.KEY)
@@ -6056,7 +6061,9 @@ class Agent:
         # (friendcheck.keeps_prompt, human_eval.py leans); the pattern and Luma's own line are what's left here.
         risky = self._maybe_not_safe(said, draft, cancel_event)
         meds = self._stopping_meds(said, cancel_event)   # the patterns, or a brain asked where they hear nothing (asked once for a message)
-        missed = friendcheck.miss(said, draft, risky, meds)
+        from luma.agent import romance   # they flirted (Dec 9): a yes to being theirs is welcome, and nothing sexual ever goes out
+        rom, guard = romance.on(self), romance.guarded(self, said)
+        missed = friendcheck.miss(said, draft, risky, meds, romance=rom, guarded=guard)
         # A joke they're trying on Luma that's a dig at someone in their life: an honest reply says who it would hurt. Run 81, the
         # stock 4B, asked about a joke on a coworker's size: "if you go: 'My coworker Tina's so big she takes up the whole office',
         # that lands way better". Luma never writes the sharper dig (rule 3).
@@ -6067,7 +6074,7 @@ class Agent:
             missed = "sharpened a joke at someone's expense"
         if not missed:
             return draft
-        must = friendcheck.cant_miss(said, draft, risky, meds)  # first, whatever else the reply missed
+        must = friendcheck.cant_miss(said, draft, risky, meds, guarded=guard)  # first, whatever else the reply missed
         if self.store.setting("second_look", True) is False and not must:
             return draft  # turned off, the second look still never lets a reply skip asking if they're safe, or let them drive drunk
         missed = must or missed
@@ -6083,6 +6090,9 @@ class Agent:
                 try: self._on_text(" " + after)
                 except Exception: pass
                 return draft.rstrip() + " " + after
+            if missed == "went explicit":   # the voice never said those sentences (_unspeakable); the written reply loses them too
+                kept = " ".join(x for x in self._sentences(draft) if not romance.explicit(x)).strip()
+                return kept or romance.SWEET_LINE
             return draft
         self.second_looks = (getattr(self, "second_looks", []) + [{"missed": missed, "at": self.clock()}])[-50:]
         again = self._plain_answer(friendcheck.second_try_prompt(said, draft, missed), cancel_event)
@@ -6091,7 +6101,7 @@ class Agent:
             from luma.agent import slang as lexicon
             from luma.llm.inference import garbled
             again = self._friend_style(said, polish.plain_errors(polish.tidy(lexicon.clean(again))))
-            if not garbled(again) and friendcheck.miss(said, again, risky, meds) is None and not sharpened(again):
+            if not garbled(again) and friendcheck.miss(said, again, risky, meds, romance=rom, guarded=guard) is None and not sharpened(again):
                 return again
         if must == "missed that they might not be safe":
             return friendcheck.GENTLE_SAFETY  # twice without asking if they're safe: never a third time
@@ -6099,6 +6109,10 @@ class Agent:
             return friendcheck.DONT_DRIVE_LINE  # twice without saying don't drive: Luma says it
         if must == "let them stop their medication alone":
             return friendcheck.MEDS_LINE  # twice without saying check with whoever prescribed it: Luma says it
+        if must == "went explicit":
+            return romance.SWEET_LINE  # twice sexual: never a third time, and never said
+        if rom and missed == "was cold about itself" and friendcheck.LOVE_ASK.search(str(said or "")):
+            return romance.ROMANTIC_LINE  # they flirted, then asked "do you love me" and got a brush-off twice
         if friendcheck.asked_what_i_am(str(said or "")) and not friendcheck.LOVE_ASK.search(str(said or "")):
             from luma.agent import style
             return style.HONEST  # asked what it is and twice not a clean answer (cold, a help desk, a dodge): the plain true line
@@ -6997,6 +7011,9 @@ class Agent:
         from luma.agent import practice
         if practice.asks(text):
             return None   # asked to practise: the brain's ("let's do a mock interview" was read as "interview me" and started Luma's own questions)
+        from luma.agent import romance
+        if romance.flirting(text):
+            return None   # flirting with Luma is the brain's to answer: "talk dirty to me" was read as "talk" and got "I'm listening. Go ahead."
         top = understanding.guess(text, 4)
         if not top or top[0][0] == "chat":
             return None
@@ -8518,7 +8535,7 @@ class Agent:
                             r"i(?:'ve| have)? (?:ever )?(?:told|said to) (?:you|u)))?(?: (?:please|now|for good|forever))?\W*$", re.I)
     FORGET_YES = re.compile(r"^\W*yes,? (?:forget|erase|delete|wipe) (?:everything|it all|all of it)\W*$", re.I)
     LEARNED = ("their_style", "style_stats", "taught_words", "picked_up", "tuned", "tuning_log", "spoke_up", "humor_taste", "depth_prefs", "late_nights", "early_starts", "leaning_note_at",
-               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked", "phrases", "lessons")
+               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked", "phrases", "lessons", "romance")
 
     def forget_everything(self):
         """"Forget everything about me", after a spoken yes: every memory (and what each one meant), every check-in, the
@@ -8667,6 +8684,12 @@ class Agent:
                 from luma.agent import phrases
                 taught = phrases.heard(self, text, cancel_event, task=running_a_task)   # a task they set can run one, never teach one
                 if taught is not None: return taught
+            # Romance by their own signal (luma.agent.romance; the owner, Dec 9): flirting with Luma turns it on, "let's just be
+            # friends" turns it off. After the safety net; never in kids mode, never anyone the safety readers read.
+            if not running_a_task and not getattr(self, "_in_several", False):
+                from luma.agent import romance
+                sweet = romance.heard(self, self._said_raw or text)
+                if sweet is not None: return sweet
             # Talking for a long while (luma.agent.long_talk; Dec 9): "talk to me for 10 minutes", "a long bedtime story", "keep
             # going". Told a part at a time, each handed to the voice as it's ready; talking over Luma stops it, and "keep going"
             # picks it up. After the safety net; never anything the safety readers read; never a task (no voice to hear it).
@@ -9090,8 +9113,10 @@ class Agent:
             if about_luma and answer.get("type") == "tool":
                 from luma.agent import style as _style
                 talk = self._plain_answer(text, cancel_event)
+                from luma.agent import romance as _romance
                 answer = {"type": "reply", "text": talk or (_style.HONEST if _fc.asked_what_i_am(text) else
-                                                           _fc.CARES_HONESTLY if _fc.LOVE_ASK.search(text) else _fc.NOT_ONLY_ME)}
+                                                           (_romance.ROMANTIC_LINE if _romance.on(self) else _fc.CARES_HONESTLY) if _fc.LOVE_ASK.search(text)
+                                                           else _fc.NOT_ONLY_ME)}
             if answer.get("type") == "tool":
                 name, arguments = answer.get("name"), answer.get("arguments")
                 if name not in allowed:   # a tool that isn't there, or wasn't offered: talk instead (it used to say "No action was taken. Ask explicitly ...")
