@@ -146,7 +146,8 @@ def turn_layout(steady, this_turn, recent):
 
 def compact():
     """A $250 device reads less every turn: its notes are cut to what matters (LUMA_DEVICE_TIER=budget)."""
-    return os.environ.get("LUMA_DEVICE_TIER", "").strip().lower() == "budget"
+    from luma import config
+    return config.as_budget("notes")
 
 
 def warm(steady):

@@ -1231,8 +1231,9 @@ class Agent:
         if not self.use_model or self.planner is not None:
             return True
         try:
+            from luma import config
             from luma.llm import brain
-            if not brain.slow_here() and not self._one_trip():
+            if not brain.slow_here() and not self._one_trip() and not config.as_budget("rewrite"):
                 return True
         except Exception:
             return True
@@ -1249,6 +1250,9 @@ class Agent:
             return True
         if key in ("think_first", "deliberate") and self._one_trip():
             return False  # the cloud brain thinks before it speaks, in the same trip
+        from luma import config
+        if config.as_budget("looks"):
+            return False
         try:
             from luma.llm import brain
             return not brain.slow_here()

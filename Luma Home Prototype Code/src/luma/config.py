@@ -23,11 +23,27 @@ def _model_int(name, default, minimum, maximum):
     return value
 
 
+BUDGET_PARTS = ("looks", "rewrite", "notes", "window")
+
+
+def as_budget(part):
+    """Whether this part of a turn goes the $250 device's way: always on a $250 device (LUMA_DEVICE_TIER=budget), and on
+    a computer only for the parts LUMA_BUDGET_PARTS names. That list is for measuring which of the computer's extras costs
+    a brain (runs 120 and 121, Dec 9: the stock 4B scored lower with all of them than with none): "looks" (think first,
+    weigh it out, the deeper second look), "rewrite" (a brain rewrites a message with a time in it into an instruction),
+    "notes" (the notes cut to what matters), "window" (4,096 tokens of conversation, not 8,192). Nothing in Luma sets it."""
+    if os.environ.get("LUMA_DEVICE_TIER", "").strip().lower() == "budget":
+        return True
+    return part in {p.strip() for p in os.environ.get("LUMA_BUDGET_PARTS", "").lower().split(",") if p.strip()}
+
+
 def default_context_size(tier=None, ram_gb=None):
     """Room for the conversation itself. Luma's steady instructions take about 2,900 tokens, so a 4,096 window left room for
     two or three exchanges, and every brain lost the thread a few turns back. A computer with 16 GB or more gets 8,192 (the
     whole recent conversation: about ten exchanges, a few hundred MB of memory); a $250 device keeps 4,096, where every word
     the brain reads costs time (it leans on the who's-who note instead, luma.agent.people)."""
+    if tier is None and as_budget("window"):
+        return 4096
     tier = os.environ.get("LUMA_DEVICE_TIER", "") if tier is None else tier
     if str(tier).strip().lower() == "budget":
         return 4096

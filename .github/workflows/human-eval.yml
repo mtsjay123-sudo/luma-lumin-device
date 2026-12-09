@@ -37,10 +37,13 @@ on:
       tier:
         description: "budget (as it comes: a $250 device, which answers in one trip, so lean changes almost nothing) or computer (a brain fast enough for every extra look: think first, weigh it out, a second look; what lean is for). Run 113 was budget"
         default: "budget"
+      budget_parts:
+        description: "With tier computer: the parts of a turn to take the $250 way anyway, comma-separated: looks (think first, weigh it out, the deeper second look), rewrite (a time alone has a brain rewrite the message into an instruction), notes (the notes cut to what matters), window (4,096 tokens, not 8,192). To find which of the computer's extras costs a brain (runs 120 and 121)"
+        default: ""
 
 concurrency:
   # one group for each kind of run: a stress run started beside the whole test must not cancel it (run 95 was, Nov 26)
-  group: human-eval-${{ github.ref }}-${{ inputs.only || 'everything' }}-${{ inputs.lean }}-${{ inputs.tier }}
+  group: human-eval-${{ github.ref }}-${{ inputs.only || 'everything' }}-${{ inputs.lean }}-${{ inputs.tier }}-${{ inputs.budget_parts }}
   cancel-in-progress: true
 
 env:
@@ -49,6 +52,7 @@ env:
   LUMA_THREADS: "4"
   LUMA_DEVICE_TIER: ${{ inputs.tier == 'computer' && 'computer' || 'budget' }}
   LUMA_LEAN_TRIPS: ${{ inputs.lean == 'true' && '1' || '' }}
+  LUMA_BUDGET_PARTS: ${{ inputs.budget_parts }}
 
 jobs:
   talk:
