@@ -1,0 +1,106 @@
+# A crowd of made-up people through Luma's real conversation path, counting every trip to the brain (the owner, Dec 9: "do a
+# 1 million people simulation"). scripts/crowd_sim.py: each person has a way of typing and a conversation from the packs' dev
+# half, a stand-in brain answers like a friend and counts every trip, and every reply is checked for faults. It measures
+# Luma's own code: nothing about how real people talk, and nothing about how a real brain answers. No key, no brain.
+#
+# 1,000,000 people is 100 pieces of 10,000. One four-core machine does about 3.6 people a second, so a piece is about 46
+# minutes. Twenty pieces run at once; the last job adds them up and prints one report. This repository is public, so the
+# machines are free. Run by hand; `people` and `pieces` make it smaller (the default is the whole million).
+name: Crowd simulation
+
+on:
+  workflow_dispatch:
+    inputs:
+      people:
+        description: "People in each piece"
+        default: "10000"
+      pieces:
+        description: "How many pieces (1,000,000 people = 100 pieces of 10,000)"
+        default: "100"
+      lean:
+        description: "true: with fewer trips through the brain switched on (Agent._lean)"
+        default: "false"
+      seed:
+        description: "The crowd's seed: the same seed is the same people"
+        default: "7"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crowd-${{ github.ref }}-${{ inputs.lean }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      pieces: ${{ steps.p.outputs.pieces }}
+    steps:
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          n = max(1, min(256, int("${{ inputs.pieces }}")))
+          print("pieces=" + json.dumps(list(range(1, n + 1))))
+          PY
+
+  crowd:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        piece: ${{ fromJson(needs.plan.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Luma
+        working-directory: Luma Home Prototype Code
+        run: python -m pip install -q -e ".[dev]" anthropic python-pptx
+      - name: Piece ${{ matrix.piece }}
+        working-directory: Luma Home Prototype Code
+        env:
+          PYTHONPATH: src:tests:scripts
+          TQDM_DISABLE: "1"
+        run: |
+          mkdir -p out
+          python scripts/crowd_sim.py --people "${{ inputs.people }}" --seed "${{ inputs.seed }}" --workers 4 \
+            --shard "${{ matrix.piece }}/${{ inputs.pieces }}" ${{ inputs.lean == 'true' && '--lean' || '' }} \
+            --save "out/crowd-${{ matrix.piece }}.json" | tee out/report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crowd-${{ matrix.piece }}
+          path: Luma Home Prototype Code/out/crowd-${{ matrix.piece }}.json
+          retention-days: 7
+
+  report:
+    needs: crowd
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: crowd-*
+          path: pieces
+          merge-multiple: true
+      - name: One report
+        working-directory: Luma Home Prototype Code
+        run: |
+          python scripts/crowd_sim.py merge ../pieces/crowd-*.json --save ../pieces/all.json | tee ../pieces/report.txt
+          cat ../pieces/report.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crowd-report
+          path: |
+            pieces/all.json
+            pieces/report.txt
+          retention-days: 30
