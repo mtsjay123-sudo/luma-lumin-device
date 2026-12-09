@@ -1,0 +1,36 @@
+# Puts a finished harvest run's kept replies (harvest-luma.yml) into one release file, so a Mac that trains Luma's brain can
+# fetch them without a GitHub login. The run is named in "Luma Home Prototype Code/scripts/harvest_release_run.txt"; pushing a
+# change to that file starts this. Made-up people only (scripts/harvest.py): nothing about anyone real is in it.
+name: Publish a harvest for training
+
+on:
+  push:
+    branches: [claude/hopeful-feynman-z2294x]
+    paths: ["Luma Home Prototype Code/scripts/harvest_release_run.txt", ".github/workflows/harvest-release.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gather and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          [ -f "Luma Home Prototype Code/scripts/harvest_release_run.txt" ] || { echo "no run named yet"; exit 0; }
+          RUN=$(tr -dc '0-9' < "Luma Home Prototype Code/scripts/harvest_release_run.txt")
+          [ -n "$RUN" ] || { echo "no run named"; exit 0; }
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'harvest-*' --dir harvest
+          cat harvest/*/keep.jsonl > keep.jsonl
+          cat harvest/*/pairs.jsonl > pairs.jsonl 2>/dev/null || true
+          python3 -c "import json,glob; c=[json.load(open(p)) for p in glob.glob('harvest/*/counts.json')]; print({k: sum(x.get(k,0) for x in c) for k in ('people','turns','asked_brain','kept','pairs')})" | tee counts.txt
+          wc -l keep.jsonl pairs.jsonl
+          gzip -9 keep.jsonl pairs.jsonl
+          gh release delete "harvest-$RUN" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "harvest-$RUN" keep.jsonl.gz pairs.jsonl.gz --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Harvest $RUN (teaching for Luma's brain, made-up people)" --notes "$(cat counts.txt). From harvest run $RUN: replies the stock Qwen3 4B wrote through Luma's real path that Luma said as written (scripts/harvest.py). Not a brain."
