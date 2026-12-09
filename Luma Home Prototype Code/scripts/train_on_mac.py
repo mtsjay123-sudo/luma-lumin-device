@@ -149,6 +149,55 @@ def install(gguf, folder):
     return final
 
 
+def one_system(rows, base):
+    """The device lays a turn out with a second system message (the turn's notes). A template that refuses that gets all of
+    them in the first, as the device does then (inference._template_refused)."""
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(base)
+    try:
+        tok.apply_chat_template(rows[0]["messages"], tokenize=False)
+        return rows
+    except Exception:
+        merged = []
+        for r in rows:
+            systems = [m["content"] for m in r["messages"] if m["role"] == "system"]
+            merged.append({**r, "messages": [{"role": "system", "content": "\n\n".join(systems)}] + [m for m in r["messages"] if m["role"] != "system"]})
+        return merged
+
+
+def harvest_run(t, args, out, data, adapters):
+    """Learn the harvested replies (train_luma.harvested: the short baked lines, the turn's notes, the last few lines, the
+    brain's own JSON), with the safety question's practice, on this Mac's graphics chip. 1 in 50 is held back for the loss."""
+    import random
+    import finetune_data
+    rows = t.harvested(args.harvest) + finetune_data.question_examples() * 3
+    random.Random(7).shuffle(rows)
+    rows = one_system(rows, args.base)
+    held = rows[: max(8, len(rows) // 50)]
+    train = rows[len(held):]
+    write_jsonl(data / "train.jsonl", train)
+    write_jsonl(data / "valid.jsonl", held)
+    args.max_len = max(args.max_len, 2048)
+    iters = max(10, math.ceil(len(train) * args.epochs / args.batch))
+    cfg = config(args, data, adapters, iters)
+    if args.resume:
+        cfg["resume_adapter_file"] = str(Path(args.resume) / "adapters.safetensors")
+    cfg_path = out / "lora.yaml"
+    cfg_path.write_text(json.dumps(cfg, indent=2))
+    print(f"{len(train)} harvested replies and safety questions to learn from ({args.epochs:g} times through), {len(held)} for the loss; {iters} steps", flush=True)
+    started = time.time()
+    run_mlx_lora(cfg_path)
+    report = {"base": args.base, "device": "mac (mlx)", "harvested": True, "epochs": args.epochs, "rank": args.rank, "lr": args.lr,
+              "rows": len(train), "steps": iters, "minutes": round((time.time() - started) / 60, 1)}
+    n = to_peft(adapters, out / "adapter", args.base, args.rank, args.alpha * 1.0)
+    print(f"{n} LoRA layers rewritten for llama.cpp", flush=True)
+    gguf = out / OWN_FILE
+    to_gguf(out / "adapter", gguf, args.base, out)
+    (out / "eval.json").write_text(json.dumps(report, indent=2))
+    print(f"\nTrained: {gguf}. Not installed: Human Test v2 decides (LUMA_LORA_PATH={gguf} LUMA_BAKED=1).", flush=True)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default=BASE)
@@ -161,12 +210,18 @@ def main(argv=None):
     ap.add_argument("--max-len", type=int, default=512)
     ap.add_argument("--eval", type=int, default=48, help="held-out conversations judged before and after")
     ap.add_argument("--no-install", action="store_true", help="train and check, but leave Luma's brain as it is")
+    ap.add_argument("--harvest", nargs="*", default=[], help="keep.jsonl files from scripts/harvest.py: learn Luma's instructions into the weights "
+                    "from the winning brain's own replies (docs/BRAIN_PLAN.md, step 3). Never installed from here: Human Test v2 decides "
+                    "(human_eval.py with LUMA_LORA_PATH and LUMA_BAKED=1)")
+    ap.add_argument("--resume", default="", help="an adapters folder to go on from (mlx-lm's resume_adapter_file)")
     args = ap.parse_args(argv)
 
     t = trainer()
     out = (ROOT / args.out).resolve()
     data, adapters = out / "data", out / "adapters"
     data.mkdir(parents=True, exist_ok=True)
+    if args.harvest:
+        return harvest_run(t, args, out, data, adapters)
     rows = t.conversations()
     held = t.held_out(rows, args.eval)
     train = [r for r in rows if r not in held]
