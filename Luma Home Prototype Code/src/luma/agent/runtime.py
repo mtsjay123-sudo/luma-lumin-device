@@ -936,9 +936,19 @@ class Agent:
 
     def interrupt(self):
         # Deliberately does not acquire the model/conversation lock.
+        from luma.agent import long_talk
+        self._cut_at = long_talk._now()   # when they talked over Luma: a long reply picks up after the part that was being said
         with self.turn_guard:
             self.turn_cancel.set()
         return {"state": "interrupted", "text": "Okay, I'm listening."}
+
+    def rings_over(self, event):
+        """A timer or an alarm going off while Luma is talking cuts in: the talking stops first, so it's heard now and not after a
+        ten-minute story (a long one can be picked up with "keep going"). True when it cut in."""
+        if isinstance(event, dict) and event.get("type") in ("timer", "alarm") and getattr(self, "speaking", False):
+            self.interrupt()
+            return True
+        return False
 
     def new_turn(self):
         with self.turn_guard:
@@ -1212,6 +1222,11 @@ class Agent:
             return not brain.slow_here()
         except Exception:
             return True
+
+    def _long_talk_paused(self, text):
+        """A long reply was talked over and this picks it up ("keep going"): never "do the last thing again" from the top."""
+        from luma.agent import long_talk
+        return bool(getattr(self, long_talk.KEY, None)) and bool(long_talk.RESUME.match(str(text or "").strip()))
 
     def _lean(self):
         """Fewer trips through the brain: a plain statement isn't thought over first or looked at twice, and a hard question is weighed
@@ -5424,8 +5439,8 @@ class Agent:
                 return {"text": f"Nice, it's in your {handoff['store']} cart. Checkout is all yours." if ok else
                         f"Got it. I can't see the {handoff['store']} cart from here, so give it a quick look before you check out.", "section": "shopping"}
             text = handoff.get("retry") or text
-        elif RETRY.match(text.strip()) and getattr(self, "last_request", None):
-            text = self.last_request  # "try now", "again": do the last thing again
+        elif RETRY.match(text.strip()) and getattr(self, "last_request", None) and not self._long_talk_paused(text):
+            text = self.last_request  # "try now", "again": do the last thing again (not "keep going" after a long one was talked over)
         else:
             self.prev_request, self.last_request = getattr(self, "last_request", None), text.strip()
         event = cancel_event or self.new_turn()
@@ -8652,6 +8667,13 @@ class Agent:
                 from luma.agent import phrases
                 taught = phrases.heard(self, text, cancel_event, task=running_a_task)   # a task they set can run one, never teach one
                 if taught is not None: return taught
+            # Talking for a long while (luma.agent.long_talk; Dec 9): "talk to me for 10 minutes", "a long bedtime story", "keep
+            # going". Told a part at a time, each handed to the voice as it's ready; talking over Luma stops it, and "keep going"
+            # picks it up. After the safety net; never anything the safety readers read; never a task (no voice to hear it).
+            if not running_a_task and not getattr(self, "_in_several", False):
+                from luma.agent import long_talk
+                told = long_talk.heard(self, text, cancel_event)
+                if told is not None: return told
             # Five or ten things in one message (luma.agent.several): each done in turn through this same path, after the
             # safety net has read the whole message. Never anything the safety readers read, and never someone hurting.
             if not running_a_task and not getattr(self, "_in_several", False) and self.HELD_NONE():

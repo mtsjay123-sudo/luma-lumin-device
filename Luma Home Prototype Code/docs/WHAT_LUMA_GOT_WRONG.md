@@ -498,6 +498,11 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - **Phrases they teach** ("when I say movie night, ...", Dec 9): tried through a whole Luma with no brain and with
   stand-in hubs. Never with a real brain, by voice through a microphone, or in a real home.
 
+- **Long replies** (up to an hour, Dec 9): tried with a stand-in brain and a stand-in clock only. Not tried: a real brain
+  telling a ten-minute story, a real voice saying it, or talking over it in a real room. A real brain may write parts
+  shorter or longer than asked, and nothing yet checks a long story's parts hold together beyond telling each one what was
+  just said.
+
 ## 5. Decisions that are the owner's
 
 - **The code stays public for now (decided Dec 9).** `luma-lumin-device` can be read by anyone on GitHub: all of

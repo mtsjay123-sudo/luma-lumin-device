@@ -62,6 +62,8 @@ How each line is marked:
 - Never an error to anyone: a brain that crashes or answers nothing still gets a human line. [built]
 - Five or ten things in one message, broken down, remembered and done, with one numbered reply (Dec 7). [built]
 - Asked in the middle of a story ("ugh today was long, but anyway luma, set a timer"), it hears the ask. [built]
+- Long replies when asked: a story, an explanation or just talking, for 5 minutes, 10, or up to an hour, starting in
+  seconds; talk over it and it stops, "keep going" picks it up (Dec 9). [built; not tried with a real brain or voice]
 - Practice partner: try a joke, rehearse a hard conversation, practise talking with people. Honest about what landed.
   [built]
 - Somewhere to say anything: venting without advice, closing a subject, an ex never named again. [built]

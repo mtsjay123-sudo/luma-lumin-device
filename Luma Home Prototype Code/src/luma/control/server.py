@@ -1489,6 +1489,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         ctx.events.append(event)
                         threading.Thread(target=ctx.phone_app.notify,args=(event,),daemon=True).start()
                         if not agent.muted and not event.get('silent'):
+                            agent.rings_over(event)  # a timer or an alarm cuts in on Luma talking, a long story included
                             from luma.orchestrator import speak
                             speak(event.get('say') or event['text'],agent)  # 'say': a locked Luma says only that something came in
                 except Exception: pass
