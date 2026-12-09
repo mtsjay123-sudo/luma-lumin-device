@@ -15,13 +15,14 @@ from pathlib import Path
 from luma.agent.later_mail import spoken_times
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
+from steady_clock import morning_luma
 
 
-def run(said):
+def run(said, hour=9):
     temp = tempfile.TemporaryDirectory()
     store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
     try:
-        agent = Agent(store=store, use_model=False)
+        agent = morning_luma(store, hour)
         return [str((r := agent.chat(line)).get("text") or r.get("summary") or "") for line in said], [row.get("title") for row in store.all("task", 20)]
     finally:
         store.close()
@@ -48,10 +49,25 @@ class ThroughLuma(unittest.TestCase):
     def test_an_alarm(self):
         for said, want in (("set an alarm for seven thirty", "7:30 AM"), ("wake me up at six", "6 AM"), ("wake me up at five forty five am", "5:45 AM"),
                            ("set an alarm for ten fifteen pm", "10:15 PM"), ("set an alarm for seven thirty tomorrow", "7:30 AM tomorrow")):
-            (reply,), made = run([said])
+            (reply,), made = run([said], hour=21)
             self.assertIn("Alarm set", reply, said)
             self.assertIn(want, reply, said)
             self.assertEqual(made, [], said)
+
+    def test_asked_to_be_woken_they_mean_the_morning_whatever_the_hour(self):
+        # "wake me up at 6:30" said at ten in the morning was set for 6:30 that evening (Dec 9).
+        for hour in (7, 10, 15, 21):
+            for said, want in (("wake me up at six thirty", "6:30 AM"), ("wake me up at 7", "7 AM"), ("get me up at 5:45", "5:45 AM")):
+                (reply,), _ = run([said], hour=hour)
+                self.assertIn(want, reply, (hour, said))
+            (_, reply), _ = run(["wake me up", "at 6:30"], hour=hour)
+            self.assertIn("6:30 AM", reply, hour)
+        (reply,), _ = run(["wake me up at 2"], hour=10)                      # a nap: the 2 that comes first
+        self.assertIn("2 PM", reply)
+        (reply,), _ = run(["set an alarm for 6:30"], hour=10)                # a plain alarm: the 6:30 that comes first
+        self.assertIn("6:30 PM", reply)
+        (reply,), _ = run(["wake me up at 6:30 pm"], hour=10)                # said, it's as said
+        self.assertIn("6:30 PM", reply)
 
     def test_a_reminder_and_what_its_about_is_left_as_said(self):
         for said, want, title in (("remind me at six thirty to call sam", "6:30", "Call Sam"), ("remind me at five to pick up two pizzas", "5 PM", "Pick up two pizzas"),
@@ -69,12 +85,12 @@ class ThroughLuma(unittest.TestCase):
     def test_asked_what_time_the_time_said_out_loud_sets_it(self):
         for answer, want in (("seven", "7 AM"), ("six thirty", "6:30 AM"), ("seven thirty in the morning", "7:30 AM"), ("at eight o clock", "8 AM"),
                              ("half past six", "6:30 AM"), ("quarter to seven", "6:45 AM"), ("ten fifteen pm", "10:15 PM"), ("noon", "12 PM")):
-            (_, reply), _ = run(["set an alarm", answer])
+            (_, reply), _ = run(["set an alarm", answer], hour=21)
             self.assertIn("Alarm set", reply, answer)
             self.assertIn(want, reply, answer)
 
     def test_no_time_in_the_answer_is_asked_once_more_and_then_let_go(self):
-        (_, again, set_), _ = run(["set an alarm", "early", "7"])
+        (_, again, set_), _ = run(["set an alarm", "early", "7"], hour=21)
         self.assertIn("I didn't catch a time", again)
         self.assertIn("Alarm set for 7 AM", set_)
         (_, again, after), made = run(["set an alarm", "early", "whenever"])
@@ -92,7 +108,7 @@ class MoreThatAMicrophoneWrites(unittest.TestCase):
 
     def test_do_not_disturb_until_a_time_said_in_words(self):
         for said, want in (("do not disturb until eight", "until 8 AM"), ("dont disturb me until seven thirty", "until 7:30 AM")):
-            (reply,), _ = run([said])
+            (reply,), _ = run([said], hour=21)
             self.assertIn(want, reply, said)
 
     def test_the_volume_by_a_number_said_in_words(self):

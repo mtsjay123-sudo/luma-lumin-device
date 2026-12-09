@@ -539,6 +539,11 @@ class AtHome:
                 return {"text": str(error), "section": "alarms"}
             days = days_of(m["days"]) if "days" in m.groupdict() else []
             label = (m["label"] if "label" in m.groupdict() else None) or ""
+            # Asked to be woken at an hour from 4 to 11 with no "am" or "pm", they mean the morning. ("wake me up at 6:30"
+            # said at ten in the morning was set for 6:30 that evening, the nearer of the two.) A plain alarm, and a
+            # nap ("wake me up at 2"), still take whichever comes first.
+            if not meridiem and 4 <= hour <= 11 and re.search(r"\b(?:wake me|get me up)\b", low):
+                meridiem = True
             return self.set_alarm(hour, minute, days, label, meridiem)
         m = ALARM_IN.match(low)
         if m:   # "wake me up in 20 minutes" went to the brain, which can only say it will
@@ -562,7 +567,7 @@ class AtHome:
             waking = bool(re.search(r"\bwake me|get me up\b", low))
             day = " tomorrow" if "tomorrow" in (m["day"] or "") else ""
             return {"text": ("What time should I wake you" if waking else "What time should I set it for") + (day + "?" if day else "?"),
-                    "asked": True, "section": "alarms", "unfinished": {"prefix": "set an alarm for ", "suffix": day, "clean": "time"}}
+                    "asked": True, "section": "alarms", "unfinished": {"prefix": "wake me up at " if waking else "set an alarm for ", "suffix": day, "clean": "time"}}
         if ALARM_LIST.match(low): return self.list_alarms()
         m = ALARM_OFF.match(low)
         if m: return self.cancel_alarms(m)

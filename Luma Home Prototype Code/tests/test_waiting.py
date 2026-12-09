@@ -23,13 +23,14 @@ from pathlib import Path
 import waiting_lines as lines
 from luma.agent.runtime import CRISIS, Agent
 from luma.memory.store import Store
+from steady_clock import morning_luma
 
 
-def run(said):
+def run(said, hour=9):
     temp = tempfile.TemporaryDirectory()
     store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
     try:
-        agent = Agent(store=store, use_model=False)
+        agent = morning_luma(store, hour)
         out = [str((r := agent.chat(line)).get("text") or r.get("summary") or "") for line in said]
         return out, [row.get("title") for row in store.all("task", 20)]
     finally:

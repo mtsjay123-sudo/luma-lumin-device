@@ -117,8 +117,6 @@ Five parts:
 
 ### Doing what they ask
 
-- **"wake me up at 6:30" said at ten in the morning** is set for 6:30 that evening, and said back that way. Left for the
-  owner.
 - **An email asked for:** 7 of 10 on the set measured once. "tell alex …" with no "saying", and an ask with no person
   or nothing to say, aren't read by the new reader.
 - **Two reminders in one breath:** 6 of 8 made two on the honest set.
@@ -191,10 +189,6 @@ Five parts:
 
 ### Tests
 
-- **Some tests depend on the hour they're run (found Dec 8, not fixed).** Run after about 21:00 UTC, six to nine tests
-  about alarms and reminders written that day fail (`tests/test_spoken_times.py`, `test_waiting.py`,
-  `test_when_asked.py`): "wake me up" at half past six comes back as 6:30 PM tonight where the test expects the
-  morning, and the like. They fail the same way on the code from before that evening's changes, and pass by day.
 - **The Higgsfield connector has only met a stand-in.** Nobody has signed in to a real Higgsfield account through Luma.
 
 - In the cloud the suite has 12 failures, all only the environment (no audio hardware, no model files). The two
@@ -419,6 +413,15 @@ Each of these went out, or would have, before it was found. Each now has a test.
 
 ---
 
+- **"Wake me up at 6:30" meant that evening, and nine tests failed after dark (fixed Dec 9).** Said at ten in the
+  morning, "wake me up at 6:30" was set for 6:30 PM and said back that way; and six to nine tests written on Dec 8
+  (`tests/test_spoken_times.py`, `test_waiting.py`, `test_when_asked.py`) read today's clock, so they failed when run
+  after about 21:00 UTC. Asked to be woken at an hour from 4 to 11 with no AM or PM said, it's the morning
+  (`_alarm_cmd` in `athome.py`); "wake me up at 2" is still the next 2, "set an alarm for 6:30" the next 6:30, and
+  "6:30 pm" the evening. The tests are given a clock that reads a set hour (`tests/steady_clock.py`), and one new test
+  asks at 7, 10, 15 and 21 (`test_asked_to_be_woken_they_mean_the_morning_whatever_the_hour`). 154 pass across the
+  alarm, timer, reminder and speaker suites.
+
 ## 3. What it can't do: not built
 
 ### Memory
@@ -497,7 +500,9 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - Whether updates come on by themselves.
 - Whether CC0 and CC BY 4.0 sound may be learned from (the wake word).
 - What "true affection like a real person" changes in Luma's lines about love.
-- "wake me up at 6:30" said in the morning; which pronoun Luma goes by.
+- Which pronoun Luma goes by.
+- "wake me up at 6:30" is the morning now (Dec 9; it had been left for the owner). "set an alarm for 6:30" is still the
+  next 6:30. If the owner wants it the old way, it's one line in `_alarm_cmd`.
 - The Jetson inside Luma Home is reported up from $249 to $399, which puts its parts above its $549 price until checked.
 - The memory kit's price and license.
 - For the therapists: the two-question safety replies, the false 988, Luma's own glad line, and the gentle note for a

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
+from steady_clock import morning_luma
 
 
 class AskedWhen(unittest.TestCase):
@@ -19,7 +20,7 @@ class AskedWhen(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.store = Store(Path(self.temp.name) / "s.db", Path(self.temp.name) / "k")
         self.addCleanup(self.store.close)
-        self.agent = Agent(store=self.store, use_model=False)
+        self.agent = morning_luma(self.store)
 
     def say(self, *lines):
         out = [self.agent.chat(line) for line in lines]
