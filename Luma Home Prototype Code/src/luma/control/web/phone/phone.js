@@ -619,6 +619,37 @@
     try { page = (await api("/api/yes")).yes; } catch (e) { wrap.append(el("p", "hint", e.message)); return; }
     const send = async (body, done) => { try { await api("/api/yes", body); toast(done); openYes(); refresh(); } catch (e) { toast(e.message); } };
     wrap.append(el("p", "hint", "Your sign-ins, sealed on this Luma and typed only on their own site, and what Luma does without asking you first."));
+    // The two passwords that open Luma's typing for five hours (the owner, Dec 8). Typed here, never said out loud, and
+    // neither is ever sent back.
+    const keys = page.keys || {}, openTill = (keys.open_until || 0) * 1000, hours = keys.hours || 5;
+    const pass = (label) => {
+      const l = el("label", null, label), i = el("input");
+      i.type = "password"; i.maxLength = 200; i.autocomplete = "new-password"; i.autocapitalize = "off"; i.spellcheck = false;
+      l.append(i); wrap.append(l); return i;
+    };
+    const press = (words, cls, then) => { const b = el("button", "pill " + cls, words); b.type = "button"; b.addEventListener("click", then); return b; };
+    wrap.append(el("h4", null, "Your two passwords"));
+    if (!keys.set) {
+      wrap.append(el("p", "hint", `Choose two. Typing both here opens your sign-ins for ${hours} hours: in that time, say “log me in to my bank” and Luma types it. Then they lock again by themselves.`));
+      const a = pass("First password"), b = pass("Second password"), row = el("div", "actions");
+      row.append(press("Set them", "primary", () => send({ action: "keys", first: a.value, second: b.value }, "Set. Type both to open your sign-ins.")));
+      wrap.append(row);
+    } else if (openTill > Date.now()) {
+      const row = el("div", "actions");
+      wrap.append(el("p", "hint", `Open until ${new Date(openTill).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Ask Luma to sign you in and it types.`));
+      row.append(press("Lock now", "", () => send({ action: "lock" }, "Locked.")));
+      wrap.append(row);
+    } else {
+      wrap.append(el("p", "hint", `Locked. Type both to open your sign-ins for ${hours} hours.`));
+      const a = pass("First password"), b = pass("Second password"), row = el("div", "actions");
+      row.append(press(`Unlock for ${hours} hours`, "primary", () => send({ action: "unlock", first: a.value, second: b.value }, `Open for ${hours} hours.`)),
+        press("Forgot them", "danger", () => {
+          row.replaceChildren(press("Keep them", "", () => openYes()),
+            press("Forget them and every sign-in", "danger", () => send({ action: "reset_keys", sure: "forget every sign-in" }, "Forgotten. Choose two new ones.")));
+        }));
+      wrap.append(row);
+    }
+    wrap.append(el("h4", null, "Without asking"));
     const list = el("ul", "yes-list");
     for (const y of page.standing) {
       const li = el("li"), text = el("span");
@@ -652,12 +683,12 @@
       b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")));
       wrap.append(b); return b;
     };
-    const always = tick("Sign me in whenever I ask"), acts = tick("Do what I ask on this site without checking");
-    wrap.append(el("p", "hint", "Even ticked, Luma checks with you before deleting an account, changing a password, moving money or placing an order."));
+    const always = keys.set ? null : tick("Sign me in whenever I ask"), acts = tick("Do what I ask on this site without checking");
+    wrap.append(el("p", "hint", "Even ticked, Luma checks with you before deleting an account or changing a password, and anything that pays takes your yes and then Confirm here."));
     const actions = el("div", "actions"), add = el("button", "pill primary", "Keep it at home");
     add.type = "button";
     add.addEventListener("click", () => send({ action: "signin", site: site.value.trim(), label: name.value.trim(), user: user.value.trim(), secret: secret.value,
-      standing: always.getAttribute("aria-pressed") === "true", acts: acts.getAttribute("aria-pressed") === "true" },
+      standing: !!always && always.getAttribute("aria-pressed") === "true", acts: acts.getAttribute("aria-pressed") === "true" },
       "Kept, sealed at home. Luma types it only on that site."));
     actions.append(add); wrap.append(actions);
   }

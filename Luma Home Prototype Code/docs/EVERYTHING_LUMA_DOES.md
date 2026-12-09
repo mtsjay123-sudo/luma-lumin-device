@@ -115,6 +115,13 @@ How each line is marked:
 - The passwords page: a sign-in saved once, typed only on its own site, after the owner's yes. [built; since Dec 8
   typed by Luma's real browser on a stand-in bank, where before that day it could never have been typed at all; not
   tried on a real site]
+- Two passwords open Luma's typing for five hours (the owner, Dec 8): chosen and typed in the app, never out loud.
+  Open, "log me in to my bank" is typed on their ask with no Confirm on the phone; shut (after five hours, on "lock
+  my passwords", or when Luma restarts), nothing is typed. [built; in the real browser on a stand-in bank; not tried
+  on a real site]
+- Pairing a phone on the home's Wi-Fi from the computer app (Settings, Passwords and phone, Pair your phone): the
+  phone that confirms a payment, a door or a sign-in. With none paired Luma says how. [built; tried over real HTTPS on
+  one machine; not tried with a real phone]
 - Asked plainly, done by code with no brain needed (Dec 8): "open instagram", "scroll down", "log me in to my bank",
   "post good morning everyone on instagram" (the Post button waits for their yes), "go to my apple messages". [built,
   tried in the real browser on stand-in sites; not tried on the real ones]

@@ -210,7 +210,7 @@ def _yes(agent):
         if agent.mode == "kids":
             return None
         seen = yeses.view(agent)
-        return {"waiting": seen["waiting"], "standing": len(seen["standing"]), "signins": len(seen["signins"])}
+        return {"waiting": seen["waiting"], "standing": len(seen["standing"]), "signins": len(seen["signins"]), "keys": seen["keys"], "phone": seen["phone"]}
     except Exception:
         return None
 

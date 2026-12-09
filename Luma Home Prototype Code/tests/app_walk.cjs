@@ -209,6 +209,22 @@ async function skipFirstRun(p) {
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
       } else add(where, "no Vault row on the phone", "");
+      // Passwords: the sheet leads with the two passwords that open Luma's typing. Nothing is chosen from here.
+      const pass = await p.$("#yes");
+      if (pass && await pass.isVisible()) {
+        await pass.click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "#yes")); await p.waitForTimeout(500);
+        const words = await p.evaluate(() => document.getElementById("sheet-body").innerText);
+        if (!/Your two passwords/.test(words) || !/5 hours/.test(words) || !/Set them/.test(words) || !/Sign-ins Luma can type for you/.test(words))
+          add(where, "the Passwords sheet doesn't offer the two passwords or the sign-ins", words.slice(0, 200));
+        // Nothing in the sheet runs off its right edge (a long button used to push every row past it, and the page
+        // itself was no wider, so the check on the page's width saw nothing).
+        const off = await p.evaluate(() => { const b = document.getElementById("sheet-body"), r = b.getBoundingClientRect();
+          return [...b.querySelectorAll("p, label, input, button, li, h4")].filter((e) => e.getBoundingClientRect().right > r.right + 1).map((e) => (e.innerText || e.placeholder || e.tagName).trim().slice(0, 30)).slice(0, 3); });
+        if (off.length) add(where, "runs off the edge of the Passwords sheet", off.join(" | "));
+        await layout(p, `${where} passwords`, true);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(250);
+      } else add(where, "no Passwords row on the phone", "");
       await p.evaluate(() => { document.getElementById("fold").open = false; window.scrollTo(0, 0); }); await p.waitForTimeout(250);
       // Day one already knows you: opened from a link that carries what they answered when they ordered. The card
       // shows Luma's question and their own words; "no" throws them away, so the next screen is as it was.
@@ -300,6 +316,18 @@ async function skipFirstRun(p) {
         await layout(p, `${where} vault`, false);
         const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
       } else add(where, "no Vault row in Settings", "");
+      // Passwords and phone: the row in Settings and its sheet, as Luma comes (no two passwords chosen, no sign-in kept,
+      // no phone paired). Nothing is chosen or paired from here.
+      const passRow = p.locator("#settings .row", { hasText: "Passwords and phone" });
+      if (await passRow.count()) {
+        await passRow.first().scrollIntoViewIfNeeded().catch(() => {});
+        await passRow.first().locator("button").click({ timeout: 3000 }).catch(() => add(where, "couldn't press", "Passwords and phone")); await p.waitForTimeout(600);
+        const text = await p.evaluate(() => document.getElementById("sheet-body")?.innerText || "");
+        if (!/Choose two passwords/.test(text) || !/5 hours/.test(text) || !/Sign-ins Luma holds/.test(text) || !/Pair your phone/.test(text) || !/can't pay for anything/.test(text))
+          add(where, "the Passwords sheet doesn't offer the two passwords, the sign-ins or a way to pair a phone", text.slice(0, 200));
+        await layout(p, `${where} passwords`, false);
+        const c = await p.$("#sheet-close"); if (c && await c.isVisible()) await c.click({ timeout: 3000 }).catch(() => {});
+      } else add(where, "no Passwords and phone row in Settings", "");
       await ctx.close();
     }
   }

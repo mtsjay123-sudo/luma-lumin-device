@@ -22,6 +22,8 @@ What never changes:
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 import secrets
 
@@ -377,6 +379,9 @@ def forget_all(agent):
         agent.store.delete("signin", row["id"])
     if agent.store.setting(KEY) is not None:
         agent.store.set_setting(KEY, None)
+    if agent.store.setting(KEYS) is not None:
+        agent.store.set_setting(KEYS, None)
+    agent._keys_open_until = 0
     agent._yes_waiting = []
 
 
@@ -413,6 +418,139 @@ def _asked_for(agent, entry):
     return bool(LOGIN_ASK.search(said)) and any(re.search(rf"(?<![a-z0-9]){re.escape(n)}(?![a-z0-9])", said) for n in _names(agent, entry))
 
 
+# -- the two passwords that open Luma's typing ------------------------------------------------------------------------
+# The owner, Dec 8: "It should just need permission and begin typing. Permission to type password needs mandatory
+# approval by typing in 2 passwords; this resets every 5 hours so it doesn't stay on."
+#
+# The owner chooses two passwords in the app. Typed there, both, in order, they open Luma's saved sign-ins for five
+# hours: in that time a sign-in they ask for is typed at once, with no Confirm on the phone. Once the two are chosen
+# they're the only way: shut, nothing is typed, whatever is ticked. They shut again after five hours (from the unlock,
+# not from the last use), on "lock my passwords", with a tap, and when Luma restarts (open is never written down).
+# They're never taken from what's said out loud: anyone in the room, or a TV, could say them. Only a salted, stretched
+# hash of each is kept, as letters (the store refuses long runs of digits). Five wrong tries and it waits, a minute
+# first, doubling to a quarter of an hour. Forgotten, they go together with every sign-in (reset_keys): there's no
+# other way back in. A payment is none of this: it keeps its own two verifications.
+KEYS = "yes_keys"
+OPEN_FOR = 5 * 3600
+KEY_ROUNDS = 200_000
+KEY_TRIES, KEY_WAIT, KEY_LONGEST = 5, 60, 900
+_LETTERS = "abcdefghijklmnop"
+LOCKED = ("Your passwords are locked. Open Passwords in the Luma app and type your two passwords: that opens them for five hours. "
+          "Then ask me again.")
+WHERE_TO_OPEN = "That's done in the Luma app, never out loud: open Passwords and type your two passwords. They stay open for five hours."
+NONE_CHOSEN = "There's nothing to lock yet. Choose your two passwords under Passwords in the Luma app."
+LOCKED_NOW = "Locked. I won't type a password until you open them again in the app."
+LOCK_ASK = re.compile(LEAD + r"(?:please\s+)?lock (?:up )?(?:my|the|your|all my) (?:passwords?|sign-?ins?|log-?ins?)(?:\s+(?:now|up|again|please|back up))*\W*$", re.I)
+UNLOCK_ASK = re.compile(LEAD + r"(?:please\s+)?(?:unlock|open(?: up)?) (?:my|the|your) (?:passwords?|sign-?ins?|log-?ins?)\b", re.I)
+
+
+def _letters(raw):
+    return "".join(_LETTERS[b >> 4] + _LETTERS[b & 15] for b in raw)
+
+
+def _key_hash(word, salt):
+    return _letters(hashlib.pbkdf2_hmac("sha256", word.encode(), salt.encode(), KEY_ROUNDS))
+
+
+def _typed(word):
+    return word.strip() if isinstance(word, str) else None
+
+
+def keys_set(agent):
+    kept = agent.store.setting(KEYS) or {}
+    return bool(kept.get("first") and kept.get("second"))
+
+
+def _right(agent, first, second):
+    kept = agent.store.setting(KEYS) or {}
+    first, second = _typed(first), _typed(second)
+    if not (kept.get("first") and first and second):
+        return False
+    one = hmac.compare_digest(_key_hash(first, kept["salt"] + "a"), kept["first"])      # both are always worked out: a wrong first
+    two = hmac.compare_digest(_key_hash(second, kept["salt"] + "b"), kept["second"])    # takes as long as a wrong second
+    return one and two
+
+
+def _tried(agent, right):
+    """Counts a try. Raises Refused while it's waiting, and on the try that starts a wait."""
+    kept = dict(agent.store.setting(KEYS) or {})
+    tries = dict(kept.get("tries") or {"count": 0, "wait": KEY_WAIT, "until": 0})
+    now = agent.clock()
+    if tries["until"] > now:
+        left = tries["until"] - now
+        raise Refused(f"Too many wrong tries. Try again in {'a minute' if left <= 90 else str(round(left / 60)) + ' minutes'}.")
+    if right:
+        tries = {"count": 0, "wait": KEY_WAIT, "until": 0}
+    else:
+        tries["count"] += 1
+        if tries["count"] >= KEY_TRIES:
+            tries.update(count=0, until=now + tries["wait"], wait=min(tries["wait"] * 2, KEY_LONGEST))
+    kept["tries"] = tries
+    agent.store.set_setting(KEYS, kept)
+    if not right:
+        raise Refused("Those aren't the two. Nothing is open.")
+
+
+def set_keys(agent, first, second, old=None):
+    """From the apps only: the owner chooses the two. Changing them takes the two there are."""
+    if agent.mode == "kids":
+        raise Refused("That's for grown-ups. Switch to adult mode at home.")
+    first, second = _typed(first), _typed(second)
+    if not first or not second or not 4 <= len(first) <= 200 or not 4 <= len(second) <= 200:
+        raise Refused("Choose two passwords, each at least four characters.")
+    if first.casefold() == second.casefold():
+        raise Refused("The two have to be different from each other.")
+    if keys_set(agent):
+        if not old or len(old) != 2:
+            raise Refused("Type the two you have now to change them.")
+        _tried(agent, _right(agent, old[0], old[1]))
+    salt = _letters(secrets.token_bytes(16))
+    agent.store.set_setting(KEYS, {"salt": salt, "first": _key_hash(first, salt + "a"), "second": _key_hash(second, salt + "b"), "set": agent.clock()})
+    agent._keys_open_until = 0
+    agent._audit("chose the two passwords that open sign-ins", "yes.keys", {}, "own")
+    return view(agent)
+
+
+def unlock(agent, first, second):
+    """From the apps only: both, in order. Opens the saved sign-ins for five hours."""
+    if agent.mode == "kids":
+        raise Refused("That's for grown-ups. Switch to adult mode at home.")
+    if not keys_set(agent):
+        raise Refused("Choose your two passwords first.")
+    _tried(agent, _right(agent, first, second))
+    agent._keys_open_until = agent.clock() + OPEN_FOR
+    agent._audit("sign-ins opened for five hours", "yes.unlock", {}, "own")
+    return view(agent)
+
+
+def lock(agent):
+    agent._keys_open_until = 0
+    agent._yes_waiting = [w for w in (getattr(agent, "_yes_waiting", None) or []) if w["kind"] not in ("signin", "standing_signin")]
+    return view(agent)
+
+
+def unlocked(agent):
+    return keys_set(agent) and agent.mode != "kids" and float(getattr(agent, "_keys_open_until", 0) or 0) > agent.clock()
+
+
+def shut(agent):
+    """The sentence Luma says when the two passwords are chosen and not open now; None when it may type."""
+    return LOCKED if keys_set(agent) and not unlocked(agent) else None
+
+
+def reset_keys(agent):
+    """Forgotten: the two go, and every sign-in with them. There's no other way back in."""
+    for row in agent.store.all("signin", 10 ** 6):
+        agent.store.delete("signin", row["id"])
+    state = _state(agent)
+    state["standing"] = [y for y in state["standing"] if y["kind"] != "signin"]
+    agent.store.set_setting(KEY, state)
+    agent.store.set_setting(KEYS, None)
+    lock(agent)
+    agent._audit("the two passwords and every sign-in forgotten", "yes.keys", {}, "own")
+    return view(agent)
+
+
 # -- the standing yes -------------------------------------------------------------------------------------------------
 def _give(agent, kind, who, how="said", words=""):
     state = _state(agent)
@@ -423,6 +561,9 @@ def _give(agent, kind, who, how="said", words=""):
             return {"text": str(several), "section": "yes", "handy": True}
         if not entry:
             return {"text": f"I don't have a sign-in for {_your(who)} yet. Add it under Sign-ins in the app, and say that again.", "section": "yes", "handy": True}
+        if keys_set(agent):   # the two passwords are the yes: nothing stands on its own beside them
+            return {"text": "While your passwords are open I sign you in whenever you ask. Open them in the app with your two passwords; "
+                            "they stay open for five hours.", "section": "yes", "handy": True}
         waiting = _wait(agent, {"kind": "standing_signin", "site": entry["host"], "row": entry["id"], "user": entry.get("user") or "", "who": who, "step": "phone", "words": words})
         return {"text": f"Okay: I'll sign you in to {entry['host']} whenever you ask. Tap Confirm on your phone and it's set.", "section": "yes",
                 "waiting": waiting["id"], "handy": True}
@@ -531,6 +672,16 @@ def signin_asked(agent, ref, item):
     standing = next((y for y in _state(agent)["standing"] if y["kind"] == "signin" and y.get("site") == entry["host"]), None)
     theirs = _asked_for(agent, entry)      # this turn, in their own words, naming this site
     submit = bool(getattr(agent, "_signin_submits", False)) and bool(theirs)   # only when they asked Luma itself to sign them in (luma.agent.hands)
+    if keys_set(agent):                    # the two passwords are chosen: open, their ask is enough; shut, nothing is typed
+        if not unlocked(agent):
+            raise Refused(LOCKED)
+        if theirs:
+            return _type(agent, {"site": entry["host"], "ref": int(ref), "label": item.get("label", ""), "submit": submit}, entry,
+                         "your two passwords, typed in the app")
+        waiting = _wait(agent, {"kind": "signin", "site": entry["host"], "row": entry["id"], "user": entry.get("user") or "", "ref": int(ref),
+                                "label": item.get("label", "")[:200], "step": "voice", "submit": False, "open": True,
+                                "turn": getattr(agent, "_turn_no", 0)})
+        return {"state": "pending", "waiting": waiting["id"], "text": f"Want me to type your password for {entry['host']}?", "asked": True, "section": "yes"}
     if standing and theirs:
         return _type(agent, {"site": entry["host"], "ref": int(ref), "label": item.get("label", ""), "submit": submit}, entry, "a standing yes")
     waiting = _wait(agent, {"kind": "signin", "site": entry["host"], "row": entry["id"], "user": entry.get("user") or "", "ref": int(ref),
@@ -575,6 +726,24 @@ def _type(agent, waiting, entry, by):
 # sends one message saying it's still waiting (NUDGE_AFTER); a text can remind, never confirm. Never in kids mode.
 PAY_NEEDS_PHONE = "That's your yes. One more step: tap Confirm on your phone and I'll {do}. Nothing's been paid yet."
 NUDGE_AFTER = 60
+# A payment's second verification comes from a phone paired on the home's own Wi-Fi (luma.control.pairing): the phone
+# that scanned the code on the owner's computer. Until one is paired nothing can be paid, and Luma says how to pair one
+# (the owner, Dec 8: "add a phone pairing feature so things can be paid"; until then it said "tap Confirm on your
+# phone" to someone with no phone paired, and the new computer app had no button that paired one this way).
+HOW_TO_PAIR = ("In Luma on your computer, open Settings, then Passwords and phone, and press Pair your phone. Scan the code with your phone's "
+               "camera. Your phone has to be on the same Wi-Fi.")
+NO_PHONE_YET = "No phone is paired with me yet. " + HOW_TO_PAIR + " The Confirm will be waiting there for five minutes."
+PAIR_ASK = re.compile(LEAD + r"(?:(?:how (?:do|can) i|can you|can i|help me|i (?:want|need) to|let'?s)\s+)?(?:pair|link)\s+(?:my|a|the|this)\s+(?:i?phone|cell(?:phone)?|mobile)"
+                      r"(?:\s+(?:with|to)\s+(?:you|luma))?(?:\s+(?:please|now))?\W*$", re.I)
+
+
+def phone_paired(agent):
+    """A phone is paired with this Luma on the home's Wi-Fi: the one that can give a second verification."""
+    try:
+        from luma.control.pairing import PairingManager
+        return any(d.get("active") for d in PairingManager(agent.store).list_devices())
+    except Exception:
+        return False
 
 
 APP_PAYS = re.compile(r"(?:^|_)(?:purchase|buy|pay|payment|payments|payout|checkout|order|transfer|subscribe|renew|refund|charge|capture|donate|"
@@ -614,8 +783,9 @@ def wait_payment(agent, row, token):
     waiting = _wait(agent, {"kind": "payment", "site": site, "what": what, "do": do, "action": row["id"], "token": token, "user": "", "step": "phone"})
     waiting["expires"] = min(waiting["expires"], row["expires"])
     agent._audit("first yes to a payment; waiting for the phone", row["tool"], {"what": what, "site": site}, "act", action=row["id"])
-    return {"state": "awaiting_phone", "action": row["id"], "waiting": waiting["id"], "section": "yes", "handy": True,
-            "text": PAY_NEEDS_PHONE.format(do=do)}
+    paired = phone_paired(agent)
+    return {"state": "awaiting_phone", "action": row["id"], "waiting": waiting["id"], "section": "yes", "handy": True, "phone_paired": paired,
+            "text": PAY_NEEDS_PHONE.format(do=do) + ("" if paired else " " + NO_PHONE_YET)}
 
 
 def nudge(agent):
@@ -662,6 +832,8 @@ def confirm(agent, id, by="phone"):
             raise Refused("Change this on your Luma, in adult mode.")
         done = agent.athome.run_confirmed(waiting["service"], waiting["ids"], waiting["names"])
         return {"state": "failed" if done.get("failed") else "succeeded", "section": "home", "text": done["text"]}
+    if shut(agent):
+        raise Refused(LOCKED)
     entry = agent.store.get("signin", str(waiting.get("row") or ""))     # the very one the card showed, never "the first for that site"
     if not entry or entry.get("host") != waiting["site"]:
         raise Refused("That sign-in is gone, so there's nothing to type.")
@@ -695,9 +867,33 @@ def heard(agent, text):
     if agent.mode == "kids":
         return None
     from luma.agent import texting
+    said = " ".join(str(text or "").split())
+    if LOCK_ASK.match(said):
+        if not keys_set(agent):
+            return {"text": NONE_CHOSEN, "section": "yes", "handy": True}
+        lock(agent)
+        return {"text": LOCKED_NOW, "section": "yes", "handy": True}
+    if PAIR_ASK.match(said):
+        return {"text": ("A phone is already paired with me. To pair another: " if phone_paired(agent) else "") + HOW_TO_PAIR, "section": "yes", "handy": True}
+    if UNLOCK_ASK.match(said):             # never opened by what's said: anyone in the room could say it
+        return {"text": WHERE_TO_OPEN if keys_set(agent) else NONE_CHOSEN.replace("There's nothing to lock yet. ", ""), "section": "yes", "handy": True}
     voice = next((w for w in _waiting(agent) if w["step"] == "voice"), None)
+    if voice and voice.get("open") and getattr(agent, "_turn_no", 0) > voice.get("turn", 0) + 1:
+        _waiting(agent).remove(voice)      # their yes answers the question only as the very next thing they say
+        voice = None
     if voice:
         intent = texting.confirm_intent(text)
+        if intent == "confirm" and voice.get("open"):      # their passwords are open: the yes is the whole of it
+            _waiting(agent).remove(voice)
+            entry = agent.store.get("signin", str(voice.get("row") or ""))
+            try:
+                if not unlocked(agent):
+                    raise Refused(LOCKED)
+                if not entry or entry.get("host") != voice["site"]:
+                    raise Refused("That sign-in is gone, so there's nothing to type.")
+                return {**_type(agent, voice, entry, "your two passwords, and a yes said out loud"), "handy": True}
+            except Refused as refused:
+                return {"text": str(refused), "section": "yes", "handy": True}
         if intent == "confirm":
             voice["step"], voice["expires"] = "phone", agent.clock() + WAIT
             return {"text": NEEDS_PHONE, "section": "yes", "waiting": voice["id"], "handy": True}
@@ -722,6 +918,8 @@ def view(agent):
     return {"standing": [{"id": y["id"], "kind": y["kind"], "who": y.get("who") or y.get("site") or "", "site": y.get("site"), "words": y.get("words") or "",
                           "how": y.get("how") or "said", "at": y.get("at")} for y in state["standing"]],
             "signins": signins(agent),
+            "phone": phone_paired(agent),
+            "keys": {"set": keys_set(agent), "open_until": float(getattr(agent, "_keys_open_until", 0) or 0) if unlocked(agent) else 0, "hours": OPEN_FOR // 3600},
             "waiting": [{"id": w["id"], "kind": w["kind"], "site": w["site"], "user": w.get("user") or "", "step": w["step"], "expires": w["expires"],
                          **({"opens": "unlock" if str(w.get("service", "")).startswith("lock/") else "open"} if w["kind"] == "house" else {}),
                          **({"what": w["what"]} if w["kind"] == "payment" else {})}

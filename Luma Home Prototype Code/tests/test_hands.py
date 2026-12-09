@@ -170,6 +170,29 @@ class InItsRealBrowser(unittest.TestCase):
         self.assertEqual(self.sites.signed_in, {sites.USER})
         self.assertNotIn(sites.PASSWORD, self.everything_said_and_kept())
 
+    def test_their_two_passwords_open_it_for_five_hours_and_then_their_ask_is_enough(self):
+        # The owner, Dec 8: "It should just need permission and begin typing ... typing in 2 passwords; this resets
+        # every 5 hours." Shut, nothing is opened or typed; open, the ask alone signs them in, with no phone.
+        yeses.save_signin(self.agent, "lumabank.example", sites.USER, sites.PASSWORD, "my bank")
+        yeses.set_keys(self.agent, "harbor lights", "seven green kettles")
+        shut = self.agent.chat("log me in to my bank")
+        self.assertEqual(shut["text"], yeses.LOCKED)
+        self.assertEqual(self.sites.signed_in, set())
+        with self.assertRaises(yeses.Refused):
+            yeses.unlock(self.agent, "seven green kettles", "harbor lights")              # the wrong way round
+        yeses.unlock(self.agent, "harbor lights", "seven green kettles")
+        done = self.agent.chat("log me in to my bank")
+        self.assertEqual(done["text"], "You're signed in to lumabank.example.")
+        self.assertEqual(self.sites.signed_in, {sites.USER}, "the bank itself says so")
+        self.assertEqual(yeses.view(self.agent)["waiting"], [], "nothing was left for a phone")
+        said = self.everything_said_and_kept()
+        for secret in (sites.PASSWORD, "harbor lights", "seven green kettles"):
+            self.assertNotIn(secret, said)
+        clock = self.agent.clock
+        self.agent.clock = lambda: clock() + 5 * 3600 + 1
+        self.addCleanup(setattr, self.agent, "clock", clock)
+        self.assertEqual(self.agent.chat("log me in to my bank")["text"], yeses.LOCKED)
+
     def test_a_wrong_password_is_said_plainly(self):
         yeses.save_signin(self.agent, "lumabank.example", sites.USER, "not-the-password-9", "my bank", standing=True)
         done = self.agent.chat("log me in to my bank")

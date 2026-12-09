@@ -595,7 +595,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             if path=='/api/yes':
                 # What Luma may do without asking, the sign-ins it holds (never a password), and what's waiting for a confirm.
                 from luma.agent import yeses
-                return self.send({'yes':yeses.view(agent) if agent.mode!='kids' else {'standing':[],'signins':[],'waiting':[]}})
+                return self.send({'yes':yeses.view(agent) if agent.mode!='kids' else {'standing':[],'signins':[],'waiting':[],'phone':False,'keys':{'set':False,'open_until':0,'hours':5}}})
             if path=='/api/wifi':
                 # Which Wi-Fi the device is on, and (asked for) the networks around it, to switch from the phone or computer.
                 if agent.mode=='kids': return self.send({'error':'Switch to adult mode to change Wi-Fi.'},403)
@@ -1027,6 +1027,14 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             elif act=='signin': yeses.save_signin(agent,data.get('site'),data.get('user') or '',data.get('secret'),data.get('label'),standing=data.get('standing') is True,acts=data.get('acts') is True); result={'yes':yeses.view(agent)}
                             elif act=='allow_site': result={'yes':yeses.allow_site(agent,data.get('site'),data.get('label'))}
                             elif act=='forget_signin': result={'yes':yeses.forget_signin(agent,str(data.get('id','')))}
+                            # The two passwords that open Luma's typing for five hours: chosen and typed here, never out loud,
+                            # and neither is ever sent back.
+                            elif act=='keys': result={'yes':yeses.set_keys(agent,data.get('first'),data.get('second'),old=(data.get('old_first'),data.get('old_second')) if data.get('old_first') is not None else None)}
+                            elif act=='unlock': result={'yes':yeses.unlock(agent,data.get('first'),data.get('second'))}
+                            elif act=='lock': result={'yes':yeses.lock(agent)}
+                            elif act=='reset_keys':
+                                if data.get('sure')!='forget every sign-in': raise yeses.Refused('Say you are sure: this forgets every sign-in too.')
+                                result={'yes':yeses.reset_keys(agent)}
                             else: raise ValueError('Choose what to change.')
                         except yeses.Refused as refused: return self.send({'error':str(refused)},400)
                     elif path=='/api/homes':

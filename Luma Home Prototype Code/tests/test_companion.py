@@ -67,6 +67,70 @@ class CompanionTests(unittest.TestCase):
         with self.request('/api/state') as r:
             state=json.load(r);self.assertEqual(state['contacts'],[]);self.assertEqual(state['events'],[])
 
+    def test_a_payment_waits_for_a_paired_phone_and_luma_says_how_to_pair_one(self):
+        # The owner, Dec 8: "add a phone pairing feature so things can be paid". With no phone paired Luma said "tap
+        # Confirm on your phone" all the same. Now it says how to pair one, and the Confirm is there once it's paired.
+        from luma.agent import yeses
+        pressed=[]
+        class Browser:
+            def describe(self,ref): return {'tag':'button','type':'submit','label':'Pay $40.00 now'}
+            def read(self): return {'title':'Your bill','url':'https://www.cityutilities.example/bill','elements':[]}
+            def click(self,ref,expected_label=None): pressed.append(int(ref)); return self.read()
+        self.agent._browser=Browser();self.agent.enable('browser',True)
+        self.store.set_setting('browser_url','https://www.cityutilities.example/bill')
+        self.assertFalse(yeses.phone_paired(self.agent))
+        asked=self.agent.propose('browser.click',{'ref':7})
+        first=self.agent.confirm(asked['action'],self.agent.approval_tokens[asked['action']][0])
+        self.assertEqual(first['state'],'awaiting_phone')
+        self.assertIn('No phone is paired with me yet',first['text']);self.assertIn('Pair your phone',first['text'])
+        self.assertEqual(pressed,[],'their yes alone pays nothing')
+        self.pair()
+        self.assertTrue(yeses.phone_paired(self.agent))
+        with self.request('/api/today') as r:card=json.load(r)['device']['yes']
+        self.assertTrue(card['phone']);self.assertEqual(card['waiting'][0]['kind'],'payment')
+        with self.request('/api/yes',{'action':'confirm','id':card['waiting'][0]['id']}) as r:self.assertEqual(r.status,200)
+        self.assertEqual(pressed,[7],'pressed once, on the paired phone\'s Confirm')
+        with self.assertRaises(urllib.error.HTTPError) as again:self.request('/api/yes',{'action':'confirm','id':card['waiting'][0]['id']})   # used once
+        self.assertEqual(again.exception.code,400);self.assertEqual(pressed,[7])
+        asked=self.agent.propose('browser.click',{'ref':7})                                   # with a phone paired, the plain words
+        second=self.agent.confirm(asked['action'],self.agent.approval_tokens[asked['action']][0])
+        self.assertNotIn('No phone is paired',second['text']);self.assertIn('tap Confirm on your phone',second['text'])
+
+    def test_the_two_passwords_are_typed_on_the_phone_open_five_hours_and_are_never_sent_back(self):
+        from luma.agent import yeses
+        typed=[]
+        class Browser:
+            def describe(self,ref): return {'type':'password','label':'Password'}
+            def read(self): return {'title':'Sign in','url':'https://www.chase.com/login'}
+            def type(self,ref,text,submit=False,expected_label=None): typed.append(text); return self.read()
+        one,two='harbor lights','seven green kettles'
+        with self.assertRaises(urllib.error.HTTPError) as stranger:self.request('/api/yes',{'action':'unlock','first':one,'second':two})
+        self.assertIn(stranger.exception.code,{401,403})
+        self.pair()
+        said=[]
+        def post(body):
+            with self.request('/api/yes',body) as r:raw=r.read().decode()
+            said.append(raw);return json.loads(raw)['yes']
+        post({'action':'signin','site':'chase.com','user':'jay01','secret':'correct-horse-battery','label':'my bank'})
+        self.assertEqual(post({'action':'keys','first':one,'second':two})['keys'],{'set':True,'open_until':0,'hours':5})
+        self.agent._browser=Browser();self.agent.enable('browser',True)
+        self.agent.chat('log me in to my bank')
+        with self.assertRaises(yeses.Refused):self.agent.propose('browser.type',{'ref':2,'text':'x','submit':False})
+        self.assertEqual(typed,[])
+        with self.assertRaises(urllib.error.HTTPError) as wrong:self.request('/api/yes',{'action':'unlock','first':two,'second':one})
+        self.assertEqual(wrong.exception.code,400)
+        opened=post({'action':'unlock','first':one,'second':two})['keys']
+        self.assertAlmostEqual(opened['open_until'],self.agent.clock()+5*3600,delta=5)
+        self.agent.chat('log me in to my bank')
+        self.assertEqual(self.agent.propose('browser.type',{'ref':2,'text':'x','submit':False})['state'],'succeeded')
+        self.assertEqual(typed,['correct-horse-battery'])                                     # no Confirm in between
+        with self.request('/api/today') as r:said.append(r.read().decode())
+        self.assertEqual(post({'action':'lock'})['keys']['open_until'],0)
+        with self.assertRaises(urllib.error.HTTPError) as unsure:self.request('/api/yes',{'action':'reset_keys'})
+        self.assertEqual(unsure.exception.code,400)
+        self.assertEqual(post({'action':'reset_keys','sure':'forget every sign-in'})['signins'],[])
+        for secret in (one,two,'correct-horse'):self.assertNotIn(secret,' '.join(said))
+
     def test_phone_can_turn_the_mic_off_but_not_on(self):
         self.pair();self.agent.set_muted(False)
         with self.request('/api/setting',{'key':'muted','value':True}) as r:self.assertEqual(r.status,200)

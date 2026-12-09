@@ -182,6 +182,8 @@ def signs_in(agent, text, lowered):
     if not entry:
         return {"text": f"I don't hold a sign-in for {who}. Add it in the app under Passwords (the site, your name there and the password), "
                         f"then say “log me in to {who}” and I'll do it.", "section": "yes"}
+    if yeses.shut(agent):                 # their two passwords aren't open: nothing is opened or typed, and Luma says how
+        return {"text": yeses.shut(agent), "section": "yes", "handy": True}
     host = entry["host"]
     first, failed = _open(agent, host, "https://" + host + "/")
     if failed:

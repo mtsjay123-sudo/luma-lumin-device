@@ -834,7 +834,10 @@
     // The owner's yes: what Luma may do without asking, and what's waiting on the phone.
     const yes = dev.yes, waitingYes = ((yes && yes.waiting) || []).find((w) => w.step === "phone");
     $("hp-yes").hidden = !yes;
-    $("hp-yes-sub").textContent = !yes ? "" : waitingYes ? `Waiting for you to confirm on your phone: ${waitingYes.site}.`
+    const openTill = yes && yes.keys ? yes.keys.open_until * 1000 : 0;
+    $("hp-yes-sub").textContent = !yes ? "" : waitingYes ? (yes.phone === false ? `Waiting for a phone to confirm ${waitingYes.site}. Pair yours here.` : `Waiting for you to confirm on your phone: ${waitingYes.site}.`)
+      : openTill > Date.now() ? `Open until ${new Date(openTill).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Ask Luma to sign you in and it types.`
+      : yes.keys && yes.keys.set ? "Locked. Type your two passwords to open them for five hours."
       : !yes.standing && !yes.signins ? "Nothing. Luma asks before it sends or signs in. Tap to add a sign-in."
       : [yes.standing ? `${yes.standing} standing yes${yes.standing === 1 ? "" : "es"}` : "", yes.signins ? `${yes.signins} sign-in${yes.signins === 1 ? "" : "s"} kept` : ""].filter(Boolean).join(", ") + ". Tap to see them.";
     // The passcode: without one anyone in the room can talk to Luma; with one the room is small talk until it's said.
@@ -890,28 +893,8 @@
     try { await api("/api/setting", { key: "muted", value: on }); toast(on ? "Mic off. Luma only hears you when you press Talk." : "Listening for “Hey Luma”."); refreshToday(); }
     catch (e) { toast(e.message); }
   });
-  // What Luma may do without asking (luma.agent.yeses): read the list, take one back, or add a sign-in. Confirming a
-  // sign-in is the phone's: that second step has to come from there.
-  $("hp-yes").addEventListener("click", async () => {
-    try {
-      const page = (await api("/api/yes")).yes;
-      const lines = page.standing.map((y, i) => `${i + 1}. ${y.kind === "signin" ? "Sign you in to " + y.site : y.kind === "site" ? "Do what you ask on " + y.site : (y.kind === "email" ? "Email " : "Text ") + y.who}`);
-      const kept = page.signins.map((s) => `${s.label ? s.label + " (" + s.site + ")" : s.site}${s.user ? ", " + s.user : ""}`);
-      const said = prompt("Without asking, Luma may:\n" + (lines.join("\n") || "Nothing yet. Say “you can always text my sister”.") + "\n\nSign-ins kept: " + (kept.join("; ") || "none")
-        + "\n\nType a number to take that one back, or a site (like chase.com) to add a sign-in. Leave it empty to close.", "");
-      if (!said || !said.trim()) return;
-      const n = Number(said.trim());
-      if (Number.isInteger(n) && page.standing[n - 1]) { await api("/api/yes", { action: "take_back", id: page.standing[n - 1].id }); toast("Taken back. Luma asks first again."); return refreshToday(); }
-      const user = prompt(`Your name on ${said.trim()}:`, ""); if (user == null) return;
-      const secret = prompt(`Your password for ${said.trim()}. It's sealed on this Luma and typed only on that site.`, ""); if (!secret) return;
-      const label = prompt("What do you call it out loud? Like “my bank”.", "") || "";
-      // Your OK here is the yes: no saying it out loud, no confirm afterwards.
-      const standing = confirm(`Sign you in to ${said.trim()} whenever you ask, without checking first?`);
-      const acts = confirm(`Do what you ask on ${said.trim()} without checking first? Luma still checks before deleting an account, changing a password, moving money or placing an order.`);
-      await api("/api/yes", { action: "signin", site: said.trim(), user: user.trim(), secret, label: label.trim(), standing, acts });
-      toast("Kept, sealed at home."); refreshToday();
-    } catch (e) { toast(e.message); }
-  });
+  // Passwords and phone (luma.agent.yeses): its own sheet (passwordsSheet, below).
+  $("hp-yes").addEventListener("click", () => passwordsSheet());
   // The passcode and the greeting (luma.agent.who). Chosen and reset here or on the paired phone, never out loud.
   $("hp-lock").addEventListener("click", async () => {
     const who = JSON.parse($("hp-lock").dataset.who || "{}"), me = (who.people || []).find((p) => p.id === "owner") || {};
@@ -3286,6 +3269,7 @@
     pc.dataset.key = "phone";
     pc.append(el("div", "help", "Encrypted end to end. Approvals and price drops come to your lock screen."));
     const pact = el("div", "actions");
+    pact.append(btn("Pair on this Wi-Fi", "pill soft small", () => passwordsSheet()));   // the phone that confirms a payment
     pact.append(btn("Connect a phone", "pill soft small", async () => {
       try {
         const r = await api("/api/phone-app/pair", {});
@@ -4063,6 +4047,22 @@
       const n = h.devices.filter((d) => d.use).length;
       if (h.hubs.length) { houseSub.textContent = `${n} thing${n === 1 ? "" : "s"} connected through ${h.hubs.map((x) => x.name).join(", ")}. Just say it.`; houseBtn.textContent = "Open"; }
     }).catch(() => {});
+    // Passwords and phone (luma.agent.yeses): the two passwords that open Luma's typing, its sign-ins, and the phone that
+    // confirms a payment. Nothing in kids mode.
+    const passRow = el("div", "row"), passText = el("div");
+    const passSub = el("div", "sub", "Your sign-ins, the two passwords that open them for five hours, and the phone that confirms a payment.");
+    passText.append(el("div", "title", "Passwords and phone"), passSub);
+    passRow.append(passText, btn("Open", "pill soft small", () => passwordsSheet()));
+    passRow.hidden = true;
+    box.append(passRow);
+    api("/api/yes").then((r) => {
+      const y = r.yes;
+      if (!y || !y.keys || state.status && state.status.mode === "kids") return;
+      passRow.hidden = false;
+      const till = y.keys.open_until * 1000;
+      passSub.textContent = (till > Date.now() ? `Open until ${new Date(till).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : y.keys.set ? "Locked." : "Choose two passwords to let Luma sign you in when you ask.")
+        + ` ${y.signins.length} sign-in${y.signins.length === 1 ? "" : "s"} kept. ` + (y.phone ? "Your phone is paired." : "No phone paired yet: a payment needs one.");
+    }).catch(() => {});
     // Home to home (luma.agent.homes): this Luma linked with one other home by its two owners. Off until switched on
     // here; nothing in kids mode (the list of kinds comes back empty there).
     const homesRow = el("div", "row"), homesText = el("div");
@@ -4246,6 +4246,106 @@
     });
     openSheet("Back up everything", form);
     one.focus();
+  }
+
+  // Passwords and phone (luma.agent.yeses). The two passwords that open Luma's typing for five hours (the owner, Dec 8:
+  // "it should just need permission and begin typing ... typing in 2 passwords; this resets every 5 hours"), the
+  // sign-ins Luma holds (never shown again), what it does without asking, and the phone that confirms a payment.
+  // Neither password is ever sent back, and nothing here is said out loud.
+  async function passwordsSheet(note) {
+    const body = el("div", "backup-form homes-form");
+    openSheet("Passwords and phone", body);
+    let page, st;
+    try { page = (await api("/api/yes")).yes; st = await api("/api/state"); } catch (e) { body.append(el("p", "backup-note", e.message)); return; }
+    const send = async (data, done) => {
+      try { await api("/api/yes", data); await passwordsSheet(done); refreshToday(); }
+      catch (e) { said.textContent = e.message; }
+    };
+    const field = (label, placeholder, type) => {
+      const f = el("label", "field wide"), i = el("input");
+      Object.assign(i, { type: type || "text", placeholder: placeholder || "", maxLength: 200, autocomplete: type === "password" ? "new-password" : "off", spellcheck: false });
+      i.autocapitalize = "off";
+      f.append(el("span", null, label), i); body.append(f);
+      return i;
+    };
+    const said = el("p", "backup-said", note || "");
+    said.setAttribute("role", "status");
+    const keys = page.keys || {}, openTill = (keys.open_until || 0) * 1000, hours = keys.hours || 5;
+    body.append(el("h4", "homes-head", "Your two passwords"));
+    if (!keys.set) {
+      body.append(el("p", "backup-lead", `Choose two passwords. Typing both here opens your sign-ins for ${hours} hours. In that time, say “log me in to my bank” and Luma types it. Then they lock again by themselves.`));
+      const a = field("First password", "", "password"), b = field("Second password", "", "password");
+      body.append(said, btn("Set them", "pill primary", () => send({ action: "keys", first: a.value, second: b.value }, "Set. Type both to open your sign-ins.")));
+    } else if (openTill > Date.now()) {
+      body.append(el("p", "backup-lead", `Open until ${new Date(openTill).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Ask Luma to sign you in and it types, with nothing more to confirm.`),
+        said, btn("Lock now", "pill soft", () => send({ action: "lock" }, "Locked.")));
+    } else {
+      body.append(el("p", "backup-lead", `Locked. Type both to open your sign-ins for ${hours} hours.`));
+      const a = field("First password", "", "password"), b = field("Second password", "", "password");
+      const row = el("div", "homes-kinds");
+      row.append(btn(`Unlock for ${hours} hours`, "pill primary", () => send({ action: "unlock", first: a.value, second: b.value }, "Open.")),
+        btn("Forgot them", "pill quiet small", () => {
+          row.replaceChildren(el("p", "backup-note", "Forgetting them forgets every sign-in too. There's no other way back in."),
+            btn("Keep them", "pill soft small", () => passwordsSheet()),
+            btn("Yes, forget every sign-in", "pill quiet small", () => send({ action: "reset_keys", sure: "forget every sign-in" }, "Forgotten. Choose two new ones.")));
+        }));
+      body.append(said, row);
+      a.focus();
+    }
+    body.append(el("h4", "homes-head", "Sign-ins Luma holds"));
+    for (const sgn of page.signins) {
+      const row = el("div", "homes-item"), text = el("div");
+      text.append(el("b", null, sgn.label ? `${sgn.label} (${sgn.site})` : sgn.site), el("small", null, sgn.user || "No name saved"));
+      row.append(text, btn("Forget", "pill quiet small", () => send({ action: "forget_signin", id: sgn.id }, "Forgotten.")));
+      body.append(row);
+    }
+    if (!page.signins.length) body.append(el("p", "backup-note", "None yet. Add one below. It's sealed on this Luma and typed only on its own site."));
+    const site = field("Site", "chase.com"), name = field("What you call it", "my bank"), user = field("Your name there", "jay01"), secret = field("Password", "", "password");
+    const acts = btn("Do what I ask on this site without checking: no", "pill soft small", () => {
+      const on = acts.getAttribute("aria-pressed") !== "true";
+      acts.setAttribute("aria-pressed", String(on)); acts.textContent = `Do what I ask on this site without checking: ${on ? "yes" : "no"}`;
+    });
+    acts.setAttribute("aria-pressed", "false");
+    body.append(acts, el("p", "backup-note", "Even with that on, Luma checks with you before deleting an account or changing a password, and anything that pays takes your yes and then Confirm on your phone."),
+      btn("Keep it at home", "pill primary", () => send({ action: "signin", site: site.value.trim(), label: name.value.trim(), user: user.value.trim(), secret: secret.value,
+        standing: false, acts: acts.getAttribute("aria-pressed") === "true" }, "Kept, sealed at home.")));
+    if (page.standing.length) body.append(el("h4", "homes-head", "Without asking"));
+    for (const y of page.standing) {
+      const row = el("div", "homes-item"), text = el("div");
+      text.append(el("b", null, y.kind === "signin" ? `Sign you in to ${y.site}` : y.kind === "site" ? `Do what you ask on ${y.site}` : `${y.kind === "email" ? "Email" : "Text"} ${y.who}`),
+        el("small", null, y.words ? `You said: “${y.words}”` : "Set in the app"));
+      row.append(text, btn("Take back", "pill quiet small", () => send({ action: "take_back", id: y.id }, "Taken back. Luma asks first again.")));
+      body.append(row);
+    }
+    // The phone that gives a second verification: paired on this Wi-Fi with a code, once.
+    const ph = st.phone || {}, phones = (ph.devices || []).filter((d) => d.active);
+    body.append(el("h4", "homes-head", "Your phone"),
+      el("p", "backup-lead", phones.length ? "Paired. A payment takes your yes and then Confirm on this phone. So does opening the garage or a lock."
+        : "Not paired yet. A payment takes your yes and then Confirm on your phone, so until one is paired Luma can't pay for anything."));
+    for (const d of phones) {
+      const row = el("div", "homes-item"), text = el("div");
+      text.append(el("b", null, d.name), el("small", null, "Paired on your Wi-Fi"));
+      row.append(text, btn("Remove", "pill quiet small", async () => { try { await api("/api/phone/revoke", { id: d.id }); await passwordsSheet("Removed."); } catch (e) { toast(e.message); } }));
+      body.append(row);
+    }
+    const pairBox = el("div", "backup-form");
+    const pair = btn(phones.length ? "Pair another phone" : "Pair your phone", "pill " + (phones.length ? "soft" : "primary"), async () => {
+      try {
+        if (!ph.origin) {
+          if (!(ph.addresses || []).length) throw new Error("Connect this computer to your home Wi-Fi first.");
+          await api("/api/phone/start", { host: ph.addresses[0] });
+        }
+        const d = await api("/api/phone/invite", {});
+        const img = el("img", "qr");
+        Object.assign(img, { src: d.qr, alt: "Scan with your phone's camera to pair it", width: 220 });
+        pairBox.replaceChildren(img,
+          el("p", "backup-note", "Scan this with your phone's camera. It works once, for ten minutes, and your phone has to be on the same Wi-Fi as this computer."),
+          el("p", "backup-note", "The first time, your phone says it doesn't know this connection. That's your own computer: choose to go on (on an iPhone: Show Details, then visit this website)."),
+          btn("Done", "pill soft small", () => passwordsSheet()));
+      } catch (e) { toast(e.message); }
+    });
+    pairBox.append(pair);
+    body.append(pairBox);
   }
 
   // Home to home. Two owners link their two Lumas: one makes an invite and reads twelve digits out loud, the other types

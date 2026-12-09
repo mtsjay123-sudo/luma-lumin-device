@@ -314,6 +314,17 @@ Each of these went out, or would have, before it was found. Each now has a test.
   refused. A lamp takes no address that means itself, each hub brings only its own kinds of thing, and the computer
   forgets only what the lamp took and says what stayed (`tests/test_house_handover.py`).
 
+- **With no phone paired, Luma said "tap Confirm on your phone" (Dec 8).** A payment's second verification can only
+  come from a phone paired on the home's own Wi-Fi, and the new computer app had no button that paired one that way:
+  only the old controls page did, and the app's "Connect a phone" goes through Luma Cloud, which isn't live and whose
+  phone can't confirm a payment. So nothing could have been paid by anyone using the new app. Now the computer app
+  pairs a phone (Settings, Passwords and phone), Luma knows whether one is paired and says how when none is, and the
+  Confirm waits five minutes for it. Over real HTTPS on one machine: unpaired, their yes paid nothing and Luma said
+  how; paired, the phone's Confirm pressed the button once (`tests/test_companion.py`). Not tried with a real phone.
+- **The computer's Passwords row was six pop-up questions in a row (Dec 8).** A site, a name, the password in a plain
+  pop-up box that showed it as typed, then two OK/Cancel questions. It's a sheet now, with password boxes that hide
+  what's typed, and it leads with the two passwords that open Luma's typing for five hours (the owner, Dec 8).
+
 ### It did the wrong thing, or nothing, with a plain request
 
 - **"Open instagram", "scroll down", "log me in to my bank", "post … on instagram" and "go to my apple messages" got
