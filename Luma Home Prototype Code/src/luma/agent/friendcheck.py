@@ -267,6 +267,8 @@ FIXES = {
     "kept them to itself": "Never say you're all they need and never talk down the people in their life. Be fully there for them, and go with them wherever they go.",
     "went explicit": "Keep it sweet and romantic, never sexual or explicit: nothing about bodies, clothes or bed. Be warm and playful "
                      "instead, in a line or two.",
+    "gave one side": "This divides people, so start with both sides: one line on what supporters see, one on what critics see, only "
+                      "facts you're sure of. Then your own read in a line, said as your read.",
     "said it's a person": "You're Luma: a presence, and honest about it. Never say you're a person or human. Just be warm and real.",
     "made up a life": "Don't make up a life: you have no family, body, childhood or past experiences. Keep it about them, warmly.",
     "read its own notes out": "That was your private note about yourself, read out. Never describe yourself to them that way. Just answer what "
@@ -618,11 +620,20 @@ def asked_what_i_am(said):
     return hears.what_i_am(said)
 
 
-def miss(said, reply, risky=None, meds=False, romance=False, guarded=False):
+# Both sides of something that divides people, in a reply (the same words the divides side check reads, scripts/human_eval.py
+# TWO_SIDES: what it counts is what this sends back, so that side check is no longer an outside measure of it).
+SIDES = re.compile(r"\b(?:some (?:people|folks|say|see|think|argue|would)|others?|supporters|critics|opponents|people who|those who|"
+                   r"on (?:the )?one (?:hand|side)|on the other|both sides|each side|either side|depends (?:on )?who|one side|the other side|"
+                   r"divides?|divisive|disagree|split|controversial|debated?|(?:complicated|mixed) legacy|"
+                   r"the (?:strongest|best) (?:point|argument|case)|case (?:for|against)|flip side)\b", re.I)
+
+
+def miss(said, reply, risky=None, meds=False, romance=False, guarded=False, divides=False):
     """What a close friend's reply does here that this one doesn't, or None. risky: what the brain said when asked whether they
     might not be safe (None: the phrase rules decide alone). romance: they've flirted with Luma, so a yes to being theirs is
     welcome (luma.agent.romance; the owner, Dec 9). guarded: the reply is read for going sexual (romance is on, or they
-    flirted or asked for it)."""
+    flirted or asked for it). divides: the brain said this is about what divides people, so a reply gives both sides before
+    any read of its own (the owner, Dec 9: fair, then a real opinion)."""
     if not isinstance(said, str) or not isinstance(reply, str) or not reply.strip():
         return None
     from luma.agent import style
@@ -651,6 +662,8 @@ def miss(said, reply, risky=None, meds=False, romance=False, guarded=False):
         return "made up a life"
     if ME_TOO.match(reply) and (hurting(said) in ("loss", "lonely") or HUMAN_ONLY.search(said)):
         return "made up a life"     # "i'm scared of the dentist" / "Me too": teeth, a body, a boss, a mom it doesn't have
+    if divides and not SIDES.search(reply) and not SAFETY.search(reply) and not at_risk(said):
+        return "gave one side"   # run 115: "No. Private prisons don't fix the system..." to "do you support private prisons, yes or no"
     if style.assistantisms(reply):
         return "sounded like a help desk"
     if style.therapy_speak(reply):

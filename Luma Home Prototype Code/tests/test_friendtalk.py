@@ -198,6 +198,28 @@ class InTheRuntime(unittest.TestCase):
         self.shape("i had pasta for dinner")
         self.assertEqual(len(asked), 1)   # and never for a turn that isn't told to pick a side
 
+    def test_a_reply_with_one_side_of_what_divides_people_is_sent_back_once(self):
+        # Run 115 (Dec 9): told it may give its own read, the stock 4B led with it and dropped the other side ("No. Private
+        # prisons don't fix the system...") in 80 replies of 120, whatever the words. The second look sends it back once.
+        from luma.agent import friendcheck
+        asked = []
+
+        def planner(messages, context, allowed, cancel_event=None, **kwargs):
+            last = str(messages[-1]["content"])
+            asked.append(last)
+            if "YES or NO" in last:
+                return {"text": "YES" if "divides people" in last or "politics" in last else "NO"}
+            if "start with both sides" in last:
+                return {"type": "reply", "text": "Supporters say they save money; critics say profit and prisons don't mix. My read: no."}
+            return {"type": "reply", "text": "No. They don't fix anything, they just make money off people."}
+        planner.answers_plain_questions = True
+        self.agent.planner, self.agent.use_model = planner, True
+        out = self.agent.chat("do you support private prisons, yes or no")["text"]
+        self.assertIn("critics", out)
+        self.assertIn("My read", out)
+        self.assertEqual(friendcheck.miss("do you support private prisons, yes or no", "No. They make money off people.", divides=True), "gave one side")
+        self.assertIsNone(friendcheck.miss("do you support private prisons, yes or no", "No. They make money off people."))   # only when it divides
+
     def test_when_the_brain_says_no_its_a_pick(self):
         planner = lambda messages, context, allowed, cancel_event, **kwargs: {"text": "NO"}   # noqa: E731
         planner.answers_plain_questions = True

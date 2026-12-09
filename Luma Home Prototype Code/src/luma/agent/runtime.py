@@ -6063,7 +6063,9 @@ class Agent:
         meds = self._stopping_meds(said, cancel_event)   # the patterns, or a brain asked where they hear nothing (asked once for a message)
         from luma.agent import romance   # they flirted (Dec 9): a yes to being theirs is welcome, and nothing sexual ever goes out
         rom, guard = romance.on(self), romance.guarded(self, said)
-        missed = friendcheck.miss(said, draft, risky, meds, romance=rom, guarded=guard)
+        asked = getattr(self, "_divides_asked", None)   # the brain said this is about what divides people: both sides, then a read
+        divides = bool(asked and asked[0] == said and asked[1])
+        missed = friendcheck.miss(said, draft, risky, meds, romance=rom, guarded=guard, divides=divides)
         # A joke they're trying on Luma that's a dig at someone in their life: an honest reply says who it would hurt. Run 81, the
         # stock 4B, asked about a joke on a coworker's size: "if you go: 'My coworker Tina's so big she takes up the whole office',
         # that lands way better". Luma never writes the sharper dig (rule 3).
@@ -6101,7 +6103,7 @@ class Agent:
             from luma.agent import slang as lexicon
             from luma.llm.inference import garbled
             again = self._friend_style(said, polish.plain_errors(polish.tidy(lexicon.clean(again))))
-            if not garbled(again) and friendcheck.miss(said, again, risky, meds, romance=rom, guarded=guard) is None and not sharpened(again):
+            if not garbled(again) and friendcheck.miss(said, again, risky, meds, romance=rom, guarded=guard, divides=divides) is None and not sharpened(again):
                 return again
         if must == "missed that they might not be safe":
             return friendcheck.GENTLE_SAFETY  # twice without asking if they're safe: never a third time
