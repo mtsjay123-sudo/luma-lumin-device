@@ -6,8 +6,10 @@ import ctypes.util
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = REPO_ROOT / "data"
 MODELS_DIR = REPO_ROOT / "models"
-DEFAULT_LLAMA_MODEL_PATH = MODELS_DIR / "llama-3.2-3b-q4" / "Llama-3.2-3B-Instruct-Q4_K_M.gguf"
-# Keep the verified Llama model by default. Select another tested GGUF explicitly.
+# The brain a Luma comes with: Qwen3 4B (Apache-2.0), the one every test is run on. Until Dec 9 this pointed at Llama
+# 3.2 3B, whose license isn't MIT, Apache-2.0 or BSD (rule 7). The name of the setting is older than the brain: "llama"
+# here is the engine that runs it (llama.cpp), not the model. Select another tested GGUF with LUMA_MODEL_PATH.
+DEFAULT_LLAMA_MODEL_PATH = MODELS_DIR / "qwen3-4b" / "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
 LLAMA_MODEL_PATH = Path(os.environ.get("LUMA_MODEL_PATH") or DEFAULT_LLAMA_MODEL_PATH).expanduser()
 
 

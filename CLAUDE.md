@@ -47,6 +47,7 @@ Luma is a presence: an always-on friend for people who are lonely, in English (A
 7. **Licenses: MIT, Apache-2.0, BSD only.**
    - No AGPL, no CC BY-NC.
    - Fish S2 Pro, Voxtral TTS, Higgs Audio and Breeze TTS are out.
+   - The brain a Luma comes with is Qwen3 4B (Apache-2.0). Until Dec 9 the default path and `scripts/download_models.sh` still pointed at Llama 3.2 3B, whose license is none of the three; every tested Luma ran Qwen3 by a setting. Llama is out (`config.DEFAULT_LLAMA_MODEL_PATH`; "llama" in that name is the engine, llama.cpp; `tests/test_default_brain.py`). A computer that still has only the old file and no `LUMA_MODEL_PATH` is told the brain is missing and to run the download script.
 8. **Never weaken a test to get green.** Never make up a number. Report what's real.
 9. **Downloads are untrusted.** Put each in its own folder, and run Python on them with `-I`.
 

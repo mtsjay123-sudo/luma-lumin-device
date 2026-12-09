@@ -422,6 +422,10 @@ Each of these went out, or would have, before it was found. Each now has a test.
   asks at 7, 10, 15 and 21 (`test_asked_to_be_woken_they_mean_the_morning_whatever_the_hour`). 154 pass across the
   alarm, timer, reminder and speaker suites.
 
+- **The brain Luma came with broke rule 7 (fixed Dec 9).** The default path and the download script pointed at Llama
+  3.2 3B, whose license isn't MIT, Apache-2.0 or BSD. Every Luma that's been tested ran Qwen3 4B (Apache-2.0), chosen by
+  a setting, so no result changes. The default and the script are Qwen3 4B now (`tests/test_default_brain.py`).
+
 ## 3. What it can't do: not built
 
 ### Memory
