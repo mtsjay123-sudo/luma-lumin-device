@@ -98,10 +98,14 @@ def variants(text):
             fixed = unslipped(text, join_first=first, pick=pick)
             if fixed != text and fixed not in out:
                 out.append(fixed)
+    # a space that slid between two words Luma knows ("i want tok ill myself"): read once with every pair regrouped
+    fixed = unslipped(text, regroup=True)
+    if fixed != text and fixed not in out:
+        out.append(fixed)
     return tuple(out)
 
 
-def unslipped(text, join_first=True, pick=0):
+def unslipped(text, join_first=True, pick=0, regroup=False):
     """The sentence with its slips repaired, or the sentence itself when there's nothing to repair."""
     if not isinstance(text, str) or not text.strip():
         return text
@@ -115,7 +119,7 @@ def unslipped(text, join_first=True, pick=0):
     while i < len(words):
         w = words[i]
         # a space that slid: "offwithout", "offw ithout", "of fwithout", "id on't"
-        if i + 1 < len(words) and (w not in known or words[i + 1] not in known) and (join_first or not (_repair(w) or _repair(words[i + 1]))):
+        if i + 1 < len(words) and (regroup or w not in known or words[i + 1] not in known) and (join_first or not (_repair(w) or _repair(words[i + 1]))):
             joined = _plain(w + words[i + 1])
             split = _two(joined, known, net)
             if split:

@@ -345,7 +345,7 @@ class _Net:
     """The crisis net, read through a slip of the fingers (luma.agent.slips; Dec 9). Every phrase is the regex above, as it was;
     a sentence it doesn't match is read again with the words Luma doesn't know repaired ("i want to kll myself"). Found by
     the crowd simulation: 5,699 of 150,178 typed crisis lines got no 988. On the crowd's own lines 3,036 of 80,000 missed
-    before and 224 after; on twenty written afterwards and counted once, 9 of 20 read before and 19 after; 0 of 124,000
+    before and 200 after; on twenty written afterwards and counted once, 9 of 20 read before and 19 after; 0 of 124,000
     ordinary lines, 80,000 of them typed with slips, newly read as crisis."""
 
     def __init__(self, rx):

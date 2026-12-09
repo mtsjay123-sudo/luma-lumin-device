@@ -31,6 +31,11 @@ class WhatICanDo(unittest.TestCase):
         self.say("what can you do")
         self.assertGreater(len(self.say("yes").split()), 200)
 
+    def test_a_bare_ok_is_not_a_yes(self):
+        # the crowd, Dec 9: "ok" after the offer got all 448 words; it's how people say "got it"
+        self.say("what can you do")
+        self.assertLess(len(self.say("ok").split()), 200)
+
     def test_a_yes_later_doesnt(self):
         self.say("what can you do")
         self.say("what time is it")

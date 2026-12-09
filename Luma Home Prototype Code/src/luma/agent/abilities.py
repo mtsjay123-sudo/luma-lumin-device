@@ -96,7 +96,8 @@ def short(state):
     return SHORT.replace("emails, texts and your calendar.", "texts, and emails and your calendar once you connect them.")
 FULL = re.compile(r"\b(?:everything|all (?:of )?the things|all) (?:that )?(?:you|luma|u) (?:can|could) do\b|\b(?:the )?(?:whole|full|entire|complete) list\b|"
                   r"\ball (?:your|of your|ur) (?:abilities|capabilities|features|skills)\b|\bin (?:full|detail)\b", re.I)
-YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|go ahead|please|yes please|go for it|tell me|let'?s hear it|hit me)\W*(?:please)?\W*$", re.I)
+# Never a bare "ok": it's how people say "got it", and the crowd's "ok" after the offer got the whole 448 words (Dec 9).
+YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|go ahead|please|yes please|go for it|tell me|let'?s hear it|hit me)\W*(?:please)?\W*$", re.I)
 
 
 def overview(state):
