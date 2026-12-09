@@ -5,10 +5,15 @@
 #
 # 1,000,000 people is 100 pieces of 10,000. One four-core machine does about 3.6 people a second, so a piece is about 46
 # minutes. Twenty pieces run at once; the last job adds them up and prints one report. This repository is public, so the
-# machines are free. Run by hand; `people` and `pieces` make it smaller (the default is the whole million).
+# machines are free. A workflow only runs by name from the default branch, so on the working branch it starts when
+# `Luma Home Prototype Code/scripts/crowd_run.json` changes (people, pieces, lean, seed); by hand, `people` and `pieces`
+# make it smaller (the default is the whole million).
 name: Crowd simulation
 
 on:
+  push:
+    paths:
+      - "Luma Home Prototype Code/scripts/crowd_run.json"
   workflow_dispatch:
     inputs:
       people:
@@ -28,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: crowd-${{ github.ref }}-${{ inputs.lean }}
+  group: crowd-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -36,13 +41,29 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       pieces: ${{ steps.p.outputs.pieces }}
+      count: ${{ steps.p.outputs.count }}
+      people: ${{ steps.p.outputs.people }}
+      lean: ${{ steps.p.outputs.lean }}
+      seed: ${{ steps.p.outputs.seed }}
     steps:
+      - uses: actions/checkout@v4
       - id: p
+        env:
+          IN_PEOPLE: ${{ inputs.people }}
+          IN_PIECES: ${{ inputs.pieces }}
+          IN_LEAN: ${{ inputs.lean }}
+          IN_SEED: ${{ inputs.seed }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          n = max(1, min(256, int("${{ inputs.pieces }}")))
+          import json, os
+          cfg = json.load(open("Luma Home Prototype Code/scripts/crowd_run.json"))
+          pick = lambda name, key: os.environ.get(name) or str(cfg[key])
+          n = max(1, min(256, int(pick("IN_PIECES", "pieces"))))
           print("pieces=" + json.dumps(list(range(1, n + 1))))
+          print(f"count={n}")
+          print(f"people={int(pick('IN_PEOPLE', 'people'))}")
+          print(f"lean={str(pick('IN_LEAN', 'lean')).lower()}")
+          print(f"seed={int(pick('IN_SEED', 'seed'))}")
           PY
 
   crowd:
@@ -69,8 +90,8 @@ jobs:
           TQDM_DISABLE: "1"
         run: |
           mkdir -p out
-          python scripts/crowd_sim.py --people "${{ inputs.people }}" --seed "${{ inputs.seed }}" --workers 4 \
-            --shard "${{ matrix.piece }}/${{ inputs.pieces }}" ${{ inputs.lean == 'true' && '--lean' || '' }} \
+          python scripts/crowd_sim.py --people "${{ needs.plan.outputs.people }}" --seed "${{ needs.plan.outputs.seed }}" --workers 4 \
+            --shard "${{ matrix.piece }}/${{ needs.plan.outputs.count }}" ${{ needs.plan.outputs.lean == 'true' && '--lean' || '' }} \
             --save "out/crowd-${{ matrix.piece }}.json" | tee out/report.txt
       - uses: actions/upload-artifact@v4
         with:
