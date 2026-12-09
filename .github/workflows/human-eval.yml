@@ -31,6 +31,9 @@ on:
       candidate_4b:
         description: "The same, for Luma's own 4B"
         default: ""
+      baked:
+        description: "true: Luma's own 4B (with candidate_4b) is a brain that learned Luma's instructions into its weights (train-luma.yml with a harvest), so it reads the short lines in their place (LUMA_BAKED=1)"
+        default: "false"
       lean:
         description: "true: Luma makes fewer trips through the brain (a plain statement isn't thought over first or looked at twice, a hard question is weighed from two sides, not four). The default is off until a run says it costs nothing"
         default: "false"
@@ -119,6 +122,10 @@ jobs:
             cp "$RUNNER_TEMP/candidate/luma-brain-lora.gguf" "$RUNNER_TEMP/brains/${{ matrix.addon_file }}"
             echo "LUMA_LORA_PATH=$RUNNER_TEMP/brains/${{ matrix.addon_file }}" >> "$GITHUB_ENV"
             label="$label (not published: training run $CANDIDATE)"
+            if [ "${{ matrix.key }}" = "own-4b" ] && [ "${{ inputs.baked }}" = "true" ]; then
+              echo "LUMA_BAKED=1" >> "$GITHUB_ENV"   # it learned the instructions: it reads the short lines in their place
+              label="$label, baked"
+            fi
           elif [ -n "${{ matrix.addon }}" ]; then
             tag=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq "[.[] | select(.draft | not) | select(.tag_name | test(\"^${{ matrix.addon }}[0-9]+\$\"))] | sort_by(.published_at) | last | .tag_name // empty")
             gh release download "$tag" -p "${{ matrix.addon_file }}" -D "$RUNNER_TEMP/brains"

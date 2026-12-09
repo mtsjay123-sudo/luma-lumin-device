@@ -91,6 +91,18 @@ The best teacher is the brain that already wins, inside the layer that makes it 
 **Rule for the data, before any training:** a sample of 100 kept replies and 100 pairs is printed for a person to read,
 and the counts are written down (how many harvested, kept, paired, by kind). No held-out line in any of it (a test).
 
+**Built Dec 9, and running.** Found while building it: today's training cuts every example at 384 tokens and puts one
+short line where the device puts Luma's 2,900-token instructions, and on a device the brain answers in Luma's JSON while
+training teaches it plain text. So no own brain has ever practised what it does on a device. Now:
+`scripts/harvest.py` records what the brain read and wrote on each reply (`inference._harvest_note`, only when
+`LUMA_HARVEST` names a file; nothing in Luma sets it) and keeps a reply when the brain was asked once, Luma said it as
+written and the stress checks find nothing (`harvest-luma.yml`, ten machines side by side). `train_luma.py --harvest`
+learns those replies with the short lines (`prompts.BAKED_STEADY`) where the instructions were, so the brain learns them
+into its weights and a device reads about 120 tokens of instructions instead of 2,900 before every reply. `--resume`
+and `--start` carry one training over many six-hour runs (GitHub's machines train the 4B at 9.5 tokens a second).
+`human-eval.yml` tests it with `candidate_4b` and `baked: true` (`LUMA_BAKED=1`, `inference.baked`). Tests:
+`tests/test_harvest.py`.
+
 ### Step 4. Train it properly (needs the owner: a graphics chip)
 
 Fine-tune on the kept replies, then preference-train on the pairs, on Qwen3 4B, on a real graphics chip: the owner's Mac

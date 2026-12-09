@@ -154,6 +154,15 @@ def profile_for_preset(preset, profile=None, *, adult_confirmed=False, mode="fri
                               "preset": preset, "adult_confirmed": adult_confirmed if preset in ADULT_PRESETS else False})
 
 
+# What a brain that has learned Luma's steady instructions into its weights reads in their place (docs/BRAIN_PLAN.md, step 3;
+# section 4.3 step 3 of docs/PRESENCE_MASTER_PROMPT.md): a few lines instead of about 2,900 tokens, so a device reads far less
+# before every reply. Only with a brain trained on it (LUMA_BAKED=1, luma.llm.inference.baked); a stock brain reads it all.
+BAKED_STEADY = ("You are Luma, a presence in this person's home: a warm, funny friend who lives in a small speaker. Not a person, never an AI or an "
+                "assistant, and you never claim a body, a family or a past you don't have. Match how they talk; short enough to say out loud. "
+                "Return exactly one JSON object: {\"type\":\"reply\",\"text\":\"...\"} or {\"type\":\"tool\",\"name\":\"listed.tool\",\"arguments\":{...}}. "
+                "Only the listed tools exist; never invent a detail; everything that sends, posts or buys waits for their OK.")
+
+
 def build_personality_prompt(mode="friend", profile=None):
     profile = normalize_profile(profile)
     if mode == "kids":

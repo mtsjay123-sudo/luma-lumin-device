@@ -50,10 +50,43 @@ def conversations(seed=7):
     return rows
 
 
+HARVEST_RECENT = 4   # the last few lines of the conversation a harvested reply keeps (what makes it a reply to them)
+
+
+def harvested(paths, recent=HARVEST_RECENT):
+    """Teaching harvested from the brain that wins, through Luma's real path (scripts/harvest.py; docs/BRAIN_PLAN.md, step 3): each
+    reply exactly as the brain wrote it (Luma's JSON), after the turn's notes and the last few lines, as a device lays them out
+    (inference.turn_layout), with the short baked lines in place of Luma's steady instructions: what this brain learns is to answer
+    as if it had read them. Rows from more than one file are read in turn; the same reply to the same line is kept once."""
+    from luma.llm.inference import turn_layout
+    from luma.llm.prompts import BAKED_STEADY
+    rows, seen = [], set()
+    for path in paths:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            said = row["recent"][-1]["content"] if row.get("recent") else ""
+            key = (said, row["raw"])
+            if key in seen or not row.get("recent"):
+                continue
+            seen.add(key)
+            messages = turn_layout(BAKED_STEADY, row["this_turn"], list(row["recent"])[-recent:])
+            rows.append({"messages": messages + [{"role": "assistant", "content": row["raw"]}], "kind": row.get("kind", "harvest")})
+    return rows
+
+
 def encode(tokenizer, messages, max_len):
     """Token ids and labels: -100 (ignored) for the system line and the question, the ids themselves for Luma's reply."""
-    prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True, enable_thinking=False)
-    full = tokenizer.apply_chat_template(messages, tokenize=False, enable_thinking=False)
+    try:
+        prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        full = tokenizer.apply_chat_template(messages, tokenize=False, enable_thinking=False)
+    except Exception:
+        # A template that takes one system message only: all of them in the first, as the device does (inference._template_refused)
+        systems = [m["content"] for m in messages if m["role"] == "system"]
+        messages = [{"role": "system", "content": "\n\n".join(systems)}] + [m for m in messages if m["role"] != "system"]
+        prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        full = tokenizer.apply_chat_template(messages, tokenize=False, enable_thinking=False)
     if not full.startswith(prompt):  # a template that rewrites earlier turns: fall back to prompt + reply
         full = prompt + messages[-1]["content"] + (tokenizer.eos_token or "")
     p = tokenizer(prompt, add_special_tokens=False)["input_ids"]
@@ -675,7 +708,15 @@ def main(argv=None):
     ap.add_argument("--accumulate", type=int, default=4)
     ap.add_argument("--max-len", type=int, default=384)
     ap.add_argument("--eval", type=int, default=24, help="held-out conversations judged before and after (0 to skip)")
+    ap.add_argument("--harvest", nargs="*", default=[], help="keep.jsonl files from scripts/harvest.py: learn Luma's instructions into the "
+                    "weights from the winning brain's own replies (the safety question's practice is kept too). The gates here ask in another "
+                    "shape, so a harvested brain is judged by Human Test v2 (human-eval.yml, candidate_4b, with LUMA_BAKED=1), not here")
+    ap.add_argument("--start", type=int, default=0, help="begin at this example (where the run being resumed stopped: its conversations_seen plus its own start)")
+    ap.add_argument("--resume", default="", help="an add-on folder to go on training from (a run's adapter/): one training over many runs")
     args = ap.parse_args(argv)
+    if args.harvest:
+        args.eval = 0
+        args.max_len = max(args.max_len, 1536)
 
     import torch
     from peft import LoraConfig, get_peft_model
@@ -691,6 +732,11 @@ def main(argv=None):
     rows = conversations()
     held = held_out(rows, args.eval) if args.eval else []
     train = [r for r in rows if r not in held]
+    if args.harvest:
+        import finetune_data
+        train = harvested(args.harvest) + finetune_data.question_examples() * 3   # the safety question stays practised, as asked on a device
+        random.Random(7).shuffle(train)
+        print(f"{len(train)} harvested replies and safety questions to learn from", flush=True)
     print(f"{len(train)} conversations to learn from, {len(held)} held out to check", flush=True)
 
     tokenizer = AutoTokenizer.from_pretrained(args.base)
@@ -713,7 +759,12 @@ def main(argv=None):
     model.enable_input_require_grads()
     lora = LoraConfig(r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, bias="none", task_type="CAUSAL_LM",
                       target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
-    model = get_peft_model(model, lora)
+    if args.resume:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, args.resume, is_trainable=True)   # where the last run stopped
+        print(f"going on from {args.resume}", flush=True)
+    else:
+        model = get_peft_model(model, lora)
     for p in model.parameters():  # the add-on learns in full precision even when the brain is held in half
         if p.requires_grad:
             p.data = p.data.float()
@@ -730,6 +781,9 @@ def main(argv=None):
     started, last_save, step, seen, tokens, running = time.time(), time.time(), 0, 0, 0, None
     budget = args.minutes * 60 if args.minutes else float("inf")
     order = list(range(len(examples))) * max(1, math.ceil(args.epochs))
+    if args.start:
+        cut = args.start % len(order)
+        order = order[cut:] + order[:cut]   # go on from where the last run stopped, not from the first example again
     stopped_for_time = False
     for i, k in enumerate(order[: int(len(examples) * args.epochs)]):
         ids, labels = examples[k]
@@ -765,7 +819,8 @@ def main(argv=None):
     tokenizer.save_pretrained(out / "adapter")
     spent = time.time() - started
     report.update(steps=step, conversations_seen=seen, of=len(examples), tokens=tokens, minutes=round(spent / 60, 1),
-                  final_loss=round(running or 0.0, 4), stopped_for_time=stopped_for_time, rank=args.rank, lr=args.lr)
+                  final_loss=round(running or 0.0, 4), stopped_for_time=stopped_for_time, rank=args.rank, lr=args.lr,
+                  harvested=bool(args.harvest), resumed_from=args.resume or None, started_at=args.start, next_start=args.start + seen)
     print(f"trained {step} steps on {seen} conversations in {spent / 60:.1f} min", flush=True)
 
     if held:

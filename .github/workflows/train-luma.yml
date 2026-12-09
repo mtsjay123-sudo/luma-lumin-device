@@ -21,6 +21,12 @@ on:
         type: choice
         options: [ubuntu-24.04-arm, ubuntu-latest]
         default: ubuntu-24.04-arm
+      harvest:
+        description: "A harvest run's id (harvest-luma.yml): learn Luma's instructions into the weights from the stock brain's own kept replies. Not published: tested by Human Test v2 (human-eval.yml, candidate_4b, baked: true)"
+        default: ""
+      resume:
+        description: "A training run's id to go on from (its add-on and where it stopped), so one training runs over many days"
+        default: ""
       publish:
         description: "Publish the add-on as a release when it passes"
         type: boolean
@@ -28,6 +34,7 @@ on:
 
 permissions:
   contents: write
+  actions: read  # to fetch a harvest run's files and an earlier training's add-on
 
 jobs:
   train:
@@ -49,8 +56,29 @@ jobs:
           python -m pip install -q --prefer-binary "cryptography>=44" tzdata   # the gate runs four made-up lives through Luma itself (the month test's hard evenings)
           python -c "import torch, transformers, peft; print('torch', torch.__version__, 'transformers', transformers.__version__, 'peft', peft.__version__)"
           nproc; free -g
+      - name: The harvest, and where the last run stopped
+        if: inputs.harvest != '' || inputs.resume != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          for id in "${{ inputs.harvest }}" "${{ inputs.resume }}"; do case "$id" in *[!0-9]*) echo "a run id is digits only"; exit 1;; esac; done
+          if [ -n "${{ inputs.harvest }}" ]; then
+            gh run download "${{ inputs.harvest }}" --repo "$GITHUB_REPOSITORY" --pattern 'harvest-*' --dir "$RUNNER_TEMP/harvest"
+            ls "$RUNNER_TEMP"/harvest/*/keep.jsonl | tee "$RUNNER_TEMP/harvest-files"
+            cat "$RUNNER_TEMP"/harvest/*/keep.jsonl | wc -l
+          fi
+          if [ -n "${{ inputs.resume }}" ]; then
+            gh run download "${{ inputs.resume }}" --repo "$GITHUB_REPOSITORY" --name luma-brain --dir "$RUNNER_TEMP/resume"
+            python -c "import json; r=json.load(open('$RUNNER_TEMP/resume/eval.json')); print(r.get('next_start') or 0)" > "$RUNNER_TEMP/start"
+            echo "going on from example $(cat $RUNNER_TEMP/start)"
+          fi
       - name: Train
-        run: python scripts/train_luma.py --base "${{ inputs.base }}" --minutes "${{ inputs.minutes }}" --eval "${{ inputs.eval }}" --out out/luma-brain
+        run: |
+          EXTRA=""
+          if [ -n "${{ inputs.harvest }}" ]; then EXTRA="$EXTRA --harvest $(tr '\n' ' ' < $RUNNER_TEMP/harvest-files)"; fi
+          if [ -n "${{ inputs.resume }}" ]; then EXTRA="$EXTRA --resume $RUNNER_TEMP/resume/adapter --start $(cat $RUNNER_TEMP/start)"; fi
+          python scripts/train_luma.py --base "${{ inputs.base }}" --minutes "${{ inputs.minutes }}" --eval "${{ inputs.eval }}" --out out/luma-brain $EXTRA
       - name: Convert to one GGUF file Luma loads on top of its brain
         run: |
           git clone -q --depth 1 https://github.com/ggml-org/llama.cpp "$RUNNER_TEMP/llama.cpp"
@@ -70,6 +98,8 @@ jobs:
             Luma Home Prototype Code/out/luma-brain/eval.json
             Luma Home Prototype Code/out/luma-brain/adapter/adapter_config.json
             Luma Home Prototype Code/out/luma-brain/adapter/adapter_model.safetensors
+            Luma Home Prototype Code/out/luma-brain/adapter/tokenizer*
+            Luma Home Prototype Code/out/luma-brain/adapter/*.json
           if-no-files-found: warn
       - name: Publish when it's at least as honest as the stock brain
         if: inputs.publish && (inputs.base == 'Qwen/Qwen3-4B-Instruct-2507' || inputs.base == 'Qwen/Qwen3-1.7B')

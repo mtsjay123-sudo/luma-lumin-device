@@ -160,6 +160,25 @@ def warm(steady):
 
 
 _steady = {"text": None}  # the steady instructions the brain last read, so a quick side request can keep them
+
+
+def baked():
+    """A brain whose add-on has learned Luma's steady instructions (docs/BRAIN_PLAN.md, step 3): it reads prompts.BAKED_STEADY in
+    their place. Only LUMA_BAKED=1 says so; nothing in Luma sets it, and a stock brain always reads the whole of them."""
+    return os.environ.get("LUMA_BAKED", "").strip() == "1"
+
+
+def _harvest_note(steady, this_turn, recent, raw):
+    """What the brain read and wrote for one reply, for making teaching (scripts/harvest.py sets LUMA_HARVEST to a file of its
+    own on GitHub's machines, with made-up people). Nothing in Luma sets it: on a device nothing is ever written here."""
+    path = os.environ.get("LUMA_HARVEST", "").strip()
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write(json.dumps({"steady_chars": len(steady), "this_turn": this_turn, "recent": recent, "raw": raw}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
 last = {"raw": None}  # what the brain itself wrote for the last reply, before Luma read it (the device lab shows it for a miss)
 
 
@@ -209,6 +228,9 @@ def _plan_here(messages, memories, tools, mode, profile=None, cancel_event=None,
     # To the minute: a time that changes every microsecond made every turn's instructions new.
     now = datetime.now(ZoneInfo(os.environ.get("LUMA_TIMEZONE", "America/New_York"))).isoformat(timespec="minutes")
     steady, this_turn = build_plan_parts(memories, tools, mode, profile, now, compact=compact())
+    if baked():
+        from luma.llm.prompts import BAKED_STEADY
+        steady = BAKED_STEADY
     _steady["text"] = steady
     prompt = steady + "\n\n" + this_turn
     max_tokens = {"brief": 224, "balanced": 384, "detailed": 640}[profile["verbosity"]]
@@ -239,6 +261,7 @@ def _plan_here(messages, memories, tools, mode, profile=None, cancel_event=None,
             raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None,
                             messages=[{"role": "system", "content": prompt}] + recent, **settings)
     last["raw"] = raw
+    _harvest_note(steady, this_turn, recent, raw)
     try:
         _check_cancel(cancel_event)
         result = json.loads(raw)
