@@ -1213,6 +1213,15 @@ class Agent:
         except Exception:
             return True
 
+    def _lean(self):
+        """Fewer trips through the brain: a plain statement isn't thought over first or looked at twice, and a hard question is weighed
+        from two sides, not four (the owner, Dec 9: "make fewer trips to the brain for all"). Off until the human test says it
+        costs nothing: the owner's setting `lean_trips` decides, else LUMA_LEAN_TRIPS=1 (how the real-brain runs turn it on)."""
+        chosen = self.store.setting("lean_trips", None)
+        if chosen is not None:
+            return bool(chosen)
+        return os.environ.get("LUMA_LEAN_TRIPS", "").strip() == "1"
+
     def _one_trip(self):
         """The cloud brain answers a turn in one trip. It thinks for itself before it speaks, so the separate think-first
         and weigh-it-out trips (built to stretch a small brain on this computer: "what should I eat" took five) would only
@@ -3857,7 +3866,7 @@ class Agent:
             except Exception: pass  # a bad skill on disk never stops a reply
         note = getattr(self, "_depth_note", None)
         if note: out.append({"mind": True, "text": note})
-        if self.use_model and mind.MATTERS.search(text) and self._extra_look("think_first"):
+        if self.use_model and mind.matters(text, self._lean()) and self._extra_look("think_first"):
             try:
                 with self.lock:
                     with self._silent():
@@ -8929,7 +8938,7 @@ class Agent:
                 # isn't a hard question: it was being weighed from four sides instead of answered (the month test, Nov 20).
                 if self._extra_look("deliberate") and self._extra_look("deep_mind") and mind.is_hard(text) and not about_luma \
                         and not wants_message(text) and getattr(self, "_depth_mode", None) != "quick" and not self._memory_answers(text):
-                    return self.deliberate(text, cancel_event)
+                    return self.deliberate(text, cancel_event, scenarios=mind.SCENARIOS[:2] if self._lean() else None)   # lean: two takes and a judge, three trips, not five
             feed = re.search(r"\b(?:scroll|check|look (?:at|through)|go through|catch me up on|what'?s (?:new |happening |going on |good |poppin |popping )?(?:on|in))\s+"
                              r"(?:my\s+|the\s+)?(instagram|insta|ig|tiktok|twitter|x|facebook|fb|reddit|linkedin|youtube)\b(?!\s+trend)", lowered)
             if feed and (feed.group(0).startswith(("scroll", "check", "look", "go ", "catch")) or " my " in feed.group(0) + " " or "what's new" in feed.group(0) or "whats new" in feed.group(0)
@@ -9138,8 +9147,8 @@ class Agent:
                         if asks_for_something(text) or not rest:
                             return {"text": str(error)}
                         reply = rest  # they didn't ask to look anything up: keep talking, without the claim
-            from luma.agent.mind import MATTERS, without_disclaimers
-            if self._extra_look("deep_mind") and self.mode != "kids" and MATTERS.search(lowered) and not cancel_event.is_set():
+            from luma.agent.mind import matters, without_disclaimers
+            if self._extra_look("deep_mind") and self.mode != "kids" and matters(lowered, self._lean()) and not cancel_event.is_set():
                 reply = self.correct(reply, text, cancel_event)  # look again, catch a wrong or overconfident guess
             reply = self._keep_it_honest(reply, text, cancel_event)
             return {"text": without_disclaimers(reply, text)[:2000]}

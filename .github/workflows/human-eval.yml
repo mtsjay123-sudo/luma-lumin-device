@@ -31,6 +31,9 @@ on:
       candidate_4b:
         description: "The same, for Luma's own 4B"
         default: ""
+      lean:
+        description: "true: Luma makes fewer trips through the brain (a plain statement isn't thought over first or looked at twice, a hard question is weighed from two sides, not four). The default is off until a run says it costs nothing"
+        default: "false"
 
 concurrency:
   # one group for each kind of run: a stress run started beside the whole test must not cancel it (run 95 was, Nov 26)
@@ -42,6 +45,7 @@ env:
   HF_HUB_DISABLE_PROGRESS_BARS: "1"
   LUMA_THREADS: "4"
   LUMA_DEVICE_TIER: budget
+  LUMA_LEAN_TRIPS: ${{ inputs.lean == 'true' && '1' || '' }}
 
 jobs:
   talk:

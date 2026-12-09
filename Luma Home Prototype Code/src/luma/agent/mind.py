@@ -132,6 +132,27 @@ def mood_line(mood):
 # -- thinking ----------------------------------------------------------------------------------
 MATTERS = re.compile(r"\b(?:should i|what do you think|what would you do|advice|help me decide|is it worth|feel(?:ing)?|stressed|worried|anxious|sad|"
                      r"relationship|breakup|broke up|my (?:mom|dad|girlfriend|boyfriend|wife|husband|boss|friend)|career|quit|move to|confused|lonely)\b", re.I)
+# The lean version of MATTERS (the owner, Dec 9: "make fewer trips to the brain for all"). MATTERS also fires on a bare mention of
+# someone in their life ("my friend and i went to my mom's rn"), which is a plain statement that costs three trips through the
+# brain (think first, the reply, a second look) and needs none of the extra two. Lean: a feeling, a decision or a plain ask
+# matters; a name alone doesn't. Measured by scripts/crowd_sim.py; on real brains by human-eval.yml with `lean: true`.
+MATTERS_LEAN = re.compile(r"\b(?:should i|what do you think|what would you do|advice|help me decide|is it worth|feel(?:ing)?|stressed|worried|anxious|sad|"
+                          r"relationship|breakup|broke up|career|quit|move to|confused|lonely)\b", re.I)
+
+
+def matters(text, lean=False):
+    """Does this call for thinking first and a second look? lean: only when a feeling, a decision or a plain ask is in it."""
+    if not lean:
+        return bool(MATTERS.search(text or ""))
+    if MATTERS_LEAN.search(text or ""):
+        return True
+    from luma.agent import feelings
+    try:
+        return bool(feelings.read(text))
+    except Exception:
+        return bool(MATTERS.search(text or ""))   # unsure: as it always was
+
+
 DEEP = re.compile(r"\b(?:think (?:hard|deep(?:ly)?|it through|carefully)|really think|deep think|take your time|go deep|weigh (?:it|this|the options)|pros and cons)\b", re.I)
 
 
