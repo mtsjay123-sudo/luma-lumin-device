@@ -75,6 +75,24 @@ its name asks the brain's safety question first, since the readers ask about tha
 means your Apple Shortcuts; these are called phrases. "Every Friday at half past 7" with no AM or PM is the morning,
 as for any task that repeats.
 
+## Built the same day: it learns from its own misses, and checks the lesson worked
+
+The owner: "recursive learning ... you're not changing the model, you're just changing around it."
+
+Every reply a brain writes gets Luma's second look, and what it catches is fixed on the spot. Nothing used to be
+learned from that. Now Luma counts what its second look caught (labels and numbers, never a word said). At night a
+habit caught three times or more becomes one short line the brain is told before it replies. Then Luma measures
+itself: after two nights and twenty replies, a lesson that didn't bring the miss down by a third is dropped, and one
+that did stays with its numbers. Safety is never left to a lesson. Both apps show each one as something Luma noticed,
+and a tap undoes it. `src/luma/agent/lessons.py`; `tests/test_lessons.py`, 16, written first. Not tried on a real
+brain.
+
+**And Rust, measured first.** Luma's own code around the brain takes a median of 21 thousandths of a second a turn
+(254 real things said, no brain). A brain's reply takes seconds, and the engine that runs it is already compiled
+code. Rewriting everything around it in Rust would save less than one part in a hundred of a reply, at the cost of
+rewriting and re-proving about 3,200 tests' worth of behaviour. Not done. What makes a reply faster is fewer trips to
+the brain, and a lesson that works saves one each time.
+
 ## What comes next, in order
 
 | | What | What it needs |

@@ -3836,6 +3836,9 @@ class Agent:
                 if theirs: out.append({"mind": True, "text": theirs})
             tuned = tuning.note(self)
             if tuned: out.append({"mind": True, "text": tuned})
+            from luma.agent import lessons   # a habit its second look kept catching, told up front (and dropped if it doesn't help)
+            lesson = lessons.note(self)
+            if lesson: out.append({"mind": True, "text": lesson})
         if self.mode != "kids":
             read = [(i, p) for i, p in understanding.guess(text, 3) if i != "chat" and p >= 0.15]
             if read:
@@ -5254,6 +5257,11 @@ class Agent:
             if self.mode != "kids": tuning.night(self, now)   # Luma looks at its own day and writes down anything it changes
         except Exception:
             pass
+        try:
+            from luma.agent import lessons
+            lessons.night(self, now)   # and at what its second look kept catching: a habit becomes a lesson, a lesson that didn't help goes
+        except Exception:
+            pass
 
         def tidy():
             from luma.memory import life
@@ -5337,6 +5345,8 @@ class Agent:
                     from luma.agent import inner as _inner
                     _inner.wake(self)  # the day this Luma was first on, kept once
                     _inner.moment(self, text, getattr(self, "_caught", None))  # this turn, as labels: what they felt, what Luma got wrong
+                    from luma.agent import lessons as _lessons
+                    _lessons.moment(self, getattr(self, "_caught", None))   # counted, so a habit can be learned from (labels only)
                     from luma.agent import pickup as _pickup
                     if isinstance(result, dict): _pickup.said_back(self, result.get("text"))   # a word of theirs said back once is enough for today
                 except Exception:
@@ -8484,7 +8494,7 @@ class Agent:
                             r"i(?:'ve| have)? (?:ever )?(?:told|said to) (?:you|u)))?(?: (?:please|now|for good|forever))?\W*$", re.I)
     FORGET_YES = re.compile(r"^\W*yes,? (?:forget|erase|delete|wipe) (?:everything|it all|all of it)\W*$", re.I)
     LEARNED = ("their_style", "style_stats", "taught_words", "picked_up", "tuned", "tuning_log", "spoke_up", "humor_taste", "depth_prefs", "late_nights", "early_starts", "leaning_note_at",
-               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked", "phrases")
+               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked", "phrases", "lessons")
 
     def forget_everything(self):
         """"Forget everything about me", after a spoken yes: every memory (and what each one meant), every check-in, the

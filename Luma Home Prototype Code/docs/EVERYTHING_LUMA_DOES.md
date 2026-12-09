@@ -94,6 +94,9 @@ How each line is marked:
   still waits for the tap, a payment for its two verifications and a text for a yes. Also at a time ("every Friday at
   7pm, movie night"). Shown in both apps, forgotten with a word or a tap. [built; not tried with a real brain, a real
   microphone or a real home]
+- **It learns from its own misses and checks the lesson worked** (Dec 9): what its second look keeps catching becomes a
+  short lesson the brain is told up front; two nights later, a lesson that didn't bring the miss down is dropped.
+  Labels and counts only, shown in both apps, undone with a tap. [built; not tried on a real brain]
 - **[next]** It notices what's asked for together again and again and offers a phrase for it, once. A phrase that
   runs when the phone comes home.
 - Its own brain, made from the best open one, trained on Luma's own practice and gated on the human test. [contest

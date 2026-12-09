@@ -24,6 +24,9 @@ def rows(agent):
         out.append({"key": "tuned:" + change["id"], "text": text, "because": [reason]})
     for word in pickup.view(agent)[:20]:
         out.append({"key": "word:" + word["word"], "text": f"“{word['word']}” is a word of yours", "because": [{"said": word["in"], "at": word.get("at")}]})
+    from luma.agent import lessons
+    for row in lessons.view(agent):   # a habit of its own that Luma is watching, with its own count
+        out.append({"key": "lesson:" + row["kind"], "text": row["text"], "because": [{"noticed": lessons.noticed(row), "at": row.get("since")}]})
     from luma.agent import phrases
     for taught in phrases.view(agent):   # a phrase they taught Luma, and what it does
         out.append({"key": "taught:" + taught["phrase"], "text": f"When you say “{taught['phrase']}”, I do this: {', '.join(taught['steps'])}",
@@ -39,6 +42,9 @@ def forget(agent, key):
         pickup.forget(agent, key[5:])
     elif key.startswith("tuned:"):
         tuning.undo(agent, key[6:])
+    elif key.startswith("lesson:"):
+        from luma.agent import lessons
+        lessons.undo(agent, key[7:])
     elif key.startswith("taught:"):
         from luma.agent import phrases
         phrases.forget(agent, key[7:])
