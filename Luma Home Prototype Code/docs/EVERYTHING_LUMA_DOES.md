@@ -89,6 +89,13 @@ How each line is marked:
 - "That's too long" changes it from the very next reply, and every night it tunes itself on its own day. Every change
   can be seen and undone. [built]
 - Learns how each person wants to be met. [built]
+- **It can be taught a phrase** (Dec 9, `docs/TEN_TIMES.md`): "when I say movie night, dim the lights, turn on the TV
+  and put on Netflix", said once. From then on "movie night" does all three, each through its own path, so a door
+  still waits for the tap, a payment for its two verifications and a text for a yes. Also at a time ("every Friday at
+  7pm, movie night"). Shown in both apps, forgotten with a word or a tap. [built; not tried with a real brain, a real
+  microphone or a real home]
+- **[next]** It notices what's asked for together again and again and offers a phrase for it, once. A phrase that
+  runs when the phone comes home.
 - Its own brain, made from the best open one, trained on Luma's own practice and gated on the human test. [contest
   done; which brain ships is the owner's call]
 - Small brain at home, bigger brain when it matters: the computer's, then a cloud brain only on the owner's yes ("it

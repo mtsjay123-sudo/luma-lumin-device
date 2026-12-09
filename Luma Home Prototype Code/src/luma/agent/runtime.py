@@ -8484,7 +8484,7 @@ class Agent:
                             r"i(?:'ve| have)? (?:ever )?(?:told|said to) (?:you|u)))?(?: (?:please|now|for good|forever))?\W*$", re.I)
     FORGET_YES = re.compile(r"^\W*yes,? (?:forget|erase|delete|wipe) (?:everything|it all|all of it)\W*$", re.I)
     LEARNED = ("their_style", "style_stats", "taught_words", "picked_up", "tuned", "tuning_log", "spoke_up", "humor_taste", "depth_prefs", "late_nights", "early_starts", "leaning_note_at",
-               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked")
+               "rapport_offered_at", "about", "welcome_answers", "exes", "ex_asked", "phrases")
 
     def forget_everything(self):
         """"Forget everything about me", after a spoken yes: every memory (and what each one meant), every check-in, the
@@ -8625,6 +8625,14 @@ class Agent:
             running_a_task = getattr(self, "_turn_channel", None) == "task"   # a task running never makes another task
             if woke is not None and nap.WAKE.match(self._said_raw or text):   # called out of a nap with nothing else said: "luma?", "wake up"
                 return {"text": nap.woke_line(woke), "section": "nap", "handy": True}
+            # A phrase of theirs that does several things (luma.agent.phrases; Dec 9): "when I say movie night, dim the
+            # lights and turn on the TV" is kept, and from then on "movie night" alone does both, each through this same
+            # path, so each still waits for whatever it always waits for. After the safety net; before the message is split
+            # into its asks, since the sentence that teaches one has several in it.
+            if not getattr(self, "_in_several", False):
+                from luma.agent import phrases
+                taught = phrases.heard(self, text, cancel_event, task=running_a_task)   # a task they set can run one, never teach one
+                if taught is not None: return taught
             # Five or ten things in one message (luma.agent.several): each done in turn through this same path, after the
             # safety net has read the whole message. Never anything the safety readers read, and never someone hurting.
             if not running_a_task and not getattr(self, "_in_several", False) and self.HELD_NONE():

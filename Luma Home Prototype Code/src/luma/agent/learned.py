@@ -2,7 +2,8 @@
 (docs/PRESENCE_MASTER_PROMPT.md, 3.2: "nothing learned is a guess they can't see").
 
 One list for both apps: how they want to be met (luma.agent.rapport), the words of theirs Luma picked up
-(luma.agent.pickup) and what Luma changed about itself (luma.agent.tuning). Each line has its reason, in their own
+(luma.agent.pickup), what Luma changed about itself (luma.agent.tuning) and the phrases they taught it
+(luma.agent.phrases). Each line has its reason, in their own
 words or Luma's own count, and a key that takes it back.
 """
 from __future__ import annotations
@@ -23,6 +24,10 @@ def rows(agent):
         out.append({"key": "tuned:" + change["id"], "text": text, "because": [reason]})
     for word in pickup.view(agent)[:20]:
         out.append({"key": "word:" + word["word"], "text": f"“{word['word']}” is a word of yours", "because": [{"said": word["in"], "at": word.get("at")}]})
+    from luma.agent import phrases
+    for taught in phrases.view(agent):   # a phrase they taught Luma, and what it does
+        out.append({"key": "taught:" + taught["phrase"], "text": f"When you say “{taught['phrase']}”, I do this: {', '.join(taught['steps'])}",
+                    "because": [{"said": taught["said"], "at": taught.get("at")}]})
     return out
 
 
@@ -34,6 +39,9 @@ def forget(agent, key):
         pickup.forget(agent, key[5:])
     elif key.startswith("tuned:"):
         tuning.undo(agent, key[6:])
+    elif key.startswith("taught:"):
+        from luma.agent import phrases
+        phrases.forget(agent, key[7:])
     else:
         agent.store.set_setting(rapport.KEY, rapport.drop(agent.store.setting(rapport.KEY), key))
     return rows(agent)

@@ -491,6 +491,9 @@ Each of these went out, or would have, before it was found. Each now has a test.
 
 ---
 
+- **Phrases they teach** ("when I say movie night, ...", Dec 9): tried through a whole Luma with no brain and with
+  stand-in hubs. Never with a real brain, by voice through a microphone, or in a real home.
+
 ## 5. Decisions that are the owner's
 
 - Paste `supabase/LUMA_CLOUD.sql` into Supabase (SQL Editor, Run). Everything in "Connection" waits on it.
