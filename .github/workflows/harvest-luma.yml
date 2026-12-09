@@ -5,6 +5,9 @@
 name: Harvest teaching for Luma's brain
 
 on:
+  push:
+    branches: [claude/hopeful-feynman-z2294x]
+    paths: [".github/workflows/harvest-luma.yml"]   # a new workflow can't be started by hand until it's on main: a push of it starts it
   workflow_dispatch:
     inputs:
       shards:
@@ -27,7 +30,7 @@ jobs:
       shards: ${{ steps.list.outputs.shards }}
     steps:
       - id: list
-        run: echo "shards=$(python3 -c "import json; print(json.dumps(list(range(int('${{ inputs.shards }}')))))")" >> "$GITHUB_OUTPUT"
+        run: echo "shards=$(python3 -c "import json; print(json.dumps(list(range(int('${{ inputs.shards || 10 }}')))))")" >> "$GITHUB_OUTPUT"
 
   harvest:
     needs: plan
@@ -64,8 +67,8 @@ jobs:
           echo "LUMA_MODEL_PATH=$RUNNER_TEMP/brains/q4b.gguf" >> "$GITHUB_ENV"
       - name: Harvest
         run: |
-          PYTHONPATH=src:tests:scripts python scripts/harvest.py --people 400 --shard "${{ matrix.shard }}/${{ inputs.shards }}" \
-            --minutes "${{ inputs.minutes }}" --seed "${{ inputs.seed }}" --out out/harvest
+          PYTHONPATH=src:tests:scripts python scripts/harvest.py --people 400 --shard "${{ matrix.shard }}/${{ inputs.shards || '10' }}" \
+            --minutes "${{ inputs.minutes || '300' }}" --seed "${{ inputs.seed || '29' }}" --out out/harvest
           wc -l out/harvest/*.jsonl
       - name: Counts
         if: always()
