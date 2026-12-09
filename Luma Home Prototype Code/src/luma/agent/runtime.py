@@ -8273,6 +8273,9 @@ class Agent:
             return None
         if answer.lower() in self.NOT_AN_ANSWER or self.CODE_CHARS.search(answer):
             return None   # "undefined", "lol", "huh": never kept as their sister's name (the stress test, Nov 26)
+        if re.search(r"\bname\b", asked["about"], re.I) and len(answer.split()) > 3 \
+                and re.search(r"\b(?:was|were|is|are|am|went|got|had|did|played|playing|said|saw|been|do|does|have|has|just|lol|bro)\b", answer, re.I):
+            return None   # a sentence isn't a name: "sleep token was playing att the gym bro" was kept as their sister's (the crowd, Dec 9)
         if answer == answer.lower() and re.search(r"\b(?:name|birthday|bday|street|city|team|movie|song|show|book)\b", asked["about"], re.I):
             answer = " ".join(w[:1].upper() + w[1:] for w in answer.split())  # "dana" -> "Dana", "june 3" -> "June 3"
         about = re.sub(r"^our\b", "Our", re.sub(r"^my\b", "My", asked["about"], flags=re.I), flags=re.I)
