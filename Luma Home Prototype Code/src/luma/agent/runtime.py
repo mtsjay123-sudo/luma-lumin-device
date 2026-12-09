@@ -3098,6 +3098,11 @@ class Agent:
         from luma.agent import abilities
         from luma.agent.later_mail import fix_typos
         asked = abilities.asked(fix_typos(text))
+        offered = getattr(self, "_offered_full_list", None)
+        if asked is None and offered is not None and offered == getattr(self, "_turn_no", 0) - 1 and abilities.YES.match(str(text or "")) \
+                and self.mode != "kids":
+            self._offered_full_list = None
+            return {"text": abilities.overview(self._ability_state()), "capabilities": True}   # "Want the whole list?" / "yes"
         if asked is None or self.mode == "kids": return None
         state = self._ability_state()
         if asked == "all":
@@ -3106,7 +3111,10 @@ class Agent:
                 return {"text": "I'm here. What's going on?"}   # "bestie help", "omg help me": someone needs a hand, not the list of what Luma does
             if not abilities.ASKS_ALL.search(raw):
                 return None   # the words were rewritten into "what can you do"; theirs ("thank you, you always help") didn't ask it
-            return {"text": abilities.overview(state), "capabilities": True}
+            if abilities.FULL.search(raw):
+                return {"text": abilities.overview(state), "capabilities": True}
+            self._offered_full_list = getattr(self, "_turn_no", 0)   # a yes as the very next thing said gets the whole list
+            return {"text": abilities.short(state), "capabilities": True}
         key, raw = asked
         if key is None:
             return {"text": abilities.unknown(raw, state), "capabilities": True}

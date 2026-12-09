@@ -81,6 +81,24 @@ def _join(items):
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+# The crowd simulation (Dec 9, a million made-up people): "what can you do" got the whole list, 448 words, about three minutes
+# out loud on a lamp; 89,147 turns were "far too long to say", every one of them this. Asked plainly, Luma says the short one and
+# offers the rest; the whole list is for "everything you can do", "the full list", or a yes right after the offer.
+SHORT = ("Here's what I can do, in short: talk about anything, and remember what matters to you. Alarms, timers, reminders and lists. "
+         "Music and sleep sounds. The news, the weather and scores. Your lights and TV once they're connected. And with your OK, "
+         "emails, texts and your calendar. Want the whole list?")
+
+
+def short(state):
+    """The short answer, true to what's connected: email and the calendar are named as waiting when they are."""
+    if state.get("mail") and state.get("calendar"):
+        return SHORT
+    return SHORT.replace("emails, texts and your calendar.", "texts, and emails and your calendar once you connect them.")
+FULL = re.compile(r"\b(?:everything|all (?:of )?the things|all) (?:that )?(?:you|luma|u) (?:can|could) do\b|\b(?:the )?(?:whole|full|entire|complete) list\b|"
+                  r"\ball (?:your|of your|ur) (?:abilities|capabilities|features|skills)\b|\bin (?:full|detail)\b", re.I)
+YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|go ahead|please|yes please|go for it|tell me|let'?s hear it|hit me)\W*(?:please)?\W*$", re.I)
+
+
 def overview(state):
     mail = "" if state.get("mail") else " (connect your email in Apps first; it takes a minute)"
     cal = "" if state.get("calendar") else " (paste your calendar's link in Apps)"

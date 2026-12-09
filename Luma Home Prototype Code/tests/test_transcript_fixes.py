@@ -117,7 +117,13 @@ class WhatLumaCanDoTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_what_can_you_do_is_answered_from_what_is_real(self):
+        # Since Dec 9 a plain ask gets the short answer (the whole list was three minutes out loud) and the whole list is asked for;
+        # both say what isn't connected yet.
         for said in ["what can you do?", "tell em what luma can do", "what are your features", "help"]:
+            reply = self.agent.chat(said)
+            self.assertTrue(reply.get("capabilities"), said)
+            self.assertIn("once you connect them", reply["text"], said)  # not connected yet, so it says so
+        for said in ["tell me everything you can do", "what can you do, the full list"]:
             reply = self.agent.chat(said)
             self.assertTrue(reply.get("capabilities"), said)
             self.assertIn("News, live", reply["text"])
