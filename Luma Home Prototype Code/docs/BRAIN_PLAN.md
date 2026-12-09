@@ -61,6 +61,8 @@ has the input `budget_parts`. Six runs, the same code, `only: conversation`, `ti
 the $250 setting, the computer setting, and the computer setting with each of `looks`, `rewrite`, `notes` and `window`
 taken the $250 way.
 
+**Result (runs 122 to 127, Dec 9):** the stock 4B passed 194 of 230 on the $250 setting, 195 on the computer setting, and 188, 200, 191 and 188 with looks, rewrite, notes and window taken the $250 way. No part meets the rule, and on conversations the two settings don't differ (195 against 194): the drop runs 117 and 121 showed isn't reproduced here. Nothing is switched.
+
 **Rule:** a part is what costs the stock 4B when its run passes more turns than the computer run by a gap that chance
 gives less than 5 times in 100, and it's the only one that does. Then the owner is told, with the numbers, and decides
 whether a computer-class Luma drops it. If no single part does, that's said, and the next run takes them two at a time.
