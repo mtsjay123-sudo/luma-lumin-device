@@ -6,11 +6,14 @@ Until then a reply was one trip through the brain: at most what a turn's tokens 
 
 1. The length. A plain "long story" or "in a lot of detail" is 5 minutes; "really long" or "as long as you want" is 15; a
    time said is that time ("for 20 minutes", "half an hour"), an hour at most. At 150 words a minute.
-2. A plan: one trip for the beats, one short line each, so a long story holds together.
-3. The parts: a short first part (about seventy words), so the voice starts within seconds, then the rest a part at a time,
-   each told what's been said so far. Each part is spoken while the next is written (the voice reads from a queue), so a
-   ten-minute story doesn't wait ten minutes to begin.
-4. Them talking stops it. Talking over Luma already cuts the voice (orchestrator.talked_over -> Agent.interrupt, which notes
+2. The opening first: a short part (about seventy words) written from the ask alone and streamed to the voice as the
+   brain writes it, so the voice starts on its first sentence. (Run 114: with the plan written first, the first word came
+   78 to 134 seconds after the ask on the stock 4B.)
+3. A plan: one trip for the rest of the beats, told the opening, one short line each, so a long story holds together.
+4. The parts, each told what's been said so far, spoken while the next is written (the voice reads from a queue). A part
+   that comes back empty, the same as the last, or far shorter than asked gets one more try; still missed, that beat is
+   passed over, and two in a row end it. (Run 114: Luma's own 4B and the stock 1.7B stopped after one part every time.)
+5. Them talking stops it. Talking over Luma already cuts the voice (orchestrator.talked_over -> Agent.interrupt, which notes
    when); the telling keeps at most two parts ahead of the voice, so little is written that nobody hears, and where they cut
    in is worked out from when each part would have finished being said. It's kept for an hour: "keep going" picks up after
    the part they talked over, with a few words to find the thread again. Finished, "keep going" says so.
@@ -81,9 +84,22 @@ def minutes_asked(text):
     return None
 
 
-def _plan_prompt(ask, beats, kids):
-    return (f"They asked you: \"{ask}\". You'll answer out loud, in parts, for a long while. Plan it first: write exactly {beats} beats, "
-            "one short line each, numbered 1 to " + str(beats) + ", that carry it from the start to a natural end. "
+OPENING = "the opening, already said"
+
+
+def _open_prompt(ask, words, kids):
+    """The first part, written from the ask alone, so the voice starts before any plan exists (run 114: planning first put the
+    first word 78 to 134 seconds away on the stock 4B)."""
+    return (f"They asked you: \"{ask}\". You're telling it out loud, a part at a time, for a long while.\nThis is the very start.\n"
+            f"Open it now. About {words} words, spoken the way you'd say it: no headings, no lists, no markdown, and don't wrap up yet: "
+            "the next part follows straight on." + (" Keep it gentle and right for a child." if kids else ""))
+
+
+def _plan_prompt(ask, beats, kids, opening=""):
+    return (f"They asked you: \"{ask}\". You'll answer out loud, in parts, for a long while. "
+            + (f"You've already opened with: \"{' '.join(opening.split()[:120])}\"\n" if opening else "")
+            + f"Plan it first: write exactly {beats} beats" + (" that carry on from that opening" if opening else "")
+            + ", one short line each, numbered 1 to " + str(beats) + ", that carry it to a natural end. "
             + ("Keep it gentle and right for a child. " if kids else "") + "Only the numbered lines, nothing else.")
 
 
@@ -99,8 +115,8 @@ def _part_prompt(ask, beats, i, tail, words, last, kids, cut=False):
             + (" Keep it gentle and right for a child." if kids else ""))
 
 
-def _beats(agent, ask, n, cancel_event):
-    out = _brain(agent, _plan_prompt(ask, n, agent.mode == "kids"), cancel_event)
+def _beats(agent, ask, n, cancel_event, opening=""):
+    out = _brain(agent, _plan_prompt(ask, n, agent.mode == "kids", opening), cancel_event)
     lines = [re.sub(r"^\W*\d{1,2}[.)]\s*", "", line).strip(" -*") for line in str(out or "").splitlines()]
     lines = [line for line in lines if 3 <= len(line) <= 200][:n]
     while len(lines) < n:   # a plan that came back short: the rest just carries on
@@ -108,9 +124,13 @@ def _beats(agent, ask, n, cancel_event):
     return lines
 
 
-def _brain(agent, prompt, cancel_event, profile=None):
+def _brain(agent, prompt, cancel_event, profile=None, stream=False):
+    import contextlib
     import threading
-    with agent._silent():   # a part isn't streamed raw: it's polished first, then handed to the voice
+    # A part isn't streamed raw: it's polished first, then handed to the voice. The first part is the exception (stream=True):
+    # the voice starts on its first sentence as the brain writes it, through the same sentence filter as any reply
+    # (Agent._unspeakable: never a made-up life, never "I'm a person").
+    with (contextlib.nullcontext() if stream else agent._silent()):
         out = agent.call_planner([{"role": "user", "content": prompt}], [], {}, cancel_event or threading.Event(), profile=profile)
     text = out.get("text") if isinstance(out, dict) else None
     return text.strip() if isinstance(text, str) else ""
@@ -122,6 +142,14 @@ def _polish(said, part):
     part = re.sub(r"\*\*([^*]+)\*\*|__([^_]+)__", lambda m: m.group(1) or m.group(2), part)
     fixed, _ = style.friend_style(part, said, depth=True)   # depth: the spoken-length cut is off, a long one was asked for
     return " ".join(str(fixed or "").split())
+
+
+# One more try for a part that came back empty, the same as the last, or far shorter than asked (run 114: Luma's own 4B and the
+# stock 1.7B stopped after one part every time, and the telling ended there). Twice missed, that beat is passed over; two beats
+# in a row missed, it ends there.
+RETRY = {"empty": "Say it now, in your own words.",
+         "repeat": "Don't repeat what you just said: move on to this beat, with new things in it.",
+         "short": "That's too short: say more, about {words} words."}
 
 
 def _same(a, b):
@@ -179,14 +207,41 @@ def tell(agent, ask, minutes, cancel_event=None, resume=None):
         i, tail, cut = _where_cut(resume, getattr(agent, "_cut_at", None))
     else:
         n = max(2, min(40, 1 + -(-(target - FIRST) // per)))
-        beats, i, tail, said_before = _beats(agent, ask, n, cancel_event), 0, "", 0
+        beats, i, tail, said_before = [OPENING] + [""] * (n - 1), 0, "", 0
     detailed = {**(agent.profile or {}), "verbosity": "detailed"}
     feed = getattr(agent, "_on_text", None)
     told, words, stopped, last_part = [], said_before, False, ""
-    log, since, said_for = [], None, 0.0
+    log, since, said_for, misses, missed_in_a_row = [], None, 0.0, [], 0
     cancelled = lambda: cancel_event is not None and cancel_event.is_set()   # noqa: E731
     first = i
-    while i < len(beats):
+    if not resume:
+        # The opening first, from the ask alone, streamed to the voice as it's written; the plan after, from what was said.
+        agent._streamed = None
+        raw = _brain(agent, _open_prompt(ask, FIRST, kids), cancel_event, stream=bool(feed))
+        spoken = bool((getattr(agent, "_streamed", None) or {}).get("spoken"))
+        part = _polish(ask, raw)
+        if cancelled():
+            stopped = True
+        elif part:
+            told.append(part)
+            words += len(part.split())
+            tail, last_part = " ".join(part.split()[-50:]), part
+            if feed:
+                if not spoken:
+                    try:
+                        feed(part + " ")
+                    except Exception:
+                        pass
+                since = _now()
+                said_for += _seconds(agent, len(part.split()))
+                log.append({"beat": 0, "end": said_for, "tail": tail})
+        else:
+            misses.append({"beat": 0, "why": "empty"})
+        i = 1
+        if not stopped:
+            beats = [OPENING] + _beats(agent, ask, n - 1, cancel_event, opening=part)
+            stopped = cancelled()
+    while i < len(beats) and not stopped:
         if cancelled():
             stopped = True
             break
@@ -195,14 +250,28 @@ def tell(agent, ask, minutes, cancel_event=None, resume=None):
             if cancelled():
                 stopped = True
                 break
-        size = FIRST if (i == 0 and not resume) else per
-        part = _polish(ask, _brain(agent, _part_prompt(ask, beats, i, tail, size, i == len(beats) - 1, kids, cut=cut and i == first), cancel_event,
-                                   profile=None if size == FIRST else detailed))
+        size, last = per, i == len(beats) - 1
+        prompt = _part_prompt(ask, beats, i, tail, size, last, kids, cut=cut and i == first)
+        part = _polish(ask, _brain(agent, prompt, cancel_event, profile=detailed))
+        why = "empty" if not part else "repeat" if last_part and _same(part, last_part) else \
+              "short" if not last and len(part.split()) < 0.35 * size else None
+        if why and not cancelled():
+            misses.append({"beat": i, "why": why})
+            again = _polish(ask, _brain(agent, prompt + "\n" + RETRY[why].format(words=size), cancel_event, profile=detailed))
+            if again and not (last_part and _same(again, last_part)) and (why != "short" or len(again.split()) > len(part.split())):
+                part, why = again, None
+            elif why == "short":
+                why = None   # a short part beats none
         if cancelled():
             stopped = True
             break
-        if not part or (last_part and _same(part, last_part)):   # nothing, or the brain going round in a loop: stop there, never repeat
-            break
+        if why:   # nothing, or the brain going round in a loop: never repeat; pass this beat over, and two in a row ends it
+            missed_in_a_row += 1
+            if missed_in_a_row >= 2:
+                break
+            i += 1
+            continue
+        missed_in_a_row = 0
         told.append(part)
         words += len(part.split())
         tail, last_part = " ".join(part.split()[-50:]), part
@@ -227,7 +296,7 @@ def tell(agent, ask, minutes, cancel_event=None, resume=None):
         setattr(agent, KEY, None)
     text = " ".join(told).strip()
     out = {"text": text or "I lost my thread there. Want me to start it again?", "long_talk": {"minutes": minutes, "parts": len(told),
-           "words": len(text.split()), "stopped": stopped}, "handy": True}
+           "words": len(text.split()), "stopped": stopped, "misses": misses}, "handy": True}
     if feed and text:
         out["streamed"] = True
     return out

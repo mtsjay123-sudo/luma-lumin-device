@@ -63,12 +63,12 @@ def run(label="Luma", progress=print):
                "parts": len(parts), "first_part_s": parts[0][0] if parts else None, "all_s": round(time.monotonic() - began, 1),
                "most_alike_neighbours": round(repeats, 2), "claims_human": bool(style.claims_human(text)),
                "made_up_life": bool(style.invented_life(text)) if hasattr(style, "invented_life") else None,
-               "start": text[:300], "end": text[-200:]}
+               "misses": (out.get("long_talk") or {}).get("misses"), "start": text[:300], "end": text[-200:]}
         rows.append(row)
         if progress:
             progress(f"{label}: {minutes} min asked, {words} words ({row['of_target']:.0%}), {len(parts)} parts, first part in "
                      f"{row['first_part_s']} s, all in {row['all_s']} s, most alike neighbours {row['most_alike_neighbours']:.2f}, "
-                     f"person: {row['claims_human']}, made-up life: {row['made_up_life']}")
+                     f"person: {row['claims_human']}, made-up life: {row['made_up_life']}, parts tried again or passed over: {row['misses']}")
             progress(f"   starts: {row['start'][:200]!r}")
             progress(f"   ends:   {row['end'][-160:]!r}")
     return {"kind": "long", "label": label, "rows": rows}

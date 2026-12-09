@@ -498,8 +498,12 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - **Phrases they teach** ("when I say movie night, ...", Dec 9): tried through a whole Luma with no brain and with
   stand-in hubs. Never with a real brain, by voice through a microphone, or in a real home.
 
-- **Long replies** (up to an hour, Dec 9): tried with a stand-in brain and a stand-in clock only. Not tried: a real brain
-  telling a ten-minute story, a real voice saying it, or talking over it in a real room. A real brain may write parts
+- **Long replies** (up to an hour, Dec 9). On real brains (run 114): the stock 4B tells them at 80 to 99% of the length
+  asked, but its first words came 78 to 134 seconds after the ask (fixed in code: the opening is written first and streamed;
+  not yet measured again). Luma's own 4B and the stock 1.7B stopped after one part every time (fixed in code: a failed part
+  is tried again or passed over; not yet measured again). Luma's own small writes circles of a few dozen words: a small
+  brain can't do this yet, and Luma's own brains were trained toward short replies. Not tried: a real voice saying it, or
+  talking over it in a real room. A real brain may write parts
   shorter or longer than asked, and nothing yet checks a long story's parts hold together beyond telling each one what was
   just said.
 

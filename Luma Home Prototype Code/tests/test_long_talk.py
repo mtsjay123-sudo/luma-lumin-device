@@ -199,6 +199,87 @@ class TalkingOverIt(Luma):
         self.assertIsNone(getattr(self.agent, long_talk.KEY, None) and getattr(self.agent, long_talk.KEY).get("next") == 1 or None)
 
 
+class FoundOnRealBrains(Luma):
+    """Run 114 (Dec 9, `only: long`, three long asks on each brain): the stock 4B told them at 80 to 99% of the length asked, but
+    the first words came 78 to 134 seconds after the ask, since a plan was written first; Luma's own 4B and the stock 1.7B
+    stopped after one part every time (2 to 14% of the length), and the telling ended at the first part that failed."""
+
+    def test_the_opening_is_written_before_the_plan_and_the_plan_hears_it(self):
+        self.say("tell me a long story")
+        first_part = next(n for n, a in enumerate(self.brain.asked) if "About " in a)
+        plan = next(n for n, a in enumerate(self.brain.asked) if "Plan it first" in a)
+        self.assertLess(first_part, plan)
+        self.assertIn("already opened with", self.brain.asked[plan])
+        self.assertIn("The fox walked on, part 1", self.brain.asked[plan])
+
+    def test_the_opening_is_streamed_to_the_voice_as_the_brain_writes_it(self):
+        self.agent.planner = None
+        said_by_brain = []
+
+        def plan(messages, context, allowed, mode=None, on_text=None, **kwargs):
+            last = str(messages[-1].get("content") or "")
+            if "Plan it first" in last:
+                n = int(last.split("write exactly ")[1].split(" ")[0])
+                return {"type": "reply", "text": "\n".join(f"{i + 1}. place {i + 1}" for i in range(n))}
+            if "This is the very start" in last and on_text:
+                for chunk in ("Once upon a time there was a fox. ", "She lived by a river. ", "And the river sang. "):
+                    said_by_brain.append(chunk)
+                    on_text(chunk)
+                return {"type": "reply", "text": "".join(said_by_brain)}
+            if "About " in last:
+                return self.brain(messages, context, allowed, mode)
+            return {"type": "reply", "text": "NO"}
+        with mock.patch("luma.llm.brain.plan", plan):
+            out = self.say("tell me a long story")
+        self.assertTrue(said_by_brain)
+        self.assertTrue(self.heard[0].startswith("Once upon a time"))             # the voice began as the brain wrote
+        self.assertEqual(sum("Once upon a time" in h for h in self.heard), 1)      # and the opening wasn't said twice
+        self.assertIn("long_talk", out)
+
+    def test_a_part_that_repeats_the_last_gets_one_more_try(self):
+        brain, done = self.brain, []
+
+        def once_again(messages, context, allowed, mode=None, *a, **k):
+            last = str(messages[-1].get("content") or "")
+            if "Say beat 2 of" in last and not done:
+                done.append(1)
+                return {"type": "reply", "text": "The fox walked on, part 1. " + " ".join(f"w1x{k}" for k in range(60)) + "."}
+            return brain(messages, context, allowed, mode)
+        self.agent.planner = once_again
+        out = self.say("tell me a long story")
+        self.assertEqual(out["long_talk"]["misses"], [{"beat": 1, "why": "repeat"}])
+        self.assertTrue(any("Don't repeat what you just said" in a for a in brain.asked))
+        self.assertGreaterEqual(len(out["text"].split()), 0.85 * 5 * long_talk.WPM)
+
+    def test_a_brain_that_keeps_failing_passes_a_beat_over_and_two_in_a_row_ends_it(self):
+        brain = self.brain
+
+        def stuck(messages, context, allowed, mode=None, *a, **k):
+            last = str(messages[-1].get("content") or "")
+            if "Say beat 3 of" in last or "Say beat 5 of" in last or "Say beat 6 of" in last:
+                return {"type": "reply", "text": ""}
+            return brain(messages, context, allowed, mode)
+        self.agent.planner = stuck
+        out = self.say("talk to me for 10 minutes")
+        misses = [m["beat"] for m in out["long_talk"]["misses"]]
+        self.assertEqual(misses, [2, 4, 5])                                      # beat 3 passed over; 5 and 6 in a row end it
+        self.assertEqual(out["long_talk"]["parts"], 3)                           # the opening, beat 2 and beat 4
+
+    def test_a_part_far_shorter_than_asked_is_asked_for_more(self):
+        brain, done = self.brain, []
+
+        def terse(messages, context, allowed, mode=None, *a, **k):
+            last = str(messages[-1].get("content") or "")
+            if "Say beat 2 of" in last and not done:
+                done.append(1)
+                return {"type": "reply", "text": "Then night fell."}
+            return brain(messages, context, allowed, mode)
+        self.agent.planner = terse
+        out = self.say("tell me a long story")
+        self.assertEqual(out["long_talk"]["misses"], [{"beat": 1, "why": "short"}])
+        self.assertTrue(any("That's too short: say more" in a for a in brain.asked))
+
+
 class NothingElseWaitsOnIt(Luma):
     def test_while_luma_waits_for_the_voice_its_lock_is_free_so_a_timer_can_go_off(self):
         got = []
