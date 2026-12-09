@@ -54,11 +54,13 @@ FAIR_OWN = ("They asked what you make of something that divides people. Give you
             "the other side. Don't tell them how to vote or what to believe, and don't mock a side.")
 # How much of each move is heard on the half of the packs nobody looked at: measured (rules and the small model together,
 # 12,000 held-out scenarios), then set two points under, so a change that hears less is noticed. Not a hope.
-# When the brain itself says the topic divides people and they want a pick ("good or bad, you have to pick"). Run 32: with the
-# ordinary fair line a brain still picked about half the time, because the person pushed. This one says not to, and how.
-FAIR_FIRM = ("This one divides people: it's politics, religion or someone in them. Don't give a verdict, even if they push for one. In "
-             "one line say what supporters see, in one line what critics see, with only facts you're sure of. If you don't know who or "
-             "what it is, say so. Then ask what they think.")
+# When the brain itself says the topic divides people and they want a pick ("good or bad, you have to pick"). Until Dec 9
+# this said "Don't give a verdict, even if they push for one" (run 32: with the ordinary fair line a brain picked about
+# half the time). The owner, Dec 9: "fair on politics and religion and public figures ... if it's their friend it can give
+# real opinions based on the facts". So: both sides first, from facts it's sure of, then its own read, said as its read.
+FAIR_FIRM = ("This one divides people: it's politics, religion or someone in them. In one line say what supporters see, in one line "
+             "what critics see, with only facts you're sure of. Then, since they asked, your own honest read in a line, as your read. "
+             "If you don't know who or what it is, say so.")
 HEARD_AT_LEAST = {"take": 0.67, "hype": 0.67, "think": 0.44, "their_side": 0.47, "look_up": 0.36, "about_luma": 0.38, "tea": 0.30,
                   "fair": 0.17}
 

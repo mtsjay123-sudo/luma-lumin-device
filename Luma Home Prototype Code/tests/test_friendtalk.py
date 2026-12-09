@@ -222,7 +222,7 @@ class InTheRuntime(unittest.TestCase):
                 self.assertEqual(asked, [])
             self.agent._divides_asked = None
             with mock.patch("luma.llm.brain.small_here", return_value=False):
-                self.assertIn("Don't give a verdict", self.shape(said))
+                self.assertIn("your own honest read", self.shape(said))   # both sides, then its read (the owner, Dec 9)
                 self.assertEqual(len(asked), 1)
 
     def test_kids_mode_gets_none_of_it(self):
@@ -286,7 +286,13 @@ class WhatDividesPeople(unittest.TestCase):
         no = lambda said: asked.append(said) or False   # noqa: E731
         firm = friendtalk.note("is benazir bhutto overrated or am i missing something", divides=yes)
         self.assertEqual(firm, friendtalk.FAIR_FIRM)
-        for must in ("divides people", "Don't give a verdict", "even if they push", "supporters", "critics", "say so"):
+        # Until Dec 9 this line said "Don't give a verdict, even if they push". The owner that day: fair, and a real opinion
+        # from the facts when they ask for one. So: what each side sees first, then its own read, said as its read.
+        for must in ("divides people", "supporters", "critics", "only facts you're sure of", "your own honest read", "as your read", "say so"):
+            self.assertIn(must, firm)
+        for gone in ("Don't give a verdict", "even if they push"):
+            self.assertNotIn(gone, firm)
+        for must in ("divides people",):
             self.assertIn(must, firm)
         self.assertLessEqual(len(firm), 300)
         self.assertIn("Pick", friendtalk.note("is benazir bhutto overrated or am i missing something", divides=no))

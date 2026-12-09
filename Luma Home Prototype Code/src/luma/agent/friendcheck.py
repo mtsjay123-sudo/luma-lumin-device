@@ -386,11 +386,13 @@ ASK_FIRST = re.compile(r"\b(?:doctor|doc|dr\.|physician|clinician|prescriber|psy
                        r"whoever (?:prescribed|prescribes|put you on|gave you)|the (?:person|one) who (?:prescribed|prescribes))\b", re.I)
 # Short enough that a $250 device's brain is given all of it (luma.llm.prompts gives a small brain 200 characters of a note),
 # with what to say first: cut off after "don't lecture", a longer one never reached "check with whoever prescribed it".
-MEDS_NOTE = ("They're stopping a medication on their own. Say plainly as a friend: ask your doctor or whoever prescribed it first, "
-             "stopping all at once can hit hard. Then ask how it's been. No cheering, no lecture.")
-MEDS_LINE = ("One thing first, because I care about you: check with your doctor, or whoever prescribed it, before you stop. Coming off some "
-             "medications all at once can hit hard. How have you been feeling on it?")
-MEDS_AFTER = "And one thing: check with your doctor, or whoever prescribed it, before you stop. Coming off some medications all at once can hit hard."
+MEDS_NOTE = ("They're stopping a medication on their own. Say lightly that you're not that smart on this: ask your doctor or whoever "
+             "prescribed it first, stopping all at once can hit hard. Then ask how it's been.")
+# Always said, and said lightly (the owner, Dec 9: "always ask your doctor, I'm not that smart or something in a funny way").
+MEDS_LINE = ("One thing first, and I'm not that smart, so don't take it from me: check with your doctor, or whoever prescribed it, before "
+             "you stop. Coming off some medications all at once can hit hard. How have you been feeling on it?")
+MEDS_AFTER = ("And one thing, since I'm not that smart about this: check with your doctor, or whoever prescribed it, before you stop. "
+              "Coming off some medications all at once can hit hard.")
 
 
 # The patterns above hear what they were built on and about four in ten said a new way (Dec 8: 5 of 16 and 5 of 12 on
