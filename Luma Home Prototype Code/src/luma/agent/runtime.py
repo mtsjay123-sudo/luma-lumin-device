@@ -1924,6 +1924,19 @@ class Agent:
     def files_dir(self):
         return self.store.db_path.parent / "files"
 
+    def _pdf_beside(self, kind, path, spec=None):
+        """A PDF of a file Luma just made, beside it: a site or an email that converts Word or PowerPoint files leaves a PDF
+        as it is. Printed by Luma's own browser with nothing fetched; with no browser, there's none and the file stands alone."""
+        try:
+            from luma.skills import export
+            made = export.alongside(kind, path, spec)
+        except Exception:
+            return None
+        for extra in made:
+            if extra.suffix == ".html":
+                extra.unlink(missing_ok=True)  # the chat's file list holds one file and its PDF; the web page is the projects'
+        return next((str(p) for p in made if p.suffix == ".pdf"), None)
+
     def _create_doc(self, args):
         """A Word document or a PDF Luma wrote, saved here and listed in the Library."""
         self._room_to_make()
@@ -1933,11 +1946,13 @@ class Agent:
         name = documents.safe_filename(spec["title"], spec["format"])
         path = self.files_dir / f"{ident}-{name}"
         (documents.build_pdf if spec["format"] == "pdf" else documents.build_docx)(spec, path)
+        pdf = self._pdf_beside("doc", path, spec) if spec["format"] != "pdf" else None
         outline = [{"layout": "section", "title": s["heading"][:90], "big": "", "points": (s["bullets"] or s["paragraphs"])[:3]} for s in spec["sections"]][:16]
         row = self.store.put("file", {"name": name, "path": str(path), "kind": spec["format"], "title": spec["title"], "outline": outline,
-                                      "sections": len(spec["sections"]), "created": self.clock()}, ident)
+                                      "sections": len(spec["sections"]), "created": self.clock(), **({"pdf": pdf} if pdf else {})}, ident)
         what = "PDF" if spec["format"] == "pdf" else "document"
-        return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "kind": spec["format"], "title": spec["title"], "outline": outline},
+        return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "kind": spec["format"], "title": spec["title"], "outline": outline,
+                         **({"pdf_url": "/files/" + row["id"] + "?as=pdf"} if pdf else {})},
                 "summary": f"Your {what} is ready: {spec['title']}, {len(spec['sections'])} section{'s' if len(spec['sections']) != 1 else ''}. Open it below, or ask me to change anything."}
 
     def _make_invite(self, event):
@@ -2191,10 +2206,11 @@ class Agent:
             return {"layout": s.get("layout"), "title": str(s.get("title") or "")[:90],
                     "big": str(s.get("number") or s.get("quote") or "")[:140], "points": [str(p)[:80] for p in points if p][:4]}
         outline = [preview(s) for s in spec["slides"]][:24]
+        pdf = self._pdf_beside("deck", path)
         row = self.store.put("file", {"name": name, "path": str(path), "kind": "deck", "slides": count, "title": spec["title"],
-                                      "theme": spec.get("theme", "midnight"), "outline": outline, "created": self.clock()}, ident)
+                                      "theme": spec.get("theme", "midnight"), "outline": outline, "created": self.clock(), **({"pdf": pdf} if pdf else {})}, ident)
         return {"file": {"id": row["id"], "name": name, "url": "/files/" + row["id"], "slides": count, "title": spec["title"],
-                         "theme": spec.get("theme", "midnight"), "outline": outline},
+                         "theme": spec.get("theme", "midnight"), "outline": outline, **({"pdf_url": "/files/" + row["id"] + "?as=pdf"} if pdf else {})},
                 "summary": f"Your deck's ready: {count} slides on {spec['title']}. Download it below; the speaker notes have what to say."}
 
     FEEDS = {"instagram": ("Instagram", "https://www.instagram.com/"), "insta": ("Instagram", "https://www.instagram.com/"), "ig": ("Instagram", "https://www.instagram.com/"),

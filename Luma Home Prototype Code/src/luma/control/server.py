@@ -486,7 +486,9 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             if path.startswith('/files/'):
                 row = agent.store.get('file', path[len('/files/'):])
                 files = (agent.files_dir).resolve()
-                target = Path(row['path']).resolve() if row else None
+                as_pdf = 'as=pdf' in (urlsplit(self.path).query or '')
+                if as_pdf and row and not row.get('pdf'): return self.send({'error':'File not found'},404)
+                target = Path(row['pdf' if as_pdf else 'path']).resolve() if row else None
                 if not row or files not in target.parents or not target.is_file(): return self.send({'error':'File not found'},404)
                 data = target.read_bytes()
                 self.send_response(200)
@@ -494,6 +496,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                         '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.wav': 'audio/wav', '.ics': 'text/calendar; charset=utf-8'}.get(target.suffix, 'application/octet-stream')
                 safe = ''.join(c for c in row['name'] if c.isalnum() or c in '-_.') or 'luma-file'
+                if as_pdf: safe = safe.rsplit('.', 1)[0] + '.pdf'
                 headers = {'Content-Type': kind, 'Content-Length': str(len(data)), 'Content-Disposition': f'attachment; filename="{safe}"',
                            'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
                 if target.suffix == '.html' and 'view=1' in (urlsplit(self.path).query or ''):
@@ -631,7 +634,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 adult = agent.mode!='kids'
                 actions = [{k:v for k,v in r.items() if k!='approval_hash'} for r in agent.store.all('action',30)] if adult else []
                 about_data = (agent.store.setting('about') or {}) if adult and not companion else {}
-                return self.send({'viewer':'phone' if companion else 'owner', 'status':agent.status(), 'household':{'timers':agent.household.timers(mode=agent.mode),'records':agent.household.records(mode=agent.mode),'recipes':agent.household.recipes(mode=agent.mode),'briefing':agent.household.briefing(mode=agent.mode)}, 'workflows':agent.workflows.list() if adult else [], 'local_grocery_lists':agent.store.all('grocery_list',20) if adult else [], 'memories':agent.store.kept(300) if adult else [], 'contacts':agent.contacts.list() if adult else [], 'message_drafts':agent.store.all('phone_draft',20) if adult else [], 'sms_receipts':agent.store.all('sms_receipt',30) if adult else [], 'grocery_receipts':agent.store.all('grocery_receipt',15) if adult else [], 'tasks':agent._run('tasks.list',{})['tasks'], 'routines':[r for r in agent.store.all('routine') if r.get('mode','friend')==agent.mode], 'actions':actions, 'events':list(ctx.events)[-20:] if adult else [], 'booking_services':agent.bookings.services() if adult else [], 'files':[{'id':f['id'],'name':f['name'],'url':'/files/'+f['id'],'kind':f.get('kind'),'title':f.get('title'),'slides':f.get('slides'),'theme':f.get('theme'),'outline':f.get('outline'),'app':f.get('app'),'seconds':f.get('seconds'),'script':f.get('script'),'created':f.get('created')} for f in agent.store.all('file',40)] if adult else [], 'phone':{'origin':ctx.phone_origin, 'addresses':lan_addresses() if not companion and not ctx.phone_origin else [], 'devices':ctx.pairing.list_devices() if not companion and adult else []}, 'phone_app':ctx.phone_app.status() if adult and not companion else None, 'about':about_data})
+                return self.send({'viewer':'phone' if companion else 'owner', 'status':agent.status(), 'household':{'timers':agent.household.timers(mode=agent.mode),'records':agent.household.records(mode=agent.mode),'recipes':agent.household.recipes(mode=agent.mode),'briefing':agent.household.briefing(mode=agent.mode)}, 'workflows':agent.workflows.list() if adult else [], 'local_grocery_lists':agent.store.all('grocery_list',20) if adult else [], 'memories':agent.store.kept(300) if adult else [], 'contacts':agent.contacts.list() if adult else [], 'message_drafts':agent.store.all('phone_draft',20) if adult else [], 'sms_receipts':agent.store.all('sms_receipt',30) if adult else [], 'grocery_receipts':agent.store.all('grocery_receipt',15) if adult else [], 'tasks':agent._run('tasks.list',{})['tasks'], 'routines':[r for r in agent.store.all('routine') if r.get('mode','friend')==agent.mode], 'actions':actions, 'events':list(ctx.events)[-20:] if adult else [], 'booking_services':agent.bookings.services() if adult else [], 'files':[{'id':f['id'],'name':f['name'],'url':'/files/'+f['id'],'pdf_url':'/files/'+f['id']+'?as=pdf' if f.get('pdf') else None,'kind':f.get('kind'),'title':f.get('title'),'slides':f.get('slides'),'theme':f.get('theme'),'outline':f.get('outline'),'app':f.get('app'),'seconds':f.get('seconds'),'script':f.get('script'),'created':f.get('created')} for f in agent.store.all('file',40)] if adult else [], 'phone':{'origin':ctx.phone_origin, 'addresses':lan_addresses() if not companion and not ctx.phone_origin else [], 'devices':ctx.pairing.list_devices() if not companion and adult else []}, 'phone_app':ctx.phone_app.status() if adult and not companion else None, 'about':about_data})
             return self.send({'error':'Not found'},404)
 
         def link_get(self, path):

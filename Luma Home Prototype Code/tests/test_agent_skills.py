@@ -74,6 +74,15 @@ class DeckTests(unittest.TestCase):
             self.assertEqual(response.read()[:2], b"PK")
             state = json.loads(urllib.request.urlopen(urllib.request.Request(base + "/api/state", headers={"Cookie": cookie})).read())
             self.assertEqual(state["files"][0]["url"], "/files/" + file_id)
+            # Dec 10: the same deck as a PDF, for a site or an email that would convert the PowerPoint file
+            if self.store.get("file", file_id).get("pdf"):
+                self.assertEqual(state["files"][0]["pdf_url"], "/files/" + file_id + "?as=pdf")
+                pdf = urllib.request.urlopen(urllib.request.Request(base + "/files/" + file_id + "?as=pdf", headers={"Cookie": cookie}))
+                self.assertEqual(pdf.headers["Content-Type"], "application/pdf")
+                self.assertIn('.pdf"', pdf.headers["Content-Disposition"])
+                self.assertEqual(pdf.read()[:5], b"%PDF-")
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(base + "/files/" + file_id + "?as=pdf")
             with self.assertRaises(urllib.error.HTTPError):
                 urllib.request.urlopen(urllib.request.Request(base + "/files/../state.key", headers={"Cookie": cookie}))
         finally:

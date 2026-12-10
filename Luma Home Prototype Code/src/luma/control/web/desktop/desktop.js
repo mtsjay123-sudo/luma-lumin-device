@@ -1524,6 +1524,14 @@
     if (f.kind === "docx" || f.kind === "pdf") return docCard(f);
     return deckCard(f);
   }
+  // The same file as a PDF, for a site or an email that would convert a Word or PowerPoint file. Nothing when there's none.
+  function pdfLink(f) {
+    if (!f.pdf_url) return document.createTextNode("");
+    const a = el("a", "pill soft small", "PDF");
+    a.href = f.pdf_url;
+    a.title = "The same file as a PDF: it looks the same anywhere you send it";
+    return a;
+  }
   const openFile = (f) => api("/api/files/open", { id: f.id || String(f.url).split("/").pop() }).then(() => toast("Opening it…")).catch((e) => toast(e.message));
   function docCard(f) {
     const c = el("div", "card box made-doc");
@@ -1534,7 +1542,7 @@
     const dl = el("a", "pill soft small");
     dl.append(icon("down"), document.createTextNode("Download"));
     dl.href = f.url;
-    head.append(btn("Open", "pill primary small", () => openFile(f)), dl);
+    head.append(btn("Open", "pill primary small", () => openFile(f)), dl, pdfLink(f));
     c.append(head);
     const outline = (f.outline || []).filter((s) => s.title);
     if (outline.length) {
@@ -1596,7 +1604,7 @@
     const dl = el("a", "pill primary small");
     dl.append(icon("down"), document.createTextNode("Download"));
     dl.href = f.url;
-    head.append(btn("Open", "pill soft small", () => openFile(f)), dl);
+    head.append(btn("Open", "pill soft small", () => openFile(f)), dl, pdfLink(f));
     c.append(head, slides(f));
     return c;
   }
@@ -2993,7 +3001,7 @@
       fetch(fileUrl(id, path, true)).then((r) => r.text()).then((t) => { pre.textContent = t.slice(0, 60000); });
     } else {
       body.append(el("p", "lede", ext === "pptx" ? "A PowerPoint deck. Download it to open in PowerPoint or Keynote." : ext === "xlsx" ? "An Excel workbook with live formulas. Download it to open in Excel or Numbers." :
-        ext === "docx" ? "A Word document. Download it to open in Word or Pages." : ext === "stl" ? "A 3D mesh for printing. Open the viewer.html next to it to spin it around." : "Download it to open it."));
+        ext === "docx" ? "A Word document. Download it to open in Word or Pages." : ext === "pdf" ? "A PDF. It looks the same anywhere: send this one where a site or an email would convert the Office file." : ext === "stl" ? "A 3D mesh for printing. Open the viewer.html next to it to spin it around." : "Download it to open it."));
     }
     body.append(open);
     openSheet(path.split("/").pop(), body, ["html", "svg", "png", "jpg", "jpeg", "mp4", "m4v", "mov", "webm"].includes(ext));

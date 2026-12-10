@@ -153,6 +153,9 @@ How each line is marked:
 - Projects: research, a deck, a website, checked piece by piece. [built]
 - A library of 217 templates for PowerPoint, Word and Excel, in the flat Swiss looks the owner chose (a pitch deck, a resume, a lease, a eulogy, a monthly budget with live
   formulas): the agents fill one in, or hand over a starter when no brain is running. [built, not tried on a real brain]
+- Every deck, document and spreadsheet also comes as a PDF and a web page in the same look, so a site or an email that
+  converts Office files leaves it as it is; the PDF is printed at home and fetches nothing. [built, not tried with a real
+  site or email client]
 - Real photographs on a slide, freely licensed and credited, when the owner switches pictures on. [built, not tried
   for real]
 - **[future]** Card numbers and codes with a confirm by email; standing yeses for more than texts.

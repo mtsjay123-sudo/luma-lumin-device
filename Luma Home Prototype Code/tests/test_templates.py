@@ -174,7 +174,7 @@ class TheLibrary(unittest.TestCase):
                 rows = [[c.text for c in tb.rows[1].cells] for tb in documents.every_table(doc) if len(tb.rows) > 1 and len(tb.rows[1].cells) == 2]
                 self.assertIn(["Send the notes", "Rae"], rows, style)
         self.assertEqual(documents.validate_doc({"title": "X", "look": {"style": "nonsense", "accent": "red"}, "sections": [{"heading": "A"}]})["look"]["style"], "editorial")
-        self.assertIn("<table>", documents.doc_html(spec))
+        self.assertIn("<table", documents.doc_html(spec))
 
 
 class PickedFromWhatTheyAsk(unittest.TestCase):

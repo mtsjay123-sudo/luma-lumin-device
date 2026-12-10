@@ -7,8 +7,22 @@ from __future__ import annotations
 
 import re
 
-from luma.skills import documents, templates
+from luma.skills import documents, export, templates
 from luma.work.studios.base import Result, Studio, check, slug, text
+
+
+ALSO = " It's also saved as a PDF and a web page, so a site or an email can't convert it."
+
+
+def _alongside(ctx, kind, rel, spec=None):
+    """The PDF and web page beside a file just made (a site or an email that converts an Office file can't touch these).
+    Never fails the file itself: with no browser to print with, only the web page is written."""
+    try:
+        made = export.alongside(kind, ctx.path(rel), spec)
+    except Exception:
+        return []
+    folder = rel.rsplit("/", 1)[0]
+    return [f"{folder}/{p.name}" for p in made]
 
 
 def _asked(ctx):
@@ -58,10 +72,12 @@ class Document(Studio):
             ctx.write(rel, "\n".join(lines) + "\n")
         else:
             (documents.build_pdf if fmt == "pdf" else documents.build_docx)(spec, ctx.path(rel))
+        extra = _alongside(ctx, "doc", rel, spec) if fmt == "docx" else []
         words = sum(len(p.split()) for s in spec["sections"] for p in s["paragraphs"] + s["bullets"])
         starter = args.get("_starter")
-        return Result(files=[rel], summary=(f"{spec['title']}: a starter from the {starter} template, {len(spec['sections'])} parts. Each part says what to write there."
-                                           if starter else f"{spec['title']}: {len(spec['sections'])} sections, about {words} words."),
+        summary = (f"{spec['title']}: a starter from the {starter} template, {len(spec['sections'])} parts. Each part says what to write there."
+                   if starter else f"{spec['title']}: {len(spec['sections'])} sections, about {words} words.")
+        return Result(files=[rel] + extra, summary=summary + (ALSO if any(f.endswith(".pdf") for f in extra) else ""),
                       data={"title": spec["title"], "format": fmt, "sections": [s["heading"] for s in spec["sections"]], "words": words,
                             "template": tpl["id"], "starter": bool(starter)})
 
@@ -131,12 +147,13 @@ class Deck(Studio):
         clean = decks.validate_outline(spec)
         rel = f"deck/{slug(clean['title'], 'deck')}.pptx"
         count = decks.build_deck(clean, ctx.path(rel))
+        extra = _alongside(ctx, "deck", rel)
         layouts = [s["layout"] for s in clean["slides"]]
         starter = args.get("_starter")
         summary = (f"{clean['title']}: a {count}-slide starter from the {starter} template. Each slide says what belongs on it." if starter else
                    f"{clean['title']}: a {count}-slide deck" + (f" with {layouts.count('chart')} chart{'s' if layouts.count('chart') != 1 else ''}" if "chart" in layouts else "")
                    + (f" and {pictures} photograph{'s' if pictures != 1 else ''}" if pictures else "") + ".")
-        return Result(files=[rel], summary=summary,
+        return Result(files=[rel] + extra, summary=summary + (ALSO if any(f.endswith(".pdf") for f in extra) else ""),
                       data={"title": clean["title"], "slides": count, "layouts": layouts, "theme": clean["theme"], "template": tpl["id"], "starter": bool(starter),
                             "pictures": [s["credit"] for s in clean["slides"] if s.get("credit")]})
 
@@ -183,9 +200,10 @@ class Sheet(Studio):
         clean = sheets.validate_sheet(spec)
         rel = f"sheets/{slug(clean['title'], 'spreadsheet')}.xlsx"
         count, formulas = sheets.build_sheet(clean, ctx.path(rel))
+        extra = _alongside(ctx, "sheet", rel, clean)
         summary = (f"{clean['title']}: a starter from the {tpl['name']} template with {count} example rows. Replace them with your own." if starter else
                    f"{clean['title']}: {count} rows" + (f", {formulas} live formulas" if formulas else "") + (", with a chart" if clean["chart"] else "") + ".")
-        return Result(files=[rel], summary=summary,
+        return Result(files=[rel] + extra, summary=summary + (ALSO if any(f.endswith(".pdf") for f in extra) else ""),
                       data={"title": clean["title"], "template": tpl["id"], "columns": [c["name"] for c in clean["columns"]], "rows": count,
                             "formulas": formulas, "starter": starter, "wants_formulas": any(c["formula"] for c in clean["columns"]) or clean["total"]})
 

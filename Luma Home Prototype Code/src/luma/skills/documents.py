@@ -376,44 +376,17 @@ def build_docx(spec, path):
 
 
 def doc_html(spec):
-    """The document as a clean, printable page (the PDF is printed from this)."""
-    parts = [f"<h1>{html.escape(spec['title'])}</h1>"]
-    if spec.get("subtitle"):
-        parts.append(f"<p class=sub>{html.escape(spec['subtitle'])}</p>")
-    for s in spec["sections"]:
-        if s["heading"]:
-            parts.append(f"<h2>{html.escape(s['heading'])}</h2>")
-        parts += [f"<p>{html.escape(p)}</p>" for p in s["paragraphs"]]
-        if s["bullets"]:
-            parts.append("<ul>" + "".join(f"<li>{html.escape(b)}</li>" for b in s["bullets"]) + "</ul>")
-        if s.get("table"):
-            parts.append("<table>" + "".join("<tr>" + "".join(f"<{'th' if r == 0 else 'td'}>{html.escape(c)}</{'th' if r == 0 else 'td'}>" for c in row) + "</tr>"
-                                             for r, row in enumerate(s["table"])) + "</table>")
-    return ("<!doctype html><meta charset=utf-8><title>" + html.escape(spec["title"]) + "</title><style>"
-            "@page{margin:22mm 20mm}body{font:11.5pt/1.55 -apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#1f1b2e}"
-            "h1{font-size:24pt;margin:0 0 4pt;letter-spacing:-.01em}h2{font-size:14pt;margin:18pt 0 6pt;color:#3b2f7a}"
-            ".sub{color:#6b6680;margin:0 0 14pt}ul{padding-left:18pt}li{margin:3pt 0}p{margin:0 0 8pt}"
-            "table{border-collapse:collapse;width:100%;margin:6pt 0 12pt}th,td{border:.5pt solid #c9c6d6;padding:4pt 6pt;text-align:left;font-size:10pt}th{background:#f1f0f6}"
-            "</style>" + "".join(parts))
+    """The document as a printable page in the same look as its Word file (the PDF is printed from this)."""
+    from luma.skills import export
+    return export.doc_html(spec)
 
 
 def build_pdf(spec, path):
-    """A good-looking PDF printed by a browser; a plain one written directly if no browser is around."""
+    """A PDF in the document's own look, printed by Luma's browser; a plain one written directly if no browser is around."""
+    from luma.skills import export
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=os.environ.get("LUMA_BROWSER_EXECUTABLE") or None)
-            try:
-                page = browser.new_page()
-                page.set_content(doc_html(spec), wait_until="load")
-                page.pdf(path=str(path), format="Letter", print_background=True)
-            finally:
-                browser.close()
-        if path.exists() and path.stat().st_size > 500:
-            return path
-    except Exception:
-        pass
+    if export.to_pdf(export.doc_html(spec), path):
+        return path
     path.write_bytes(simple_pdf(spec))
     return path
 
