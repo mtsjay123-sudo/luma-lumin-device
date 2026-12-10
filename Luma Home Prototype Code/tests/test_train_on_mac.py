@@ -71,6 +71,54 @@ class TrainOnMacTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"LUMA_MODEL_PATH": str(models / "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf")}):
                 self.assertEqual(mac.luma_models_dir(), models)
 
+    def test_a_trainer_that_fails_halfway_is_never_started_again_from_step_one(self):
+        # Dec 9: out of the graphics chip's memory at step 1,878 of 7,512, and the older name of the trainer was tried,
+        # which began again at step 1
+        calls = []
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(mac.subprocess, "run",
+                                                                       side_effect=lambda cmd, **kw: calls.append(cmd) or types.SimpleNamespace(returncode=1)):
+            with self.assertRaises(SystemExit):
+                mac.run_mlx_lora(Path(root) / "lora.yaml")
+        self.assertEqual(len(calls), 1)
+
+    def _harvest_cfg(self, **extra):
+        args = types.SimpleNamespace(base=mac.BASE, batch=4, accum=1, lr=1e-4, max_len=512, rank=16, alpha=32.0, epochs=2.0,
+                                     harvest=["h.jsonl"], resume="", done=0)
+        vars(args).update(extra)
+        rows = [{"messages": [{"role": "system", "content": "s"}, {"role": "user", "content": f"u{i}"},
+                              {"role": "assistant", "content": f"a{i}"}]} for i in range(1000)]
+        t = types.SimpleNamespace(harvested=lambda paths: rows)
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch.object(mac, "run_mlx_lora", side_effect=SystemExit("stop here")), \
+                mock.patch.dict(sys.modules, {"finetune_data": types.SimpleNamespace(question_examples=lambda: [])}), \
+                mock.patch.object(mac, "one_system", side_effect=lambda r, base: r):
+            out = Path(root)
+            (out / "data").mkdir()
+            with self.assertRaises(SystemExit):
+                mac.harvest_run(t, args, out, out / "data", out / "adapters")
+            return json.loads((out / "lora.yaml").read_text())
+
+    def test_two_batches_added_up_learn_as_one_twice_the_size_in_the_same_number_of_steps(self):
+        whole = self._harvest_cfg()
+        halves = self._harvest_cfg(batch=2, accum=2)
+        self.assertEqual(halves["grad_accumulation_steps"], 2)
+        self.assertEqual(halves["iters"], 2 * whole["iters"], "mlx-lm counts batches")
+        self.assertEqual(halves["lr_schedule"], whole["lr_schedule"], "its schedule counts steps")
+
+    def test_going_on_from_a_saved_add_on_runs_only_the_rest_on_the_same_schedule(self):
+        whole = self._harvest_cfg()
+        total = whole["iters"]
+        later = self._harvest_cfg(batch=2, accum=2, resume="/saved", done=400)
+        self.assertEqual(later["iters"], (total - 400) * 2)
+        self.assertTrue(later["resume_adapter_file"].endswith("adapters.safetensors"))
+        start, steps, end = later["lr_schedule"]["arguments"]
+        self.assertNotIn("warmup", later["lr_schedule"], "no second warm-up")
+        self.assertEqual(steps, total - 400)
+        self.assertAlmostEqual(start, mac.lr_at(400, total, 1e-4, whole["lr_schedule"]["warmup"]))
+        self.assertLess(start, 1e-4)
+        self.assertEqual(end, whole["lr_schedule"]["arguments"][2])
+        self.assertNotEqual(later["seed"], whole["seed"], "not the first run's opening batches again")
+
     def test_it_trains_on_the_cloud_runs_conversations_and_checks_with_its_judge(self):
         t = mac.trainer()
         rows = t.conversations()

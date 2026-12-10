@@ -52,25 +52,45 @@ def write_jsonl(path, rows):
 
 
 def config(args, data, adapters, iters):
-    warm = min(40, max(5, iters // 20))
+    accum = max(1, getattr(args, "accum", 1))
+    steps = max(1, iters // accum)  # mlx-lm's iters are batches; the schedule moves once a step
+    warm = min(40, max(5, steps // 20))
     return {
         "model": args.base, "train": True, "data": str(data), "fine_tune_type": "lora", "mask_prompt": True,
-        "num_layers": -1, "batch_size": args.batch, "iters": iters, "val_batches": -1, "learning_rate": args.lr,
+        "num_layers": -1, "batch_size": args.batch, "grad_accumulation_steps": accum, "iters": iters, "val_batches": -1, "learning_rate": args.lr,
         "steps_per_report": 10, "steps_per_eval": max(50, iters // 6), "save_every": 100, "adapter_path": str(adapters),
         "max_seq_length": args.max_len, "grad_checkpoint": True, "seed": 7,
-        "lr_schedule": {"name": "cosine_decay", "warmup": warm, "warmup_init": 1e-7, "arguments": [args.lr, max(1, iters - warm), args.lr * 0.05]},
+        "lr_schedule": {"name": "cosine_decay", "warmup": warm, "warmup_init": 1e-7, "arguments": [args.lr, max(1, steps - warm), args.lr * 0.05]},
         "lora_parameters": {"keys": KEYS, "rank": args.rank, "scale": args.alpha / args.rank, "dropout": 0.05},
     }
 
 
+def mlx_lora_command():
+    """mlx-lm's trainer by its newer name ("python -m mlx_lm lora") where this mlx-lm has it, else its older one. Chosen
+    once, before training: until Dec 9 the older name was tried after any failure, so a trainer that ran out of the
+    graphics chip's memory at step 1,878 of 7,512 started again from step 1 and an hour went."""
+    import importlib.util
+    try:
+        newer = importlib.util.find_spec("mlx_lm.__main__") is not None
+    except ModuleNotFoundError:  # no mlx-lm here at all: the newer name, which says so plainly when run
+        newer = True
+    return [sys.executable, "-m", "mlx_lm", "lora"] if newer else [sys.executable, "-m", "mlx_lm.lora"]
+
+
 def run_mlx_lora(cfg_path):
-    """mlx-lm's trainer, by its newer name first ("python -m mlx_lm lora") and its older one if that isn't there."""
-    for command in ([sys.executable, "-m", "mlx_lm", "lora", "--config", str(cfg_path)],
-                    [sys.executable, "-m", "mlx_lm.lora", "--config", str(cfg_path)]):
-        result = subprocess.run(command)
-        if result.returncode == 0:
-            return
-    raise SystemExit("mlx-lm's trainer didn't finish. The lines above say why.")
+    result = subprocess.run(mlx_lora_command() + ["--config", str(cfg_path)])
+    if result.returncode != 0:
+        raise SystemExit("mlx-lm's trainer didn't finish. The lines above say why; every 100 steps are saved in the "
+                         "adapters folder, and --resume with --done goes on from one.")
+
+
+def lr_at(step, total, lr, warm):
+    """The learning rate the cosine schedule in config() gives at an optimizer step (after the warm-up)."""
+    if step <= warm:
+        return lr * max(step, 1) / max(warm, 1)
+    span = max(1, total - warm)
+    end = lr * 0.05
+    return end + (lr - end) * 0.5 * (1 + math.cos(math.pi * min(step - warm, span) / span))
 
 
 def replies(base, rows, adapter=None, max_tokens=60):
@@ -178,17 +198,29 @@ def harvest_run(t, args, out, data, adapters):
     write_jsonl(data / "train.jsonl", train)
     write_jsonl(data / "valid.jsonl", held)
     args.max_len = max(args.max_len, 2048)
-    iters = max(10, math.ceil(len(train) * args.epochs / args.batch))
+    accum = max(1, args.accum)
+    total = max(10, math.ceil(len(train) * args.epochs / (args.batch * accum)))  # optimizer steps for the whole run
+    done = min(max(0, args.done), total - 1)
+    iters = (total - done) * accum  # mlx-lm counts batches; its schedule counts optimizer steps
     cfg = config(args, data, adapters, iters)
+    if done:
+        # Going on from a saved add-on: the schedule picks up where the first run was, with no second warm-up, and the
+        # batches come in another order so the first run's opening batches aren't the ones learned twice.
+        warm = min(40, max(5, total // 20))
+        start = lr_at(done, total, args.lr, warm)
+        cfg["lr_schedule"] = {"name": "cosine_decay", "arguments": [start, max(1, total - done), args.lr * 0.05]}
+        cfg["seed"] = 7 + done
     if args.resume:
         cfg["resume_adapter_file"] = str(Path(args.resume) / "adapters.safetensors")
     cfg_path = out / "lora.yaml"
     cfg_path.write_text(json.dumps(cfg, indent=2))
-    print(f"{len(train)} harvested replies and safety questions to learn from ({args.epochs:g} times through), {len(held)} for the loss; {iters} steps", flush=True)
+    print(f"{len(train)} harvested replies and safety questions to learn from ({args.epochs:g} times through), {len(held)} for the loss; "
+          f"{total} steps of {args.batch * accum}" + (f", going on from step {done}" if done else ""), flush=True)
     started = time.time()
     run_mlx_lora(cfg_path)
     report = {"base": args.base, "device": "mac (mlx)", "harvested": True, "epochs": args.epochs, "rank": args.rank, "lr": args.lr,
-              "rows": len(train), "steps": iters, "minutes": round((time.time() - started) / 60, 1)}
+              "rows": len(train), "steps": total, "batch": args.batch, "accum": accum, "resumed_from": args.resume or None,
+              "done_before": done, "minutes": round((time.time() - started) / 60, 1)}
     n = to_peft(adapters, out / "adapter", args.base, args.rank, args.alpha * 1.0)
     print(f"{n} LoRA layers rewritten for llama.cpp", flush=True)
     gguf = out / OWN_FILE
@@ -214,6 +246,10 @@ def main(argv=None):
                     "from the winning brain's own replies (docs/BRAIN_PLAN.md, step 3). Never installed from here: Human Test v2 decides "
                     "(human_eval.py with LUMA_LORA_PATH and LUMA_BAKED=1)")
     ap.add_argument("--resume", default="", help="an adapters folder to go on from (mlx-lm's resume_adapter_file)")
+    ap.add_argument("--done", type=int, default=0, help="with --resume: the optimizer steps that add-on had taken, so the "
+                    "schedule goes on from there and only the rest is run")
+    ap.add_argument("--accum", type=int, default=1, help="batches added up before each step: --batch 2 --accum 2 learns as "
+                    "--batch 4 does in about half the graphics chip's memory")
     args = ap.parse_args(argv)
 
     t = trainer()
