@@ -125,6 +125,10 @@ def get(agent, path, query, send, send_bytes, viewer="owner"):
         if path == "/api/work/projects":
             from luma.llm import usage
             return send({"projects": [view(eng, p) for p in eng.projects.list()], "usage": usage.summary(agent.store), "sandboxed": __import__("luma.work.sandbox", fromlist=["x"]).contained()})
+        if path == "/api/work/templates":
+            # What Luma can start from: every template's kind, name and group (a list of names, nothing of the owner's).
+            from luma.skills import templates
+            return send({"templates": templates.catalog()})
         if path == "/api/work/project":
             return send({"project": view(eng, eng.projects.get(one("id")), detail=True, agent=agent)})
         if path == "/api/work/file":

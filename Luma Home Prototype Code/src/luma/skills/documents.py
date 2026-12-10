@@ -41,33 +41,309 @@ def validate_doc(spec):
         paragraphs = [_text(p, "paragraph", 2400, required=False) for p in (raw.get("paragraphs") or [])[:12]]
         bullets = [_text(b, "bullet", 400, required=False) for b in (raw.get("bullets") or [])[:16]]
         paragraphs, bullets = [p for p in paragraphs if p], [b for b in bullets if b]
-        if heading or paragraphs or bullets:
-            sections.append({"heading": heading, "paragraphs": paragraphs, "bullets": bullets})
+        table = [[_text(c, "cell", 200, required=False) for c in row][:8] for row in (raw.get("table") or [])[:60] if isinstance(row, list)]
+        table = [r for r in table if any(r)]
+        if table:
+            width = max(len(r) for r in table)
+            table = [r + [""] * (width - len(r)) for r in table]
+        if heading or paragraphs or bullets or table:
+            sections.append({"heading": heading, "paragraphs": paragraphs, "bullets": bullets, "table": table if len(table) >= 2 else []})
     if not sections:
         raise ValueError("The document needs at least one section with something in it.")
-    return {"title": title, "subtitle": _text(spec.get("subtitle"), "subtitle", 200, required=False), "format": fmt, "sections": sections}
+    look = spec.get("look") if isinstance(spec.get("look"), dict) else {}
+    hexes = lambda key, fallback: (str(look.get(key) or "").lstrip("#").upper() if re.fullmatch(r"#?[0-9a-fA-F]{6}", str(look.get(key) or "")) else fallback)
+    style = look.get("style") if look.get("style") in STYLES else "editorial"
+    meta = [(_text(m[0], "detail", 40, required=False), _text(m[1], "detail", 160, required=False)) for m in (spec.get("meta") or [])[:6]
+            if isinstance(m, (list, tuple)) and len(m) == 2]
+    return {"title": title, "meta": [m for m in meta if m[0] and m[1]], "subtitle": _text(spec.get("subtitle"), "subtitle", 200, required=False), "format": fmt, "sections": sections,
+            "look": {"style": style, "accent": hexes("accent", "1F1F1F"), "ink": hexes("ink", "1F1F1F"), "soft": hexes("soft", "F2F2F2"),
+                     "font": str(look.get("font") or "Helvetica Neue")[:40], "head_font": str(look.get("head_font") or look.get("font") or "Helvetica Neue")[:40]}}
+
+
+STYLES = ("plain", "editorial", "columns", "contract", "agreement", "letter", "band", "rule", "classic")
+# Dec 10: the owner's references set the looks. editorial: a Swiss page (a big tight title, a rule, numbered headings).
+# columns: each section a row, its heading in condensed capitals on the left and its words on the right. contract: the
+# same after a cover page (the title huge at the foot of the page, who made it and who it's for in a typewriter face).
+# agreement: a thin header of details, the title in capitals, and numbered clauses (1., 1.1) beside a narrow column.
+# letter: a letterhead and plain paragraphs. The first library's band, rule and classic are read as editorial.
+OLD_STYLES = {"band": "editorial", "rule": "editorial", "classic": "editorial"}
+CONDENSED = "Arial Narrow"
+TYPEWRITER = "Courier New"
+
+
+def every_paragraph(doc):
+    """Every paragraph of a Word document, the ones inside tables (and tables in tables) too: the looks that set a
+    section beside its heading keep both in a table."""
+    def walk(tables):
+        for table in tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    yield from cell.paragraphs
+                    yield from walk(cell.tables)
+    yield from doc.paragraphs
+    yield from walk(doc.tables)
+
+
+def every_table(doc):
+    def walk(tables):
+        for table in tables:
+            yield table
+            for row in table.rows:
+                for cell in row.cells:
+                    yield from walk(cell.tables)
+    yield from walk(doc.tables)
 
 
 def build_docx(spec, path):
+    """A Word file, laid out in one of STYLES. Every heading is a real Word heading (the navigation pane and a screen
+    reader see the sections), and every table a real table."""
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.enum.section import WD_SECTION
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt, RGBColor
+    look = spec.get("look") or {"style": "editorial", "accent": "1F1F1F", "ink": "1F1F1F", "soft": "F2F2F2", "font": "Helvetica Neue", "head_font": "Helvetica Neue"}
+    style = OLD_STYLES.get(look["style"], look["style"])
+    if style == "plain":
+        style = "editorial"
+    ink_hex = look["ink"] if look["ink"] else "1F1F1F"
+    accent_hex = look["accent"]
+    muted_hex = "6B6B6B"
+    line_hex = "CFCFCF"
+    font, head_font = look["font"], look["head_font"]
     doc = Document()
-    style = doc.styles["Normal"]
-    style.font.name = "Helvetica Neue"
-    style.font.size = Pt(11)
-    head = doc.add_heading(spec["title"], level=0)
-    for run in head.runs:
-        run.font.color.rgb = RGBColor(0x1F, 0x1B, 0x2E)
-    if spec.get("subtitle"):
-        sub = doc.add_paragraph(spec["subtitle"])
-        sub.runs[0].italic = True
-    for section in spec["sections"]:
-        if section["heading"]:
-            doc.add_heading(section["heading"], level=1)
-        for paragraph in section["paragraphs"]:
-            doc.add_paragraph(paragraph)
-        for bullet in section["bullets"]:
-            doc.add_paragraph(bullet, style="List Bullet")
+    for section in doc.sections:
+        section.left_margin = section.right_margin = Inches(0.9)
+        section.top_margin, section.bottom_margin = Inches(0.8), Inches(0.8)
+    width = doc.sections[0].page_width - doc.sections[0].left_margin - doc.sections[0].right_margin
+    normal = doc.styles["Normal"]
+    normal.font.name, normal.font.size = font, Pt(10.5)
+    normal.font.color.rgb = RGBColor.from_string(ink_hex)
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.line_spacing = 1.2
+    for name in ("Title", "Heading 1", "Heading 2", "List Bullet"):
+        st = doc.styles[name]
+        st.font.name = head_font if name != "List Bullet" else font
+        st.font.color.rgb = RGBColor.from_string(ink_hex)
+        st.font.italic = False
+        # The default Title draws a blue line under itself; these looks draw their own.
+        ppr = st.element.find(qn("w:pPr"))
+        if ppr is not None:
+            for border in ppr.findall(qn("w:pBdr")):
+                ppr.remove(border)
+
+    def fmt(run, size=None, bold=None, color=None, face=None, caps=False, track=None):
+        if size: run.font.size = Pt(size)
+        if bold is not None: run.font.bold = bold
+        if color: run.font.color.rgb = RGBColor.from_string(color)
+        if face:
+            run.font.name = face
+            fonts = run._element.get_or_add_rPr().get_or_add_rFonts()
+            for key in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                fonts.set(qn(key), face)
+        if caps: run.font.all_caps = True
+        if track is not None:
+            spacing = OxmlElement("w:spacing")
+            spacing.set(qn("w:val"), str(int(track * 20)))
+            run._element.get_or_add_rPr().append(spacing)
+        return run
+
+    def para(where, text="", size=None, bold=None, color=None, face=None, caps=False, track=None, after=None, before=None, align=None,
+             spacing=None, style=None):
+        p = where.add_paragraph(style=style) if style else where.add_paragraph()
+        if text:
+            fmt(p.add_run(text), size, bold, color, face, caps, track)
+        if after is not None: p.paragraph_format.space_after = Pt(after)
+        if before is not None: p.paragraph_format.space_before = Pt(before)
+        if spacing is not None: p.paragraph_format.line_spacing = spacing
+        if align: p.alignment = {"c": WD_ALIGN_PARAGRAPH.CENTER, "r": WD_ALIGN_PARAGRAPH.RIGHT, "j": WD_ALIGN_PARAGRAPH.JUSTIFY}[align]
+        return p
+
+    def border(p, side="bottom", color=None, size=6, space=8):
+        pr = p._p.get_or_add_pPr()
+        borders = pr.find(qn("w:pBdr"))
+        if borders is None:
+            borders = OxmlElement("w:pBdr")
+            pr.append(borders)
+        edge = OxmlElement("w:" + side)
+        for key, value in (("val", "single"), ("sz", str(size)), ("space", str(space)), ("color", color or ink_hex)):
+            edge.set(qn("w:" + key), value)
+        borders.append(edge)
+
+    def bare(table):
+        """A table with no lines of its own: the looks draw the ones they want."""
+        pr = table._tbl.tblPr
+        borders = OxmlElement("w:tblBorders")
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            edge = OxmlElement("w:" + side)
+            edge.set(qn("w:val"), "nil")
+            borders.append(edge)
+        pr.append(borders)
+        return table
+
+    def cell_line(cell, side, color, size=4):
+        pr = cell._element.get_or_add_tcPr()
+        borders = pr.find(qn("w:tcBorders"))
+        if borders is None:
+            borders = OxmlElement("w:tcBorders")
+            pr.append(borders)
+        edge = OxmlElement("w:" + side)
+        for key, value in (("val", "single"), ("sz", str(size)), ("space", "0"), ("color", color)):
+            edge.set(qn("w:" + key), value)
+        borders.append(edge)
+
+    def widths(table, inches):
+        table.autofit = False
+        for row in table.rows:
+            for cell, w in zip(row.cells, inches):
+                cell.width = Inches(w)
+
+    def first(cell):
+        """A cell's own first paragraph, emptied, to write into before adding more."""
+        p = cell.paragraphs[0]
+        p.paragraph_format.space_after = Pt(4)
+        return p
+
+    def data_table(where, rows):
+        """A section's table: capitals over a dark rule, light rules between rows, nothing else."""
+        table = bare(where.add_table(rows=len(rows), cols=len(rows[0])))
+        for r, values in enumerate(rows):
+            for c, value in enumerate(values):
+                cell = table.rows[r].cells[c]
+                p = first(cell)
+                fmt(p.add_run(value), 7.5 if r == 0 else 9.5, r == 0, muted_hex if r == 0 else ink_hex, caps=r == 0, track=0.6 if r == 0 else None)
+                cell_line(cell, "bottom", ink_hex if r == 0 else line_hex, 6 if r == 0 else 4)
+        return table
+
+    def body(where, section, numbered=None, size=10.5, justify=False):
+        """A section's words. numbered: the clause number for an agreement ("1"), so paragraphs read 1.1, 1.2."""
+        count = 0
+        for text in section["paragraphs"]:
+            count += 1
+            p = para(where, size=size, after=7, align="j" if justify else None)
+            if numbered:
+                fmt(p.add_run(f"{numbered}.{count}  "), size, True)
+            fmt(p.add_run(text), size)
+        for text in section["bullets"]:
+            count += 1
+            if numbered:
+                p = para(where, size=size, after=5, align="j" if justify else None)
+                fmt(p.add_run(f"{numbered}.{count}  "), size, True)
+                fmt(p.add_run(text), size)
+            else:
+                p = para(where, style="List Bullet", after=3)
+                fmt(p.add_run(text), size)
+        if section.get("table"):
+            data_table(where, section["table"])
+            para(where, after=2)
+
+    title, subtitle, meta = spec["title"], spec.get("subtitle") or "", spec.get("meta") or []
+
+    if style in {"editorial", "letter"}:
+        if style == "editorial" and subtitle:
+            para(doc, subtitle, 7.5, False, muted_hex, caps=True, track=0.8, after=18)
+        t = para(doc, title, 34 if style == "editorial" else 22, True, ink_hex, head_font, track=-0.8 if style == "editorial" else -0.3,
+                 after=10, spacing=0.95, style="Title")
+        if style == "letter" and subtitle:
+            para(doc, subtitle, 9.5, False, muted_hex, after=0)
+        border(t if style == "editorial" else doc.paragraphs[-1], color=ink_hex, size=8, space=12)
+        para(doc, after=10)
+        number = 0
+        for section in spec["sections"]:
+            if section["heading"]:
+                number += 1
+                if style == "editorial":
+                    para(doc, f"{number:02d}", 7.5, True, accent_hex, after=0, before=14, track=0.6)
+                h = para(doc, section["heading"], 15 if style == "editorial" else 12, True, ink_hex, head_font, track=-0.2, after=6, style="Heading 1")
+                h.paragraph_format.space_before = Pt(0 if style == "editorial" else 12)
+            body(doc, section, size=10.5 if style == "editorial" else 11)
+
+    elif style in {"columns", "contract"}:
+        if style == "contract":
+            brand = (meta[0][1] if meta else subtitle).split(",")[0][:40]
+            if brand:
+                para(doc, brand, 13, True, ink_hex, CONDENSED, caps=True, align="r", after=0, spacing=0.9)
+            para(doc, before=300 if len(title) < 30 else 250, after=0)
+            t = para(doc, title, 54, True, ink_hex, CONDENSED, caps=True, after=18, spacing=0.88, style="Title")
+            border(t, color=ink_hex, size=6, space=18)
+            pairs = meta or ([("Prepared by", subtitle)] if subtitle else [])
+            if pairs:
+                grid = bare(doc.add_table(rows=1, cols=2))
+                for i, (label, value) in enumerate(pairs[:2]):
+                    cell = grid.rows[0].cells[i]
+                    p = first(cell)
+                    fmt(p.add_run(label.upper().rstrip(":") + ":"), 8.5, True, ink_hex, TYPEWRITER)
+                    for line in value.split(","):
+                        if line.strip():
+                            fmt(para(cell, after=0).add_run(line.strip().upper()), 8.5, False, ink_hex, TYPEWRITER)
+            para(doc).add_run().add_break(WD_BREAK.PAGE)
+        else:
+            t = para(doc, title, 40, True, ink_hex, CONDENSED, caps=True, after=4, spacing=0.9, style="Title")
+            if subtitle:
+                para(doc, subtitle, 10, False, muted_hex, after=0)
+            border(doc.paragraphs[-1], color=ink_hex, size=6, space=14)
+            para(doc, after=6)
+        rows = bare(doc.add_table(rows=0, cols=2))
+        left, right = 2.05, (width / 914400) - 2.05
+        for section in spec["sections"]:
+            row = rows.add_row()
+            hcell, bcell = row.cells
+            cell_line(hcell, "top", ink_hex, 6)
+            cell_line(bcell, "top", ink_hex, 6)
+            hp = first(hcell)
+            hp.paragraph_format.space_before = Pt(12)
+            if section["heading"]:
+                hp.style = doc.styles["Heading 1"]
+                fmt(hp.add_run(section["heading"]), 19, True, ink_hex, CONDENSED, caps=True)
+                hp.paragraph_format.line_spacing = 1.0
+                hp.paragraph_format.space_before = Pt(10)
+            bp = first(bcell)
+            bp.paragraph_format.space_before = Pt(12)
+            items = [("p", t) for t in section["paragraphs"]] + [("b", t) for t in section["bullets"]]
+            for i, (kind, text) in enumerate(items):
+                p = bp if i == 0 else para(bcell, after=6)
+                if kind == "b":
+                    fmt(p.add_run("—  "), 9.5, False, muted_hex)
+                fmt(p.add_run(text), 9.5)
+                p.paragraph_format.space_after = Pt(6)
+            if section.get("table"):
+                data_table(bcell, section["table"])
+            para(bcell, after=8)
+        widths(rows, [left, right])
+
+    elif style == "agreement":
+        top = bare(doc.add_table(rows=1, cols=max(2, min(4, len(meta) + 1))))
+        p = first(top.rows[0].cells[0])
+        fmt(p.add_run("● ●"), 9, True, ink_hex)
+        for i, (label, value) in enumerate(meta[:3], 1):
+            p = first(top.rows[0].cells[i])
+            fmt(p.add_run(label.upper()), 7, True, ink_hex, track=0.3)
+            fmt(para(top.rows[0].cells[i], after=0).add_run(value.upper()), 7, False, ink_hex, track=0.3)
+        para(doc, before=30, after=0)
+        para(doc, title, 30, False, ink_hex, head_font, caps=True, track=-0.4, spacing=0.95, after=30, style="Title")
+        grid = bare(doc.add_table(rows=1, cols=2))
+        side, main = grid.rows[0].cells
+        sp = first(side)
+        if subtitle:
+            fmt(sp.add_run(subtitle.upper()), 7.5, False, ink_hex, track=0.3)
+        for label, value in meta[3:6]:
+            fmt(para(side, after=0, before=8).add_run(label.upper()), 7.5, True, ink_hex, track=0.3)
+            for line in value.split(","):
+                if line.strip():
+                    fmt(para(side, after=0).add_run(line.strip().upper()), 7.5, False, ink_hex, track=0.3)
+        number, mp = 0, first(main)
+        for section in spec["sections"]:
+            if section["heading"]:
+                number += 1
+                h = mp if (number == 1 and not mp.runs) else para(main)
+                h.style = doc.styles["Heading 1"]
+                h.paragraph_format.space_before, h.paragraph_format.space_after = Pt(0 if number == 1 else 16), Pt(8)
+                fmt(h.add_run(f"{number}. {section['heading']}"), 10, True, ink_hex, font, caps=True)
+            body(main, section, numbered=number if section["heading"] else None, size=9.5, justify=True)
+        widths(grid, [1.75, (width / 914400) - 1.75])
+
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))
     return path
@@ -84,10 +360,14 @@ def doc_html(spec):
         parts += [f"<p>{html.escape(p)}</p>" for p in s["paragraphs"]]
         if s["bullets"]:
             parts.append("<ul>" + "".join(f"<li>{html.escape(b)}</li>" for b in s["bullets"]) + "</ul>")
+        if s.get("table"):
+            parts.append("<table>" + "".join("<tr>" + "".join(f"<{'th' if r == 0 else 'td'}>{html.escape(c)}</{'th' if r == 0 else 'td'}>" for c in row) + "</tr>"
+                                             for r, row in enumerate(s["table"])) + "</table>")
     return ("<!doctype html><meta charset=utf-8><title>" + html.escape(spec["title"]) + "</title><style>"
             "@page{margin:22mm 20mm}body{font:11.5pt/1.55 -apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#1f1b2e}"
             "h1{font-size:24pt;margin:0 0 4pt;letter-spacing:-.01em}h2{font-size:14pt;margin:18pt 0 6pt;color:#3b2f7a}"
             ".sub{color:#6b6680;margin:0 0 14pt}ul{padding-left:18pt}li{margin:3pt 0}p{margin:0 0 8pt}"
+            "table{border-collapse:collapse;width:100%;margin:6pt 0 12pt}th,td{border:.5pt solid #c9c6d6;padding:4pt 6pt;text-align:left;font-size:10pt}th{background:#f1f0f6}"
             "</style>" + "".join(parts))
 
 

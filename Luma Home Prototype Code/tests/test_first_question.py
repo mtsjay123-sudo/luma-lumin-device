@@ -19,13 +19,14 @@ from zoneinfo import ZoneInfo
 from luma.agent import appointments, athome, sums
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
+from steady_clock import morning_luma
 
 
 def run(said):
     temp = tempfile.TemporaryDirectory()
     store = Store(Path(temp.name) / "s.db", Path(temp.name) / "k")
     try:
-        agent = Agent(store=store, use_model=False)
+        agent = morning_luma(store)     # a Tuesday morning: on a Thursday, "friday" is said back as "tomorrow"
         return [str((r := agent.chat(line)).get("text") or r.get("summary") or "") for line in said]
     finally:
         store.close()

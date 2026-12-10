@@ -332,7 +332,13 @@ FIELD_SCHEMAS = {
     "slides": {"type": "array", "minItems": 1, "maxItems": 24, "items": {
         "type": "object",
         "properties": {
-            "layout": {"enum": ["title", "section", "bullets", "big_number", "quote", "closing", "chart", "diagram", "table"]},
+            "layout": {"enum": ["title", "section", "bullets", "big_number", "quote", "closing", "chart", "diagram", "table", "image",
+                                "statement", "agenda", "roadmap", "cards", "stats", "kpis", "people", "bento"]},
+            # Dec 10: the owner's references. soft: words of the title shown grey; items: a roadmap's stages, a row of KPI tiles...
+            "soft": _TEXT, "kicker": _TEXT, "image_query": _TEXT,
+            "items": {"type": "array", "maxItems": 8, "items": {"type": "object", "properties": {
+                "label": _TEXT, "title": _TEXT, "text": _TEXT, "value": _TEXT, "change": _TEXT}, "additionalProperties": False}},
+            "callout": {"type": "object", "properties": {"value": _TEXT, "label": _TEXT, "text": _TEXT}, "additionalProperties": False},
             "title": _TEXT, "subtitle": _TEXT,
             "bullets": {"type": "array", "maxItems": 5, "items": _TEXT},
             "number": _TEXT, "caption": _TEXT, "quote": _TEXT, "attribution": _TEXT, "notes": _TEXT,
@@ -355,7 +361,7 @@ FIELD_SCHEMAS = {
     "plan": {"type": "array", "minItems": 1, "maxItems": 12, "items": {
         "type": "object",
         "properties": {"title": _TEXT, "agent": {"enum": ["research", "data", "document", "design", "coding", "qa"]},
-                       "tool": {"enum": ["research", "analyze_data", "financial_model", "document", "deck", "website", "code", "game", "model3d", "graphics", "package"]},
+                       "tool": {"enum": ["research", "analyze_data", "financial_model", "document", "deck", "spreadsheet", "website", "code", "game", "model3d", "graphics", "package"]},
                        "task": _TEXT, "needs": {"type": "array", "maxItems": 6, "items": {"type": "integer"}}},
         "required": ["title", "agent", "tool", "task", "needs"], "additionalProperties": False}},
     # Research: each finding names the numbered sources that back it.

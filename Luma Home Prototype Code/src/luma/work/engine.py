@@ -37,7 +37,7 @@ ROLES = {
     "video": "You are Luma's video agent. Write for the ear: short, plain sentences a friend would say out loud, true to the research, with one clear idea on screen at a time.",
 }
 AGENT_FOR = {"research": "research", "analyze_data": "data", "financial_model": "data", "document": "document", "deck": "document", "website": "design",
-             "graphics": "design", "model3d": "design", "code": "coding", "game": "coding", "package": "qa", "video": "video", "video_edit": "video", "extract": "data"}
+             "graphics": "design", "model3d": "design", "code": "coding", "game": "coding", "package": "qa", "video": "video", "video_edit": "video", "extract": "data", "spreadsheet": "data"}
 DETECT = [
     ("extract", r"\b(?:pull|extract|grab|copy|collect)\b[^.]{0,80}\b(?:from|out of|in)\b[^.]{0,30}\b(?:invoices?|receipts?|pdfs?|documents?|docs|files|"
                 r"statements?|bills?|forms?|contracts?|resumes?|cvs|reviews|scans?|paperwork)\b|\b(?:invoices?|receipts?|statements?|bills?|resumes?|"
@@ -45,9 +45,18 @@ DETECT = [
     ("research", r"\bresearch|\bcompetitors?\b|\bcompetition\b|\bmarket\b|\blook into\b|\bfind out\b|\bsources?\b|\banaly[sz]e (?:the |this |my )?(?:idea|business|market|industry)", "Research the idea and the competition"),
     ("analyze_data", r"\b(?:analy[sz]e|summari[sz]e|crunch|dig into)\b.{0,40}\b(?:spreadsheet|csv|excel|xlsx|data|table|sales|numbers)\b|\.(?:csv|xlsx)\b", "Analyze the data"),
     ("financial_model", r"\bfinancials?\b|\bprojections?\b|\bforecast|\bp&l\b|profit and loss|revenue model|unit economics|break.?even|budget model", "Build the financial model"),
+    # A spreadsheet made from one of Luma's templates (Dec 10): asked for as a spreadsheet, or by what it is.
+    ("spreadsheet", r"\bspreadsheet\b|\bexcel\b|\bxlsx\b|\bworkbook\b|\b(?:monthly|annual|yearly|household|family|wedding|travel|trip|event|party) budget\b|\binvoice\b|"
+                    r"\btime ?sheet\b|\b(?:price )?quote for\b|\b(?:expense|habit|bill|subscription|sales|order|job|goals?|issue|bug|donation) (?:tracker|log)\b|"
+                    r"\b(?:inventory|gradebook|grade book|attendance sheet|meal planner|chore chart|packing list|guest list|content calendar|study planner|"
+                    r"workout log|reading log|mileage log|risk register|decision matrix|shift schedule|price list|cash ?flow|profit and loss|net worth|"
+                    r"debt payoff|savings (?:goal|tracker|plan))\b", "Build the spreadsheet"),
     ("graphics", r"\bgraphics?\b|\blogo\b|\bbrand(?:ing)?\b|social (?:media )?posts?|\bbanners?\b|\bmockups?\b|\bicons?\b|visual assets", "Design the brand graphics"),
-    ("document", r"\breport\b|business plan|\bdocument\b|\bdocx\b|\bword (?:doc|file|summary|version)|\bpdf\b|\bmemo\b|\bproposal\b|one.?pager|one.?page (?:summary|brief|report)|executive summary|white ?paper|write.?up", "Write the document"),
-    ("deck", r"\b\d{1,2}[- ]slides?\b|\bdeck\b|power ?point|\bpptx\b|\bpresentation\b|\bslides\b|\bpitch\b", "Create the PowerPoint deck"),
+    ("document", r"\breport\b|business plan|\bdocument\b|\bdocx\b|\bword (?:doc|file|summary|version)|\bpdf\b|\bmemo\b|\bproposal\b|one.?pager|one.?page (?:summary|brief|report)|executive summary|white ?paper|write.?up|\bresume\b|\bcv\b|cover letter|"
+                 r"\b(?:business|recommendation|resignation|complaint|thank[- ]you|offer|reference) letter\b|\bletter of\b|meeting (?:minutes|agenda)|press release|job description|"
+                 r"lesson plan|\bsyllabus\b|statement of work|\bnewsletter\b|blog post|\bessay\b|\bitinerary\b|\bfaq\b|\bbio\b|user guide|"
+                 r"(?:creative|project) brief|incident report|performance review|\bpolicy\b|operating procedure|grant (?:proposal|application)", "Write the document"),
+    ("deck", r"\b\d{1,2}[- ]slides?\b|\bdeck\b|power ?point|\bpptx\b|\bpresentation\b|\bslides\b|\bpitch\b|\bslideshow\b", "Create the PowerPoint deck"),
     ("website", r"\bwebsite\b|\bweb ?site\b|landing page|web page|homepage|\bsite\b", "Build the website"),
     ("code", r"\bscript\b|\bprogram\b|\bpython\b|\bjavascript\b|\bapi\b|\bcli\b|\bbot\b|\bautomation\b|\bbackend\b|\b(?:write|build|code) (?:me )?(?:an? )?(?:app|tool|calculator|converter)\b", "Write and test the code"),
     ("game", r"\bgame\b|\bplatformer\b|\bgodot\b|\bunity\b|\bunreal\b|\bplayable\b", "Build the game"),
@@ -62,7 +71,7 @@ DETECT = [
 ORDER = [tool for tool, _, _ in DETECT]
 NEEDS = {"research": [], "analyze_data": [], "financial_model": ["research", "analyze_data"], "graphics": ["research"],
          "document": ["research", "analyze_data", "financial_model"], "deck": ["research", "analyze_data", "financial_model", "graphics"],
-         "website": ["research", "graphics", "financial_model"], "code": ["research"], "game": [], "model3d": [], "video_edit": [], "video": ["research"], "extract": [],
+         "website": ["research", "graphics", "financial_model"], "code": ["research"], "game": [], "model3d": [], "video_edit": [], "video": ["research"], "extract": [], "spreadsheet": ["research", "analyze_data"],
          "package": None}
 WIDTH = 3   # specialists at once on one run, unless told otherwise
 STATES = ("pending", "running", "done", "attention", "waiting", "skipped", "stopped")
@@ -76,6 +85,13 @@ def detect(request):
         found.remove("code")
     if "video" in found and "video_edit" in found and not re.search(r"\b(?:my|this|the attached|our) (?:video|clip|footage|recording)\b", lowered):
         found.remove("video_edit")  # "make an explainer video and make it vertical": the explainer makes both shapes itself
+    if "spreadsheet" in found and ({"extract", "analyze_data", "financial_model"} & set(found)):
+        found.remove("spreadsheet")   # pulling files into a sheet, analysing one, or a financial model: those studios make their own workbook
+    if "spreadsheet" in found and "document" in found and re.search(r"\binvoice\b|\bquote for\b", lowered) and not re.search(r"\b(?:report|memo|letter|proposal|document)\b", lowered):
+        found.remove("document")      # "an invoice as a pdf" is still the invoice
+    if "spreadsheet" in found and "graphics" in found and re.search(r"\b(?:invoice|quote|estimate|bill)\b[^.]{0,30}\bfor\b", lowered) \
+            and not re.search(r"\b(?:design|make|create|draw)\b[^.]{0,20}\b(?:logo|graphics?|banner|icons?|brand)", lowered):
+        found.remove("graphics")      # "an invoice for the logo design work": the logo is what's billed, not what to make
     if "research" in found and found == ["research"] and re.search(r"\breport\b|\bwrite\b", lowered):
         found.append("document")
     return found
@@ -129,6 +145,16 @@ class Context:
     def read(self, url):
         return self.engine.read(url) if self.engine.read else ""
 
+    def picture(self, query):
+        """A real photograph for a slide, saved in this project: {"path", "credit"}, or None (pictures are off, nothing
+        was found, or the search failed: a deck is built without it)."""
+        if not self.engine.picture or self.cancel.is_set():
+            return None
+        try:
+            return self.engine.picture(query, self.path("deck/pictures"))
+        except Exception:
+            return None
+
     def knowledge(self, query):
         return knowledge.Index(self.folder).refresh().search(query, limit=4)
 
@@ -173,11 +199,12 @@ class Context:
 
 
 class Engine:
-    def __init__(self, projects, think=None, search=None, read=None, render=True, approver=None, clock=time.time, studios=None, width=None):
+    def __init__(self, projects, think=None, search=None, read=None, render=True, approver=None, clock=time.time, studios=None, width=None, picture=None):
         self.projects = projects
         self._think = think          # (prompt, fields, name, tier, cancel) -> dict | None
         self.search = search         # (query) -> [{"title","url","snippet","excerpt"}]
         self.read = read             # (url) -> page text
+        self.picture = picture       # (query, folder) -> {"path", "credit"} | None: a freely licensed photograph, when the owner has pictures on
         self.render = render and self._browser_ok()
         self.approver = approver     # (question) -> bool, for a person at a terminal
         self.clock = clock
@@ -239,7 +266,8 @@ class Engine:
         answer = self.think(
             "Plan this project as a few steps. Each step names which specialist does it (agent), which studio tool it uses, what exactly to do (task), "
             "and the numbers of earlier steps it needs. Studios: research (web research with citations), analyze_data (a spreadsheet in the project), "
-            "financial_model, document, deck, website, code, game, model3d, graphics, package (zip everything; last).\n"
+            "financial_model, document (Word, from Luma's templates), deck (PowerPoint, from Luma's templates), spreadsheet (Excel, from Luma's templates, "
+            "with live formulas), website, code, game, model3d, graphics, package (zip everything; last).\n"
             f"Project: {project['name']}. {project.get('brief', '')}\nRequest: {request}",
             {"steps": "plan"}, "work.plan", "heavy", cancel or threading.Event())
         steps = []
@@ -417,6 +445,9 @@ class Engine:
             prompt.append(f"Result of step {s['n']} ({s['title']}): {s.get('summary', '')}\n{compact(s.get('data'))}")
         prompt.append(f"Your step: {step['title']}. {step['task'] if step['task'] != run['request'] else ''}".strip())
         prompt.append(studio.description)
+        brief = studio.brief(ctx, step["task"]) if hasattr(studio, "brief") else ""
+        if brief:
+            prompt.append(brief)
         if failures:
             prompt.append("The last attempt didn't pass these checks; fix exactly these: " + "; ".join(f"{f['check']}: {f['detail']}" for f in failures))
         prompt.append(f"Answer by calling work.{studio.name} with every field filled in.")
@@ -489,4 +520,12 @@ def for_agent(agent, approver=None):
     def read(url):
         return (agent.browser.open(url) or {}).get("text", "")
 
-    return Engine(projects, think=think, search=search, read=read, approver=approver, clock=agent.clock)
+    def picture(query, folder):
+        # Off until the owner switches pictures on; never with web search off; never in kids mode. Only the few words
+        # that say what the slide shows are sent (luma.skills.pictures).
+        if agent.mode == "kids" or not agent.integration_on("pictures") or not agent.integration_on("web_search"):
+            return None
+        from luma.skills import pictures
+        return pictures.find(query, folder)
+
+    return Engine(projects, think=think, search=search, read=read, approver=approver, clock=agent.clock, picture=picture)
