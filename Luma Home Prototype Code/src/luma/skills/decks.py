@@ -986,5 +986,25 @@ def build_deck(spec, path):
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".partial.pptx")
     deck.save(str(temporary))
+    retheme(temporary, HEAD_FONT, r"ppt/theme/theme\d+\.xml")
     temporary.replace(target)
     return len(spec["slides"])
+
+
+def retheme(path, font, parts):
+    """Name `font` as the theme's own fonts inside a saved Office file. Found Dec 10 by opening Luma's files in Keynote
+    on the owner's Mac: the libraries' built-in themes name Calibri and Cambria (Windows fonts a Mac doesn't have), so
+    Keynote said fonts were replaced, and Word's heading styles follow the theme's font over the one Luma set."""
+    import re as _re
+    import zipfile
+    from pathlib import Path as _Path
+    path = _Path(path)
+    with zipfile.ZipFile(path) as zin:
+        items = [(info, zin.read(info.filename)) for info in zin.infolist()]
+    out = path.with_suffix(".theme" + path.suffix)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info, data in items:
+            if _re.fullmatch(parts, info.filename):
+                data = _re.sub(rb'(<a:(?:latin) typeface=")[^"]*(")', lambda m: m.group(1) + font.encode() + m.group(2), data)
+            zout.writestr(info, data)
+    out.replace(path)
