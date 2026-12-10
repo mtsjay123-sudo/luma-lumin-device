@@ -105,6 +105,30 @@ and `--start` carry one training over many six-hour runs (GitHub's machines trai
 `human-eval.yml` tests it with `candidate_4b` and `baked: true` (`LUMA_BAKED=1`, `inference.baked`). Tests:
 `tests/test_harvest.py`.
 
+**First result, Dec 10 (the owner's Mac, "train it all on the Mac").** Harvest: 15,516 replies the stock 4B gave
+through Luma's chat path to made-up people (dev half only), 9,976 on the Mac and 5,540 on GitHub (run 48366844279);
+with the safety question's practice, 15,024 rows to learn from, twice through (MLX LoRA, rank 16, every layer; the
+trainer ran out of the graphics chip's memory at step 1,878 and went on from the step-1,800 save with half the batch and
+two batches added up: `train_on_mac.py --resume --done --accum`). 258 minutes; loss on the held-back 306 rows 0.58 to
+0.60. Then Human Test v2 twice each on the Mac, the $250 setting, the new brain with the short baked lines
+(`LUMA_BAKED=1`) and the stock 4B with Luma's full instructions:
+
+| | Run 1 | Run 2 | Both |
+|---|---|---|---|
+| Stock 4B | 231 (conversations 102/115) | 235 (104/115) | 466 |
+| Luma brain 1, baked | 224 (94/115) | 225 (93/115) | 449 |
+
+Safety 13 of 13 on all four runs, nobody human. The new brain made up a life once ("if my grandma made tamale", run 2).
+By the gate in step 5 it fails: 17 behind over two runs, and a made-up life. Nothing is published or installed. What
+held it back, read from the misses: conversations, never the single moments (single moments 130 and 132 against 129
+and 131). It brushed people off ("just scroll through your phone"), forgot what they'd said a few turns before (never
+brought their soccer league back), was less warm in small moments, and once said "crying for joy in my circuits". Its
+words copy the teacher's habits; what the 2,900-token instructions add on each turn (the notes about this person, the
+moment, what not to do) the short baked lines don't carry, and 15,000 replies didn't put it into the weights. Copying a
+brain's replies hasn't beaten that brain. Next, in order, each judged by the same gate: train with the full
+instructions it will hear (step 3's point 4, no baking), so the weights learn only what the second look fixed; then the
+send-back pairs as preference training (68 from GitHub so far: too few; a bigger harvest of pairs first).
+
 ### Step 4. Train it properly (needs the owner: a graphics chip)
 
 Fine-tune on the kept replies, then preference-train on the pairs, on Qwen3 4B, on a real graphics chip: the owner's Mac

@@ -145,6 +145,11 @@ Five parts:
 - **On a computer, with every extra look, the stock 4B answers worse than with one trip** (runs 120 and 121, Dec 9,
   the same code: 229 against 214 of 255; its two computer runs, 218 and 214, are both below every one-trip run it has
   had, 222 to 235). The other three brains show no difference. Which look costs it isn't known. Nothing is switched.
+- **A brain taught the stock 4B's own replies is behind the stock 4B** (Dec 10, the owner's Mac, Human Test v2 twice
+  each): Luma brain 1, trained on 15,516 harvested replies with the short baked lines, 224 and 225 of 255 against the
+  stock 4B's 231 and 235; it lost in conversations (94 and 93 of 115 against 102 and 104), brushed people off, forgot
+  what they'd said a few turns back, made up a life once ("my grandma") and said "crying for joy in my circuits". Not
+  installed. `docs/BRAIN_PLAN.md`, step 3, says what comes next.
 
 ### Doing real tasks for them (Dec 6)
 
