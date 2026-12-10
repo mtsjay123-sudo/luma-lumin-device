@@ -44,9 +44,8 @@ How each line is marked:
 
 ## 3. The three pieces people own
 
-- **The device** (the Luma lamp): a frosted shade between a white base and a white cap, always on, hears "Hey Luma"
-  across the room, answers out loud, keeps everything on its own storage; one round button on top cuts the microphones'
-  power, with an amber light on the cap's front (the owner, Dec 10: "button looks better and white cap does too").
+- **The device** (the Luma lamp): a frosted dome on a white base, always on, hears "Hey Luma" across the room, answers
+  out loud, keeps everything on its own storage, has a hardware microphone switch (one round button under the base, as in the website's picture of it upside down) with an amber light.
   [design, parts list and printable case built; no unit built]
 - **The phone app**: sets up the device's Wi-Fi, connects the house once, talks to Luma from anywhere, shows today's
   chats, the memory deck and storage, and is where the owner taps Confirm. [built]

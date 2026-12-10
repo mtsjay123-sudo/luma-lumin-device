@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 680" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
   <title id="t">Luma Home wiring</title>
-  <desc id="d">The microphone array's 5 volt wire runs through a two-pole latching button on the lamp's top. One pole cuts the microphones' power. The other tells the computer which way the button is. A light wired to the microphones' power is lit whenever they can hear. The speaker has its own path: a USB audio adapter, a small amplifier, and the speaker. A warm light strip under the shade shares the amplifier's 5 volts.</desc>
+  <desc id="d">The microphone array's 5 volt wire runs through a two-pole latching button under the lamp. One pole cuts the microphones' power. The other tells the computer which way the switch is. A light wired to the microphones' power is lit whenever they can hear. The speaker has its own path: a USB audio adapter, a small amplifier, and the speaker. A warm light strip under the dome shares the amplifier's 5 volts.</desc>
   <rect width="1080" height="680" fill="#fbfaf7"/>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
     <!-- USB to the microphones: data and ground go straight through -->
     <polyline points="262,150 330,150 330,262 770,262 770,176 800,176" stroke="#1d1d1f"/>
     <polyline points="262,138 342,138 342,250 758,250 758,160 800,160" stroke="#2f9e5b"/>
     <polyline points="262,126 354,126 354,238 746,238 746,144 800,144" stroke="#9a9a9a"/>
-    <!-- 5 V: through pole A of the button -->
+    <!-- 5 V: through pole A of the switch -->
     <polyline points="262,114 430,114" stroke="#d6453d"/>
     <polyline points="600,114 800,114" stroke="#d6453d"/>
     <!-- the hard-wired light: from the switched 5 V, through a resistor and the LED, to ground -->
@@ -43,12 +43,12 @@
     <text x="252" y="472">ground</text>
     <text x="252" y="522" font-weight="600">40-pin header</text>
     <text x="252" y="544" fill="#b06a10">pin 1 · 3.3 V</text>
-    <text x="252" y="574" fill="#3b6fd4">pin 29 · reads the button</text>
+    <text x="252" y="574" fill="#3b6fd4">pin 29 · reads the switch</text>
     <text x="252" y="604">pin 6 · ground</text>
   </g>
   <text x="46" y="622" font-size="11.5" fill="#5c5c61">Jetson Orin Nano Super kit, its own 19 V supply</text>
 
-  <!-- the button -->
+  <!-- the switch -->
   <rect x="430" y="70" width="170" height="150" rx="12" fill="#fff" stroke="#1d1d1f" stroke-width="2.5"/>
   <text x="515" y="60" font-size="15" font-weight="700" fill="#1d1d1f" text-anchor="middle">Microphone button</text>
   <text x="515" y="96" font-size="11.5" fill="#5c5c61" text-anchor="middle">two poles, one latching button</text>
@@ -106,5 +106,5 @@
   <rect x="430" y="490" width="170" height="40" rx="12" fill="#fff8e8" stroke="#e0b455" stroke-width="2"/>
   <text x="515" y="508" font-size="13" font-weight="700" fill="#1d1d1f" text-anchor="middle">The glow</text>
   <text x="515" y="523" font-size="11" fill="#5c5c61" text-anchor="middle">warm white strip, 5 V</text>
-  <text x="540" y="650" font-size="12.5" fill="#5c5c61" text-anchor="middle">Sound out never passes through the button: with the microphones off, Luma can still say a reminder.</text>
+  <text x="540" y="650" font-size="12.5" fill="#5c5c61" text-anchor="middle">Sound out never passes through the switch: with the microphones off, Luma can still say a reminder.</text>
 </svg>

@@ -43,16 +43,11 @@ class TheSums(unittest.TestCase):
         self.text = (HW / "luma_case.scad").read_text(encoding="utf-8")
 
     def test_it_has_the_shape_in_the_picture(self):
-        """A frosted shade between a short white base and a white cap: about 1.55 times as tall as wide, the base a little
-        under a quarter, the cap a little under a fifth, the frosted middle more than half."""
+        """A frosted dome on a short white base: about 1.55 times as tall as wide, the white band a little under a quarter."""
         n = self.n
         self.assertAlmostEqual(n["body_h"] / n["body_d"], 1.55, delta=0.03)
         self.assertTrue(0.20 <= (n["base_h"] + n["deck_h"]) / n["body_h"] <= 0.26)
-        self.assertTrue(0.14 <= n["cap_h"] / n["body_h"] <= 0.20)
-        shade = n["body_h"] - n["base_h"] - n["deck_h"] - n["seam"] - n["cap_h"]
-        self.assertGreater(shade / n["body_h"], 0.5, "the frosted middle is most of the lamp")
-        self.assertGreater(n["shoulder_r"], 1.5 * n["edge_r"], "soft shoulders on the cap, a tighter edge under the base")
-        self.assertLess(n["shoulder_r"] * math.sin(math.radians(90 - n["start_a"])), n["cap_h"], "the shoulder's rounding is all in the cap")
+        self.assertGreater(n["shoulder_r"], 1.5 * n["edge_r"], "soft shoulders on the dome, a tighter edge under the base")
 
     def test_the_computer_fits_in_the_round_base(self):
         n = self.n
@@ -89,45 +84,41 @@ class TheSums(unittest.TestCase):
             self.assertGreater(off_board, n["boss"] / 2 + 1, (x, y))
             self.assertGreater(off_speaker, n["boss"] / 2 + 1, (x, y))
 
-    def test_the_button_is_on_top_with_room_behind_it_and_the_light_faces_the_room(self):
+    def test_the_button_is_in_the_middle_underneath_and_the_light_faces_the_room(self):
+        """As in the website's picture of the lamp upside down: one round button in the middle of the base's underside,
+        four curved slots round it."""
         n = self.n
-        self.assertIn("translate([0, 0, -1]) cylinder(d = btn_d, h = wall + 4", self.text, "one round hole in the middle of the cap's top")
-        self.assertGreaterEqual(n["mic_down"] - n["wall"] - n["btn_deep"], 3, "the button and its wires clear the microphone board")
-        flat = n["body_d"] / 2 - n["shoulder_r"] * (1 - math.cos(math.radians(90 - n["start_a"])))
-        self.assertLess(n["btn_d"] / 2 + 4.5, n["slot_r"] - n["slot_w"] / 2, "the slots go round the button's boss, not through it")
-        self.assertLess(n["slot_r"] + n["slot_w"] / 2, flat, "the slots are in the flat top")
-        self.assertTrue(135 <= n["led_at"] <= 225, "the light that says the microphones can hear is on the front, where a person in the room sees it")
-        self.assertTrue(30 <= n["led_tilt"] <= 90 - n["start_a"], "on the shoulder: seen from a chair and from standing")
+        self.assertIn("translate([0, 0, -1]) cylinder(d = btn_d + 0.6, h = floor_t + 2", self.text, "one round hole in the middle of the floor")
+        floor, drive = n["wall"], n["wall"] + n["board_lift"] - n["drive_below"]
+        self.assertGreaterEqual(drive - (floor + n["well_h"]), 1, "the button's well stands clear of the drive under the computer")
+        self.assertGreaterEqual(n["well_h"] - 1.6, 5, "room in the well for a 5.8 mm latching switch")
+        self.assertGreater(n["slot_r"] - n["slot_w"] / 2, n["well_d"] / 2 + 2, "the slots go round the button, not through its well")
+        flat = n["body_d"] / 2 - n["edge_r"] * (1 - math.cos(math.radians(90 - n["start_a"])))
+        self.assertLess(n["slot_r"] + n["slot_w"] / 2, flat, "the slots are in the flat underside")
+        front = n["slot_r"] * math.sin(math.radians(n["slot_len"] / 2))
+        self.assertLess(front, n["spk_w"] / 2, "the front slot is under the speaker, so its sound gets out")
+        self.assertTrue(abs(-n["slot_r"] - n["spk_y"]) < n["spk_d"] / 2, "and it lies across the speaker's face")
+        self.assertTrue(90 < n["led_at"] < 150, "the light that says the microphones can hear is where a person in the room sees it")
+        self.assertGreater(n["led_z"], n["edge_r"] * math.sin(math.radians(90 - n["start_a"])), "on the straight part of the wall")
 
-    def test_the_shade_twists_on_and_stands_off_the_deck(self):
+    def test_the_dome_twists_on_and_stands_off_the_deck(self):
         n = self.n
-        tower_out = n["body_d"] / 2 - n["shade_wall"] - 0.35
-        self.assertLess(tower_out, n["body_d"] / 2 - n["shade_wall"], "the towers fit inside the shade")
+        tower_out = n["body_d"] / 2 - n["dome_wall"] - 0.35
+        self.assertLess(tower_out, n["body_d"] / 2 - n["dome_wall"], "the towers fit inside the dome")
         self.assertIn("tower_in = tower_out - 5.2;", self.text)
-        slot_floor, lug_tip = tower_out - n["lug_in"] - 0.9, n["body_d"] / 2 - n["shade_wall"] - n["lug_in"]
+        slot_floor, lug_tip = tower_out - n["lug_in"] - 0.9, n["body_d"] / 2 - n["dome_wall"] - n["lug_in"]
         self.assertGreater(lug_tip - slot_floor, 0.5, "a bump clears the bottom of its slot")
         self.assertGreater(slot_floor - (tower_out - 5.2), 1.5, "and there's wall left behind the slot")
         lug_top = n["seam"] + 4.5 + 3 + n["lug_in"]
-        self.assertGreater(n["tower_h"] - lug_top, 1.5, "a roof over the bump: the shade can't lift off")
-        self.assertGreaterEqual(n["seam"], 2, "a line of air under the shade, where the glow shows")
+        self.assertGreater(n["tower_h"] - lug_top, 1.5, "a roof over the bump: the dome can't lift off")
+        self.assertGreaterEqual(n["seam"], 2, "a ring of air under the dome: how sound gets to the microphones")
         self.assertGreaterEqual(n["start_a"], 35, "the roundings print without supports")
 
-    def test_the_cap_pushes_into_the_shade(self):
-        n = self.n
-        self.assertIn("cap_in = R - shade_wall - gap;", self.text)
-        rib_out = n["body_d"] / 2 - n["shade_wall"] - n["gap"] - 0.2 + 0.55
-        inside = n["body_d"] / 2 - n["shade_wall"]
-        self.assertTrue(0 < rib_out - inside <= 0.2, "six small ribs make it snug, not stuck")
-        self.assertGreaterEqual(n["spigot"], 6, "deep enough that it can't tip off")
-
     def test_the_microphones_are_in_a_different_room_from_the_speaker_and_the_fan(self):
-        deck = self.text[self.text.index("module deck()"):self.text.index("// ---- shade")]
+        deck = self.text[self.text.index("module deck()"):self.text.index("// ---- dome")]
         self.assertNotIn("slots(", deck, "the deck is solid: no air or sound comes straight up from the base")
         self.assertEqual(deck.count("cube([17, 10, 40], center = true)"), 1, "one way up, for the cables")
-        n = self.n
-        self.assertLess(n["slot_r"], n["mic_d"] / 2, "the slots are over the board, where the microphones are")
-        self.assertLess(n["mic_down"] + 1.6 + 2, n["cap_h"], "the board and its tray are inside the cap, the length of the lamp away from the speaker")
-        self.assertLess(n["mic_d"] / 2 + 2.5, n["pillar_r"] - 4, "the posts stand clear of the board's edge")
+        self.assertGreaterEqual(self.n["mic_up"], 5, "room under the microphone board for its plug")
 
     def test_the_whole_thing_is_the_size_the_guide_says(self):
         n = self.n
@@ -140,11 +131,10 @@ class ThePrintedParts(unittest.TestCase):
 
     def test_each_part_is_the_size_the_drawing_gives(self):
         n = numbers()
-        shade_h = n["body_h"] - n["base_h"] - n["deck_h"] - n["seam"] - n["cap_h"]
+        dome_h = n["body_h"] - n["base_h"] - n["deck_h"] - n["seam"]
         want = {"base": ([n["body_d"], n["body_d"], n["base_h"]], 0.0),
                 "deck": ([n["body_d"], n["body_d"], n["lip"] + n["deck_h"] + n["tower_h"]], -n["lip"]),
-                "shade": ([n["body_d"], n["body_d"], shade_h], 0.0),
-                "cap": ([n["body_d"], n["body_d"], n["cap_h"] + n["spigot"]], 0.0)}
+                "dome": ([n["body_d"], n["body_d"], dome_h], 0.0)}
         for name, (size, lowest) in want.items():
             got, low = box(name)
             if name == "base":   # the port window is cut out of the very back of the wall
@@ -153,19 +143,16 @@ class ThePrintedParts(unittest.TestCase):
             self.assertEqual(got, [round(v, 1) for v in size], name)
             self.assertEqual(low, lowest, name)
         (x, y, z), low = box("rim")
-        self.assertEqual((x, z, low), (n["body_d"], 16.0, 0.0), "the test slice of the shade's foot")
-        (x, y, z), low = box("tray")
-        self.assertEqual((z, low), (4.2, 0.0), "the tray: a ledge and a low rim")
-        self.assertGreater(min(x, y), n["mic_d"] + 4, "wide enough for the board")
+        self.assertEqual((x, z, low), (n["body_d"], 16.0, 0.0), "the test slice of the dome's rim")
 
     def test_every_part_fits_an_ordinary_printer(self):
-        for name in ("base", "deck", "shade", "cap", "tray", "rim", "fit"):
+        for name in ("base", "deck", "dome", "rim", "button", "fit"):
             (x, y, z), _ = box(name)
             self.assertLessEqual(max(x, y), 220, name)
             self.assertLessEqual(z, 200, name)
 
     def test_the_old_tower_is_gone(self):
-        for name in ("mid", "top", "lid", "ring", "plate", "dome", "tag"):
+        for name in ("mid", "top", "lid", "ring", "plate", "tag", "cap", "shade", "tray"):
             self.assertFalse((HW / "stl" / f"{name}.stl").exists(), name)
 
 
