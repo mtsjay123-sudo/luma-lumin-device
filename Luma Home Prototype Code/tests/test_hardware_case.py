@@ -98,6 +98,8 @@ class TheSums(unittest.TestCase):
         front = n["slot_r"] * math.sin(math.radians(n["slot_len"] / 2))
         self.assertLess(front, n["spk_w"] / 2, "the front slot is under the speaker, so its sound gets out")
         self.assertTrue(abs(-n["slot_r"] - n["spk_y"]) < n["spk_d"] / 2, "and it lies across the speaker's face")
+        self.assertGreater(n["foot_r"] - 3, n["slot_r"] + n["slot_w"] / 2, "the curved feet are outside the slots, so air and sound still get in")
+        self.assertLess(n["foot_r"] + 3, flat, "and on the flat")
         self.assertTrue(90 < n["led_at"] < 150, "the light that says the microphones can hear is where a person in the room sees it")
         self.assertGreater(n["led_z"], n["edge_r"] * math.sin(math.radians(90 - n["start_a"])), "on the straight part of the wall")
 

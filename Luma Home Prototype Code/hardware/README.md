@@ -47,7 +47,7 @@ of and may have moved: check before you order.
 | The light | 3 mm amber LED and a 1 kΩ resistor | $1 | Lit means they can hear |
 | The glow | 5 V warm white LED strip, about 23 cm of it | $6 | The lamp |
 | Small parts | 1 kΩ and 100 kΩ resistors, a USB-A to micro-B cable about 30 cm long to cut (it goes down to the button and back up), a USB-A plug with bare wires, a 3.5 mm plug with bare wires, hook-up wire, heat-shrink. Short or right-angle USB plugs | $10 | |
-| Fixings | 4 brass M3 heat-set inserts, 4 M3 × 12 screws, 4 stick-on rubber feet at least 4 mm tall, double-sided foam tape | $4 | The feet lift the base: air goes in and sound comes out underneath |
+| Fixings | 4 brass M3 heat-set inserts, 4 M3 × 12 screws, stick-on rubber strip 6 mm wide and at least 4 mm tall (four 6 cm lengths: the feet, curved round the slots), double-sided foam tape | $4 | The feet lift the base: air goes in and sound comes out underneath |
 | Plastic | PETG: about 250 g white, about 260 g natural (clear) | $14 | Natural PETG prints frosted. PETG stands up to the computer's warmth better than PLA |
 | | **Total** | **about $405** (the switch is a dollar less, the cable a little longer) | |
 

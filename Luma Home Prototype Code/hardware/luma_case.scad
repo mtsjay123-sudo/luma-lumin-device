@@ -70,6 +70,7 @@ drive_below = 2.8;   // how far the drive under the Jetson's carrier hangs down
 slot_r = 55;         // how far out
 slot_w = 5;
 slot_len = 60;       // degrees, each; the one at the front is over the speaker
+foot_r = 65;         // the rubber feet: four curved strips just outside the slots
 led_d = 3.1;         // a 3 mm LED pressed in from inside
 led_at = 120;        // round to the front, where it can be seen
 led_z = 31;
@@ -163,8 +164,9 @@ module base() {
         translate([-port_w / 2, board_y + board_d / 2 - 1, floor_t + board_lift + port_up]) cube([port_w, R, base_h]);
         // the light, hard-wired to the microphones' power: lit means they can hear
         at(led_at) translate([R - 12, 0, led_z]) rotate([0, 90, 0]) cylinder(d = led_d, h = 20, $fn = 32);
-        // four recesses for stick-on rubber feet
-        for (a = [45, 135, 225, 315]) at(a) translate([R - 26, 0, -0.01]) cylinder(d = 13, h = 0.8);
+        // four curved recesses for strips of stick-on rubber, just outside the slots: the lamp's feet
+        for (i = [0 : 3]) at(i * 90 + slot_len / 2) translate([0, 0, -0.01]) rotate_extrude(angle = slot_len, $fn = 180)
+            translate([foot_r - 3, 0]) square([6, 0.8]);
     }
 }
 
@@ -232,8 +234,15 @@ module rim() {   // the last 16 mm of the dome, to try the twist on the deck bef
 }
 
 // ---- small parts -----------------------------------------------------------------------------------------------------------
-module button() {   // the printed cap: its face is flush with the floor; the rim inside keeps it from falling out
-    cylinder(d = btn_d, h = floor_t + 0.4, $fn = 64);
+module button() {   // the printed cap: its face stands 1 mm proud of the floor, with the power mark pressed into it; the rim
+                    // inside keeps it from falling out
+    difference() {
+        translate([0, 0, -1]) cylinder(d = btn_d, h = floor_t + 1.4, $fn = 64);
+        translate([0, 0, -1.01]) mirror([1, 0, 0]) linear_extrude(0.5) {     // drawn from below, so it reads the right way round
+            difference() { circle(d = 7, $fn = 48); circle(d = 5.4, $fn = 48); translate([-1.6, 0]) square([3.2, 5]); }
+            translate([-0.4, 0.4]) square([0.8, 3.6]);
+        }
+    }
     translate([0, 0, floor_t + 0.4]) cylinder(d = btn_d + 4, h = 1.2, $fn = 64);
     translate([0, 0, floor_t + 1.6]) cylinder(d = 4, h = 1.6, $fn = 32);        // it presses the switch's stem
 }

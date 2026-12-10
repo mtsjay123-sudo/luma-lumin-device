@@ -1,15 +1,15 @@
 # Luma lamp, pictures made in Blender from the real printed case (hardware/stl) plus the bought parts, sized from hardware/luma_case.scad.
 # Renders product pictures on a transparent ground (shadow catcher) for the white build book.
 # No network, no deletes, never overwrites: every output is asserted new.
-# r05: the lamp as the owner chose it (Dec 10): a frosted shade between the white base and a white cap; one round latching
-#      button in the middle of the cap's top is the microphone switch, the amber light is on the cap's front shoulder, and
-#      the microphone board hangs on a tray inside the cap under four slots. Parts: base, deck, shade, cap, tray.
+# r06: the microphone switch is one round button in the middle of the base's underside, with four curved slots round it
+#      (the owner, Dec 10: the website's picture of a white top with a button is the lamp upside down). shot=under shows it
+#      that way. The computer stands on two rails over the button's well (base 61 mm, deck 6 mm).
 # r04: look=finished hides what a moulded lamp hides (the dome's twist-lock towers and the deck screws), for the website's pictures.
 # r04: model=mini builds Luma Mini (a Raspberry Pi 5 with its Active Cooler, on the Pi version of the base: pi5=true in luma_case.scad).
 # r03: real-world surfaces (fine grain, frosted dome, brushed heatsink), rounded case edges, and two room scenes for the website.
 # r02: assembly steps add the computer only at step 4; runs on the Mac (device=METAL) or anywhere on the CPU (device=CPU).
 # Usage: Blender -b --factory-startup --python-exit-code 3 -P render_lamp.py -- shot=hero dir=OUT spp=256 pct=100 [stl=DIR] [device=CPU]
-#   shots: hero, exploded, inside, back, top, part-<computer|drive|mics|glow|sound|button|case|small>, step1..step7,
+#   shots: hero, exploded, inside, back, top, under, part-<computer|drive|mics|glow|sound|button|case|small>, step1..step7,
 #          site-<day|dusk>-<wide|tall|detail> (a room; add look=finished), and model=mini for Luma Mini. Needs only Blender.
 # License: MIT.
 import bpy, bmesh, math, os, sys, json, time
@@ -20,10 +20,9 @@ ARGS = dict(a.split('=', 1) for a in (sys.argv[sys.argv.index('--') + 1:] if '--
 STL = ARGS.get('stl') or os.path.join(os.path.dirname(os.path.abspath(globals().get('__file__', 'hardware/x'))), 'stl')
 M = 0.001                      # millimetres to metres
 R = 84.0                       # case radius
-BASE_H, DECK_H, SEAM, CAP_H = 54, 7, 2, 44
-SHADE_H = 260 - BASE_H - DECK_H - SEAM - CAP_H     # 153
-TOP = 260
-LED_R, LED_Z = 84 - 42 + 42 * math.cos(math.radians(45)), 260 - (42 * math.sin(math.radians(50)) - 42 * math.sin(math.radians(45)))
+BASE_H, DECK_H, SEAM = 61, 6, 2
+DOME_H = 260 - BASE_H - DECK_H - SEAM
+LIFT = 11                      # the computer's feet stand on two rails, over the button's well
 
 def at(a, r, z=0):             # a degrees round from the back (+y), towards +x (as in luma_case.scad)
     t = math.radians(90 - a); return Vector((r * math.cos(t), r * math.sin(t), z))
@@ -65,6 +64,7 @@ def mats():
     MAT['plastic'] = principled('Black plastic', (.025, .025, .027), .62)
     MAT['grey'] = principled('Grey plastic', (.25, .25, .26), .5)
     MAT['rubber'] = principled('Rubber', (.05, .05, .05), .8)
+    MAT['pad'] = principled('Soft rubber, light grey', (.62, .62, .6), .75)
     MAT['grille'] = principled('Speaker grille', (.06, .06, .065), .6, .3)
     MAT['flex'] = principled('LED strip', (.92, .92, .9), .4)
     MAT['ledwarm'] = principled('LED warm', (1., .86, .6), .3, Emission_Color=(1., .66, .34), Emission_Strength=float(ARGS.get('glow', '260')))
@@ -155,7 +155,7 @@ def warm():
 def pi5():
     """Raspberry Pi 5 (85 x 56) with its Active Cooler, on four M2.5 posts, its long edge with power and HDMI to the back window."""
     JETSON[0] = False
-    y0 = 20; z0 = 2.4 + 4
+    y0 = 20; z0 = 2.4 + LIFT
     box('pi board', (85, 56, 1.4), (0, y0, z0 + .7), 'pcbgreen', 'computer', bevel=.2)
     for x in (-29, 29):
         for y in (-24.5, 24.5):
@@ -189,20 +189,32 @@ def pi5():
 def build():
     stl('base', 'white', 'base')
     stl('deck', 'white', 'deck', z=BASE_H)
-    stl('shade', 'frost', 'shade', flip_z=SHADE_H, z=BASE_H + DECK_H + SEAM)
-    stl('cap', 'white', 'cap', flip_z=0, z=TOP)
-    stl('tray', 'white', 'mics', z=TOP - 35.6 - 2)
-    for i, a in enumerate((45, 135, 225, 315)):
-        cyl(f'foot{i}', 6.3, 4, at(a, R - 26, -3.2), 'rubber', 'feet', bevel=.8)
+    stl('dome', 'frost', 'dome', flip_z=DOME_H, z=BASE_H + DECK_H + SEAM)
+    for i in range(4):          # the feet: four curved strips of rubber just outside the four slots
+        bm = bmesh.new(); n = 24; a0 = i * 90 - 30
+        ring_ = [(r, k) for k in range(n + 1) for r in (62, 68)]
+        for z in (-3.2, .6):
+            for r, k in ring_:
+                bm.verts.new(at(a0 + 60 * k / n, r, z) * M)
+        bm.verts.ensure_lookup_table(); m = (n + 1) * 2
+        for k in range(n):
+            q = [2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2]
+            bm.faces.new([bm.verts[j] for j in q[::-1]]); bm.faces.new([bm.verts[j + m] for j in q])
+            for (u, v) in ((q[0], q[3]), (q[2], q[1])):
+                bm.faces.new([bm.verts[u], bm.verts[v], bm.verts[v + m], bm.verts[u + m]])
+        bm.faces.new([bm.verts[j] for j in (0, 1, 1 + m, m)]); bm.faces.new([bm.verts[j] for j in (2 * n + 1, 2 * n, 2 * n + m, 2 * n + 1 + m)])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        from_bm(f'foot{i}', bm, 'pad', 'feet', (0, 0, 0), bevel=.6)
 
     if ARGS.get('model', 'home') == 'mini': pi5(); return_after_computer = True
     else: return_after_computer = False
     # the computer: carrier board, module, heatsink with fan, ports on the back edge (+y)
-    y0 = 11.75; z0 = 2.4 + 4
+    y0 = 11.75; z0 = 2.4 + LIFT
     if return_after_computer: y0 = -999
     box('carrier', (100, 79, 1.6), (0, y0, z0 + .8), 'pcbgreen', 'computer', bevel=.2)
     for i, (x, y) in enumerate(((-46, y0 - 35), (46, y0 - 35), (-46, y0 + 35), (46, y0 + 35))):
         cyl(f'standoff{i}', 2.6, 4, (x, y, z0 - 4), 'steel', 'computer', seg=6, bevel=.1)
+        cyl(f'foot{i}', 3.2, 1, (x, y, z0 - 5), 'rubber', 'computer', seg=24, bevel=.2)
     box('module', (69.6, 45, 1.2), (-4, y0 - 6, z0 + 3.2), 'pcb', 'computer')
     box('sink base', (70, 46, 4), (-4, y0 - 6, z0 + 5.8), 'alu', 'computer', bevel=.6)
     for i in range(16):
@@ -250,22 +262,20 @@ def build():
     box('usb audio', (14, 42, 8), (-64, 28, 2.4 + 4), 'grey', 'sound', bevel=2.5, rz=-6)
     cyl('usb audio jack', 3, 4, (-63, 49, 6.4), 'steel', 'sound', d=(0, 1, 0), bevel=.2)
 
-    # the microphone button: a 16 mm latching push button in the middle of the cap's top
-    cyl('button bezel', 9.2, 1.1, (0, 0, TOP - .05), 'steel', 'button', seg=96, r2=8.6, bevel=.3)
-    cyl('button face', 6.7, 1.7, (0, 0, TOP + .3), 'white', 'button', seg=96, r2=6.3, bevel=.5)
-    cyl('button nut', 10.5, 2.4, (0, 0, TOP - 2.4 - 1.2 - 2.4), 'steel', 'button', seg=6, bevel=.3)
-    cyl('button thread', 7.9, 10, (0, 0, TOP - 12), 'steel', 'button', seg=48, bevel=.2)
-    box('button body', (15, 15, 12), (0, 0, TOP - 12 - 6), 'plastic', 'button', bevel=.5)
+    # the microphone button: a printed cap flush with the underside, a latching switch on a disc of perfboard in its well
+    stl('button', 'white', 'button')
+    zw = 2.4 + 7 - 1.6
+    cyl('switch board', 10, 1.6, (0, 0, zw), 'pcbgreen', 'button', seg=48, bevel=.2)
+    box('switch body', (5.8, 5.8, 4.2), (0, 0, zw - 2.1), 'plastic', 'button', bevel=.3)
+    cyl('switch stem', 1.4, 1.4, (0, 0, zw - 5.6), 'grey', 'button', seg=24, bevel=.2)
     for i in range(6):
-        cyl(f'button pin{i}', .45, 5, ((i % 3 - 1) * 4.5, (i // 3 - .5) * 6, TOP - 24 - 5), 'steel', 'button', seg=8, bevel=0)
-    # the amber light: on the front of the cap's shoulder, tilted half up
-    dl = (at(180, 1) * math.cos(math.radians(45)) + Vector((0, 0, math.sin(math.radians(45))))).normalized()
-    ol = at(180, LED_R, LED_Z) + dl * .15
-    cyl('led tip', 1.5, .6, ol, 'amber', 'led', d=dl, seg=32, r2=1.0, bevel=0)
+        box(f'switch pin{i}', (.5, .5, 2.6), ((i % 3 - 1) * 2, (i // 3 - .5) * 4.5, zw + 1.6 + 1.3), 'steel', 'button', bevel=0)
+    dl = at(120, 1).normalized(); ol = at(120, R + .1, 31)
     cyl('led body', 1.5, 4.5, ol - dl * 4.5, 'amber', 'led', d=dl, seg=32, bevel=0)
+    cyl('led tip', 1.5, .5, ol, 'amber', 'led', d=dl, seg=32, r2=1.0, bevel=0)
     cyl('led rim', 1.75, .7, ol - dl * 5.2, 'amber', 'led', d=dl, seg=32, bevel=0)
-    for s_ in (-1, 1):
-        cyl(f'led leg{s_}', .22, 12, ol - dl * 5.2 + Vector((s_ * .6, 0, 0)), 'steel', 'led', d=-dl, seg=8, bevel=0)
+    for s in (-1, 1):
+        cyl(f'led leg{s}', .22, 14, ol - dl * 5.2 + Vector((0, 0, s * .6)), 'steel', 'led', d=-dl, seg=8, bevel=0)
 
     # four screws and their brass inserts
     pr = R - 2.4 - 4.5 + .6
@@ -275,29 +285,31 @@ def build():
         cyl(f'screw head{i}', 2.75, 2.2, p + Vector((0, 0, BASE_H + DECK_H)), 'steel', 'screws', seg=32, bevel=.4)
         cyl(f'screw{i}', 1.5, 12, p + Vector((0, 0, BASE_H + DECK_H - 12)), 'steel', 'screws', seg=16, bevel=0)
 
-    # the glow: a white LED strip round the deck's collar, LEDs facing out
+    # the glow: a white LED strip round the raised ring, LEDs facing out
     zg = BASE_H + DECK_H
-    ring('strip', 37.0, 37.5, 5, zg + 1.5, 'flex', 'glow', seg=128); warm()
-    for i in range(28):
-        a = i * 360 / 28; p = at(a, 37.9, zg + 4.0)
+    ring('strip', 39.5, 40.0, 5, zg + .2, 'flex', 'glow', seg=128); warm()
+    for i in range(30):
+        a = i * 12; p = at(a, 40.4, zg + 2.7)
         l = box(f'strip led{i}', (3.5, .9, 2.8), (0, 0, 0), 'ledwarm', 'glow', bevel=.15); l.location = p * M; l.rotation_euler = (0, 0, math.radians(-a))
-    # the microphone board, on its tray in the cap: its face 34 mm under the cap's top
-    zm = TOP - 34 - 1.6
+    # the microphone board
+    zm = zg + 6
     cyl('mic board', 35, 1.6, (0, 0, zm), 'pcb', 'mics', seg=128, bevel=.3)
     box('mic chip', (9, 9, 1.2), (0, 0, zm + 1.6), 'chip', 'mics', bevel=.15)
     for i in range(4):
         cyl(f'mic{i}', 1.8, 1.3, at(45 + i * 90, 31, zm + 1.6), 'mic', 'mics', seg=24, bevel=.15)
     for i in range(12):
         l = box(f'ring led{i}', (3.2, 3.2, 1), (0, 0, 0), 'rgb', 'mics', bevel=.15); l.location = at(i * 30 + 15, 25, zm + 1.9) * M; l.rotation_euler = (0, 0, math.radians(-i * 30))
-    box('mic usb', (8, 6, 3), (0, 31.5, zm - 1.4), 'steel', 'mics', bevel=.3)
+    box('mic usb', (8, 6, 3), (0, -31.5, zm - 1.4), 'steel', 'mics', bevel=.3)
     box('mic button', (4, 4, 1.4), (14, 10, zm + 1.6), 'grey', 'mics', bevel=.2)
 
 # ------------------------------------------------------------------ exploded positions (mm, added to assembled)
 EXPLODE = {'feet': (0, 0, -42), 'base': (0, 0, 0), 'inserts': (0, 0, 30), 'drive': (0, 0, 58), 'computer': (0, 0, 92),
-           'sound': (0, 0, 92), 'deck': (0, 0, 150), 'screws': (0, 0, 205), 'glow': (0, 0, 190), 'shade': (0, 0, 225),
-           'mics': (0, 0, 255), 'cap': (0, 0, 330), 'led': (0, 0, 330), 'button': (0, 0, 375)}
+           'sound': (0, 0, 92), 'button': (0, 0, -78), 'led': 'out45', 'deck': (0, 0, 150), 'screws': (0, 0, 205),
+           'glow': (0, 0, 190), 'mics': (0, 0, 222), 'dome': (0, 0, 255)}
 def offset(g, k=1.):
-    return Vector(EXPLODE.get(g, (0, 0, 0))) * M * k
+    v = EXPLODE.get(g, (0, 0, 0))
+    if v == 'out45': v = at(120, 45)
+    return Vector(v) * M * k
 def place(explode=None, hover=None, k=1.):
     for g, obs in GROUPS.items():
         for o in obs:
@@ -487,25 +499,29 @@ ALL = list(GROUPS)
 FRONT = (.55, -1, .42)        # front right, a little above
 FRONT_L = (-.8, -1, .62)      # front left, looking into the cut
 # what each assembly step puts in, in the order of hardware/README.md
-INSTALL = [['feet'], ['sound'], ['computer', 'drive'], ['deck', 'screws', 'glow'], ['shade'], ['button', 'led', 'mics'], ['cap']]
-HOVER = {'feet': (0, 0, -24), 'sound': (0, 0, 32), 'computer': (0, 0, 46), 'drive': (0, 0, 46), 'deck': (0, 0, 40), 'screws': (0, 0, 70),
-         'glow': (0, 0, 22), 'shade': (0, 0, 70)}
+INSTALL = [['feet'], ['sound'], ['button', 'led'], ['computer', 'drive'], ['deck', 'screws'], ['mics', 'glow'], ['dome']]
+HOVER = {'feet': (0, 0, -24), 'sound': (0, 0, 32), 'button': (0, 0, 40), 'led': tuple(at(120, 30)), 'computer': (0, 0, 46), 'drive': (0, 0, 46),
+         'deck': (0, 0, 40), 'screws': (0, 0, 70), 'mics': (0, 0, 34), 'glow': (0, 0, 22), 'dome': (0, 0, 70)}
 for sh in ARGS.get('shot', 'hero').split(','):
-    show(ALL); place(); cut(['base', 'deck', 'shade', 'cap'], False)
+    show(ALL); place(); cut(['base', 'deck', 'dome'], False)
     if sh == 'hero':
         shoot('hero', 1600, 2000, CAM, FRONT, 85, .07)
     elif sh == 'exploded':
         place(explode=ALL); shoot('exploded', 1400, 2400, CAM, (.62, -1, .30), 100, .04)
     elif sh == 'inside':
-        cut(['base', 'deck', 'shade', 'cap']); shoot('inside', 1800, 1800, CAM, FRONT_L, 70, .06)
+        cut(['base', 'deck', 'dome']); shoot('inside', 1800, 1800, CAM, FRONT_L, 70, .06)
     elif sh == 'back':
         shoot('back', 1600, 2000, CAM, (-.5, 1, .38), 85, .07)
+    elif sh == 'under':      # upside down, as in the website's picture: the button and the four slots
+        LAMP.rotation_euler = (math.pi, 0, math.radians(-20)); LAMP.location.z = .260
+        shoot('under', 1600, 2000, CAM, (.25, -.55, 1), 85, .08)
+        LAMP.rotation_euler = (0, 0, 0); LAMP.location.z = 0
     elif sh == 'top':
-        shoot('top', 1600, 1600, CAM, (.25, -.35, 1), 70, .06)
+        show([g for g in ALL if g != 'dome']); shoot('top', 1600, 1600, CAM, (.25, -.35, 1), 70, .06)
     elif sh.startswith('site-'):
         mode, shape = (sh[5:].split('-') + ['wide'])[:2]
         if not ROOM: room(mode)
-        LAMP.rotation_euler.z = math.radians(float(ARGS.get('spin', '-15')))   # the amber light towards the camera
+        LAMP.rotation_euler.z = math.radians(float(ARGS.get('spin', '-60')))   # towers to the sides, the amber light to the front
         if ARGS.get('look') == 'finished' and not LAMP.get('finished'):
             # take the twist-lock towers off the deck (their faces above the deck top, out past the microphone ring) and close the holes
             LAMP['finished'] = True
@@ -525,10 +541,10 @@ for sh in ARGS.get('shot', 'hero').split(','):
             if FIN:
                 for o in GROUPS['screws']: o.hide_render = True
             bpy.context.view_layer.update()
-            pts = [o.matrix_world @ Vector(c) for g in ('button', 'led') for o in GROUPS[g] if o.type == 'MESH' for c in o.bound_box]
+            pts = [o.matrix_world @ Vector(c) for g in ('led',) for o in GROUPS[g] if o.type == 'MESH' for c in o.bound_box]
             render_setup(2400, 1600); s_ = bpy.context.scene; s_.render.film_transparent = False; s_.view_settings.exposure = float(ARGS.get('ex_' + mode, '-1.2' if mode == 'day' else '-.4'))
             out = os.path.join(ARGS['dir'], f'site_{mode}_detail.png'); assert not os.path.exists(out), out
-            c = frame(CAM, (.12, -1, .62), 100, .45, pts=pts); CAM.data.dof.use_dof = True; CAM.data.dof.aperture_fstop = 2.2; CAM.data.dof.focus_distance = (CAM.location - c).length
+            c = frame(CAM, (.15, -1, .22), 100, .3, pts=pts); CAM.data.dof.use_dof = True; CAM.data.dof.aperture_fstop = 2.2; CAM.data.dof.focus_distance = (CAM.location - c).length
             s_.camera = CAM; s_.render.filepath = out; t = time.time(); bpy.ops.render.render(write_still=True); print('SHOT', out, round(time.time() - t), 's', flush=True); continue
         size = (2400, 1600) if shape == 'wide' else (1600, 2000)
         shoot(f'site_{mode}_{shape}', *size, CAM, (-.30, -1, .16) if shape == 'wide' else (-.25, -1, .2), 70 if shape == 'wide' else 60,
@@ -536,22 +552,18 @@ for sh in ARGS.get('shot', 'hero').split(','):
     elif sh.startswith('part-'):
         p = sh[5:]
         sets = {'computer': ['computer', 'drive'], 'drive': ['drive'], 'mics': ['mics'], 'glow': ['glow'], 'sound': ['sound'],
-                'button': ['button', 'led'], 'case': ['base', 'deck', 'shade', 'cap'], 'small': ['screws', 'inserts', 'feet']}[p]
+                'button': ['button', 'led'], 'case': ['base', 'deck', 'dome'], 'small': ['screws', 'inserts', 'feet']}[p]
         show(sets)
-        if p == 'case': place(explode=['deck', 'shade', 'cap'], k=.55)
+        if p == 'case': place(explode=['deck', 'dome'], k=.55)
         if p == 'computer': place(hover={'drive': (0, 0, -18)})
         if p == 'small': place(explode=['feet'], k=.4)
-        if p == 'button': place(hover={'led': tuple(at(115, 26, LED_Z) - at(180, LED_R, LED_Z) + Vector((0, 0, -10)))})
+        if p == 'button': place(hover={'led': tuple(-at(120, 84) + Vector((22, 0, -20)))})
         shoot(f'part_{p}', 1600, 1200, CAM, (.5, -1, .75) if p != 'case' else FRONT, 85, .1)
     elif sh.startswith('step'):
         n = int(sh[4:]); have = ['base', 'inserts'] + [g for s in INSTALL[:n] for g in s]; new = INSTALL[n - 1]
         if n == 1:       # step 1 also fits the drive to the computer, on the table
             have += ['computer', 'drive']; hov = {'feet': HOVER['feet'], 'computer': (0, 0, 110), 'drive': (0, 0, 86)}
-        elif n == 6:     # the button, the light and the tray go into the cap, shown cut open above the shade
-            have += ['cap']; hov = {'cap': (0, 0, 70), 'led': (0, 0, 70), 'button': (0, 0, 100), 'mics': (0, 0, 40)}
-        elif n == 7:     # the cap, finished, goes into the top of the shade
-            hov = {'cap': (0, 0, 45), 'led': (0, 0, 45), 'button': (0, 0, 45), 'mics': (0, 0, 45)}
         else: hov = {g: HOVER[g] for g in new}
         show(set(have)); place(hover=hov)
-        cut(['base', 'deck'] if n < 5 else ['cap'] if n == 6 else []); shoot(f'step{n}', 1500, 1500, CAM, FRONT_L if n < 5 else FRONT, 70, .06)
+        cut(['base', 'deck'] if n < 7 else []); shoot(f'step{n}', 1500, 1500, CAM, FRONT_L, 70, .06)
 print('DONE', flush=True)
