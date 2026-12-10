@@ -109,6 +109,7 @@ class TheLibrary(unittest.TestCase):
                             want = eval(re.sub(r"\{([^{}]+)\}", lambda m: repr(float(entered[next(n for n in entered if n.lower() == m.group(1).strip().lower())] or 0)),
                                                col["formula"]), {"__builtins__": {}})
                             self.assertAlmostEqual(value(cell.coordinate), want, places=6)
+                            entered[col["name"]] = want     # a later column may use this one (net pay from gross pay)
                     if spec["total"]:
                         last = 5 + len(spec["rows"])
                         sums = [c.value for c in sheet[last] if isinstance(c.value, str) and c.value.startswith("=SUM(")]
@@ -170,6 +171,21 @@ class PickedFromWhatTheyAsk(unittest.TestCase):
         # real fault and was fixed afterwards. The floor is what was counted, not what it is now.
         right = sum(T.pick(said, kind)["id"] == want for said, kind, want in L.B)
         self.assertGreaterEqual(right, 23)
+
+    def test_the_second_round_is_picked_and_sent_for(self):
+        # Dec 10, the second round of templates. C was written before them and built on; D was written at the same
+        # time, by the same hand, and counted once: 22 of 24 picked and 23 of 24 sent to the right studio. The three
+        # misses (a basketball season, an insurance claim letter, "asking for a higher salary") were real faults and
+        # were fixed afterwards. The floors are what was counted.
+        for said, kind, want in L.C:
+            with self.subTest(said):
+                self.assertEqual(T.pick(said, kind)["id"], want)
+                self.assertIn(TOOL[kind], detect(said))
+        self.assertGreaterEqual(sum(T.pick(said, kind)["id"] == want for said, kind, want in L.D), 22)
+        self.assertGreaterEqual(sum(TOOL[kind] in detect(said) for said, kind, _ in L.D), 23)
+        # a script for a video is words to say, never a program; splitting bills in a sheet isn't pulling bills from files
+        self.assertNotIn("code", detect("write a youtube video script about budgeting"))
+        self.assertEqual(detect("split the bills with my roommates in a spreadsheet"), ["spreadsheet"])
 
     def test_every_template_can_be_asked_for_by_its_own_words(self):
         for t in T.all_templates():

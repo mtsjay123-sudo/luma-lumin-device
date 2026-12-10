@@ -299,6 +299,9 @@ def build_docx(spec, path):
                 fmt(hp.add_run(section["heading"]), 19, True, ink_hex, CONDENSED, caps=True)
                 hp.paragraph_format.line_spacing = 1.0
                 hp.paragraph_format.space_before = Pt(10)
+                # A heading in a table row: "keep with next" would chain every row together, and a long table then
+                # jumps whole to the next page and leaves the first one empty (seen on the lab report).
+                hp.paragraph_format.keep_with_next = False
             bp = first(bcell)
             bp.paragraph_format.space_before = Pt(12)
             items = [("p", t) for t in section["paragraphs"]] + [("b", t) for t in section["bullets"]]

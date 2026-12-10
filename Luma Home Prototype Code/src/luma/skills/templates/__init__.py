@@ -112,10 +112,12 @@ def _section(line):
 def _column(text):
     name, _, formula = text.partition("=")
     name = name.strip()
-    mark = name[-1:]
-    kind = SUFFIX.get(mark, "text")
-    name = name[:-1].strip() if mark in SUFFIX else name
-    return {"name": name, "type": kind if not formula or kind != "text" else "number", "formula": formula.strip(), "sum": mark != "^"}
+    marks = ""
+    while name[-1:] in SUFFIX:          # "Rate^$": money that's never added up
+        marks, name = name[-1] + marks, name[:-1].rstrip()
+    kinds = [SUFFIX[m] for m in marks if m != "^"]
+    kind = kinds[0] if kinds else ("number" if "^" in marks else "text")
+    return {"name": name, "type": kind if not formula or kind != "text" else "number", "formula": formula.strip(), "sum": "^" not in marks}
 
 
 def _cell(text):
@@ -194,7 +196,11 @@ DOC_STYLE = {"service-agreement": "agreement", "statement-of-work": "agreement",
              "client-contract": "contract", "project-proposal": "contract", "business-plan": "contract", "white-paper": "contract",
              "grant-proposal": "contract", "resume": "columns", "creative-brief": "columns", "project-brief": "columns", "case-study": "columns",
              "job-description": "columns", "performance-review": "columns", "incident-report": "columns", "product-requirements": "columns",
-             "one-pager": "columns", "cover-letter": "letter", "offer-letter": "letter", "bio": "editorial"}
+             "one-pager": "columns", "cover-letter": "letter", "offer-letter": "letter", "bio": "editorial",
+             "nda": "agreement", "lease": "agreement", "bill-of-sale": "agreement", "loan-agreement": "agreement", "employee-handbook": "agreement",
+             "roommate-agreement": "columns", "swot": "columns", "executive-summary": "columns", "product-listing": "columns", "status-report": "columns",
+             "lab-report": "columns", "study-guide": "columns", "birth-plan": "columns", "doctor-visit": "columns", "sitter-notes": "columns",
+             "video-script": "columns", "toast": "editorial", "eulogy": "editorial", "salary-negotiation": "letter", "offer-acceptance": "letter"}
 
 
 def look_for(template, kind=None):

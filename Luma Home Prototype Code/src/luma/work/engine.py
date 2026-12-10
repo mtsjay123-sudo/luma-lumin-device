@@ -50,12 +50,30 @@ DETECT = [
                     r"\btime ?sheet\b|\b(?:price )?quote for\b|\b(?:expense|habit|bill|subscription|sales|order|job|goals?|issue|bug|donation) (?:tracker|log)\b|"
                     r"\b(?:inventory|gradebook|grade book|attendance sheet|meal planner|chore chart|packing list|guest list|content calendar|study planner|"
                     r"workout log|reading log|mileage log|risk register|decision matrix|shift schedule|price list|cash ?flow|profit and loss|net worth|"
-                    r"debt payoff|savings (?:goal|tracker|plan))\b", "Build the spreadsheet"),
+                    r"debt payoff|savings (?:goal|tracker|plan))\b|"
+                    # Dec 10, the second round of templates
+                    r"\b(?:baby|feeding|sleep|pet|pet care|health|medication|car|fuel) log\b|\b(?:gift|vendor|supplier|college|apartment) list\b|"
+                    r"\bseating (?:chart|plan)\b|\bsign[- ]?up (?:sheet|list)\b|\b(?:sales )?pipeline\b|\bpayroll\b|\brun of show\b|"
+                    r"\bhome inventory\b|\bwatch ?list\b|\bweekly planner\b|\bmoving checklist\b|\bsplit (?:the )?(?:bills|rent|expenses|costs)\b|"
+                    r"\bbill split\b|\bwho owes (?:me|what)\b|\brecipe cost|\bhow much each recipe costs\b|\bgarden planner\b|\bplanting schedule\b|"
+                    r"\b(?:renovation|remodel) budget\b|\btax deductions?\b|\bcommissions?\b|\b(?:pto|time off|vacation day) tracker\b|"
+                    r"\bvolunteer (?:schedule|roster)\b|\bteam stats\b|\bpricing calculator\b|\b(?:income|client|project) tracker\b|"
+                    r"\btrack my (?:freelance )?income\b|\bcompare (?:the )?(?:apartments|colleges)\b", "Build the spreadsheet"),
     ("graphics", r"\bgraphics?\b|\blogo\b|\bbrand(?:ing)?\b|social (?:media )?posts?|\bbanners?\b|\bmockups?\b|\bicons?\b|visual assets", "Design the brand graphics"),
     ("document", r"\breport\b|business plan|\bdocument\b|\bdocx\b|\bword (?:doc|file|summary|version)|\bpdf\b|\bmemo\b|\bproposal\b|one.?pager|one.?page (?:summary|brief|report)|executive summary|white ?paper|write.?up|\bresume\b|\bcv\b|cover letter|"
                  r"\b(?:business|recommendation|resignation|complaint|thank[- ]you|offer|reference) letter\b|\bletter of\b|meeting (?:minutes|agenda)|press release|job description|"
                  r"lesson plan|\bsyllabus\b|statement of work|\bnewsletter\b|blog post|\bessay\b|\bitinerary\b|\bfaq\b|\bbio\b|user guide|"
-                 r"(?:creative|project) brief|incident report|performance review|\bpolicy\b|operating procedure|grant (?:proposal|application)", "Write the document"),
+                 r"(?:creative|project) brief|incident report|performance review|\bpolicy\b|operating procedure|grant (?:proposal|application)|"
+                 # Dec 10, the second round of templates: agreements, letters, speeches, school and home papers
+                 r"\bnda\b|non-?disclosure|confidentiality agreement|\blease\b|rental agreement|tenancy agreement|roommate agreement|bill of sale|"
+                 r"loan agreement|promissory note|\b(?:service|client|freelance) (?:agreement|contract)\b|\bcontract\b|"
+                 r"\b(?:a|an|the|my) (?:\w+ )?(?:letter|note) (?:to|for|excusing|asking|about|disputing)\b|\bletter to\b|\b(?:condolence|sympathy|apology|"
+                 r"cancellation|dispute|invitation|donation|absence|excuse|sick) (?:letter|note|card)\b|\bnote excusing\b|\b(?:insurance )?claim letter\b|\binsurance claim\b|\bspeech\b|\btoast\b|"
+                 r"\beulogy\b|\bobituary\b|\bvows\b|personal statement|college (?:application )?essay|statement of purpose|\bswot\b|handbook|"
+                 r"\b(?:product|etsy|ebay|amazon|shop) (?:listing|description)\b|\bstudy guide\b|\bbirth plan\b|questions for my doctor|"
+                 r"doctor(?:'s)? (?:visit|appointment) notes|\b(?:baby ?sitter|pet sitter|house sitter|nanny) (?:notes|instructions)\b|notes for the (?:baby ?sitter|sitter|nanny)|"
+                 r"\b(?:video|youtube|podcast|tiktok|reel) (?:script|outline)\b|podcast script|artist statement|short story|bedtime story|"
+                 r"\bask(?:ing)? for a (?:raise|higher salary)\b|accept(?:ing)? (?:a|the) (?:job )?offer", "Write the document"),
     ("deck", r"\b\d{1,2}[- ]slides?\b|\bdeck\b|power ?point|\bpptx\b|\bpresentation\b|\bslides\b|\bpitch\b|\bslideshow\b", "Create the PowerPoint deck"),
     ("website", r"\bwebsite\b|\bweb ?site\b|landing page|web page|homepage|\bsite\b", "Build the website"),
     ("code", r"\bscript\b|\bprogram\b|\bpython\b|\bjavascript\b|\bapi\b|\bcli\b|\bbot\b|\bautomation\b|\bbackend\b|\b(?:write|build|code) (?:me )?(?:an? )?(?:app|tool|calculator|converter)\b", "Write and test the code"),
@@ -85,6 +103,8 @@ def detect(request):
         found.remove("code")
     if "video" in found and "video_edit" in found and not re.search(r"\b(?:my|this|the attached|our) (?:video|clip|footage|recording)\b", lowered):
         found.remove("video_edit")  # "make an explainer video and make it vertical": the explainer makes both shapes itself
+    if "extract" in found and "spreadsheet" in found and re.search(r"\bsplit\b", lowered):
+        found.remove("extract")       # splitting the bills in a sheet isn't pulling bills out of files
     if "spreadsheet" in found and ({"extract", "analyze_data", "financial_model"} & set(found)):
         found.remove("spreadsheet")   # pulling files into a sheet, analysing one, or a financial model: those studios make their own workbook
     if "spreadsheet" in found and "document" in found and re.search(r"\binvoice\b|\bquote for\b", lowered) and not re.search(r"\b(?:report|memo|letter|proposal|document)\b", lowered):
@@ -92,6 +112,8 @@ def detect(request):
     if "spreadsheet" in found and "graphics" in found and re.search(r"\b(?:invoice|quote|estimate|bill)\b[^.]{0,30}\bfor\b", lowered) \
             and not re.search(r"\b(?:design|make|create|draw)\b[^.]{0,20}\b(?:logo|graphics?|banner|icons?|brand)", lowered):
         found.remove("graphics")      # "an invoice for the logo design work": the logo is what's billed, not what to make
+    if "code" in found and "document" in found and re.search(r"\b(?:video|youtube|podcast|tiktok|reel)s? (?:script|outline)\b", lowered):
+        found.remove("code")          # a script for a video is something to say, not a program
     if "research" in found and found == ["research"] and re.search(r"\breport\b|\bwrite\b", lowered):
         found.append("document")
     return found

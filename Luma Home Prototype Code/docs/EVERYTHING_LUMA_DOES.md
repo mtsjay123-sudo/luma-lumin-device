@@ -151,7 +151,7 @@ How each line is marked:
 - "I'm not a robot" boxes are always handed to the owner. [built; that won't change]
 - The swarm: a big job's steps run side by side, each a specialist. [built]
 - Projects: research, a deck, a website, checked piece by piece. [built]
-- A library of 138 templates for PowerPoint, Word and Excel, in the flat Swiss looks the owner chose (a pitch deck, a resume, a monthly budget with live
+- A library of 217 templates for PowerPoint, Word and Excel, in the flat Swiss looks the owner chose (a pitch deck, a resume, a lease, a eulogy, a monthly budget with live
   formulas): the agents fill one in, or hand over a starter when no brain is running. [built, not tried on a real brain]
 - Real photographs on a slide, freely licensed and credited, when the owner switches pictures on. [built, not tried
   for real]
