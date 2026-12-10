@@ -111,7 +111,8 @@ Four sections, bottom to top, and a tray:
   from the cap. The microphones are at the top of the lamp, the length of the lamp away from the speaker.
 
 Files: [`luma_case.scad`](luma_case.scad) is the drawing, with every size as a number you can change. The printable parts
-are in [`stl/`](stl/).
+are in [`stl/`](stl/). [`render_lamp.py`](render_lamp.py) makes realistic pictures of the lamp in Blender from those same
+parts (the build book's and the website's), with nothing else to install.
 
 **Print it.** PETG, 0.2 mm layers, no supports. Base, deck, cap and tray in white, 3 walls, 20% infill. The base, the deck
 and the tray stand as drawn; the cap stands on its flat top (slow the outer wall for its first 30 mm, where the shoulder
