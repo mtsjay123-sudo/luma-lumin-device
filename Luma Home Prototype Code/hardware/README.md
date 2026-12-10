@@ -1,7 +1,7 @@
 # Luma Home: the lamp you can build
 
-A frosted dome on a short white base, with a warm glow low in the middle. Luma lives in it: it hears the room, talks
-back, and thinks inside the lamp.
+A frosted shade between a short white base and a white cap, with a warm glow low in the middle and one round button on
+top. Luma lives in it: it hears the room, talks back, and thinks inside the lamp.
 
 | | |
 |---|---|
@@ -11,16 +11,17 @@ back, and thinks inside the lamp.
 the wiring is ordinary, and the case's files were built and measured by the CAD program. **Nobody has built this exact
 unit yet.** The section near the end lists what has to be proven on a bench before anyone calls it a product.
 
-It's 168 mm across and 260 mm tall: about the size of a table lamp. The shape is the one on the website: the dome is
-three quarters of the height, the white base the rest.
+It's 168 mm across and 260 mm tall: about the size of a table lamp. The shape is the one on the website: the white base
+is a little under a quarter of the height, the frosted shade more than half, and the white cap with its button the rest.
 
 ## Five ideas the hardware is built around
 
-1. **The microphone switch is real.** It doesn't ask software to stop listening. It cuts the microphones' power wire. With
-   no power they are not a device the computer can see at all.
-2. **The light can't lie.** A small amber light on the front is wired to the microphones' own power, after the switch. If
-   it's lit, they have power and can hear. If it's dark, they can't. No software sits between the two.
-3. **The glow is not the microphone light.** The dome glows whenever Luma is plugged in, like any lamp. It says nothing
+1. **The microphone switch is real.** It's the one round button on top: press it in and the microphones are off, press
+   it again and they're on. It doesn't ask software to stop listening. It cuts the microphones' power wire. With no power
+   they are not a device the computer can see at all.
+2. **The light can't lie.** A small amber light on the front of the cap is wired to the microphones' own power, after the
+   button. If it's lit, they have power and can hear. If it's dark, they can't. No software sits between the two.
+3. **The glow is not the microphone light.** The shade glows whenever Luma is plugged in, like any lamp. It says nothing
    about listening. Only the amber light does.
 4. **Luma can still speak with the microphones off.** Sound out goes a different way, so a reminder ("time for your
    evening pills") still comes.
@@ -41,12 +42,12 @@ of and may have moved: check before you order.
 | Sound out | Any plain USB audio adapter with a headphone jack | $8 | Its own path, so the switch never silences Luma |
 | Amplifier | Adafruit PAM8302, 2.5 W, one channel | $4 | Small, runs on 5 V |
 | Speaker | A small speaker sealed in its own box, 4 Ω, 3 W, about 70 × 30 × 17 mm (Adafruit 3351 is one) | $4 | Already sealed, so nothing printed has to be airtight. A voice, not a hi-fi |
-| The switch | Mini toggle switch, two poles, two positions (DPDT, on-on), 6 mm threaded neck | $3 | One pole cuts the power, the other tells the computer. One round hole |
+| The button | Latching push button (press on, press off), two poles (2NO2NC, six pins), 16 mm across, no more than 28 mm deep behind the panel. Check it says "latching" or "self-locking" | $4 | The microphone switch. One pole cuts the power, the other tells the computer. One round hole in the middle of the cap |
 | The light | 3 mm amber LED and a 1 kΩ resistor | $1 | Lit means they can hear |
 | The glow | 5 V warm white LED strip, about 23 cm of it | $6 | The lamp |
-| Small parts | 1 kΩ and 100 kΩ resistors, a short USB-A to micro-B cable to cut, a USB-A plug with bare wires, a 3.5 mm plug with bare wires, hook-up wire, heat-shrink. Short or right-angle USB plugs | $10 | |
-| Fixings | 4 brass M3 heat-set inserts, 4 M3 × 12 screws, 4 stick-on rubber feet at least 4 mm tall, double-sided foam tape | $4 | The feet lift the base: air goes in and sound comes out underneath |
-| Plastic | PETG: about 250 g white, about 260 g natural (clear) | $14 | Natural PETG prints frosted. PETG stands up to the computer's warmth better than PLA |
+| Small parts | 1 kΩ and 100 kΩ resistors, a USB-A to micro-B cable about 40 cm long to cut (it runs from the base up to the cap), a USB-A plug with bare wires, a 3.5 mm plug with bare wires, hook-up wire, heat-shrink. Short or right-angle USB plugs | $10 | |
+| Fixings | 7 brass M3 heat-set inserts, 4 M3 × 12 and 3 M3 × 6 screws, 4 stick-on rubber feet at least 4 mm tall, double-sided foam tape | $4 | The feet lift the base: air goes in and sound comes out underneath |
+| Plastic | PETG: about 400 g white, about 170 g natural (clear) (my estimates from the parts' sizes) | $14 | Natural PETG prints frosted. PETG stands up to the computer's warmth better than PLA |
 | | **Total** | **about $405** | |
 
 ## Wiring
@@ -57,16 +58,21 @@ Everything plugs into the computer's own USB ports, except three thin wires to i
 
 **The microphone switch (do this one carefully).**
 
-1. Cut the short USB cable in the middle. Inside are four wires: red (5 V), white (data −), green (data +), black (ground).
+1. Cut the long USB cable about 8 cm from its microphone end. Inside are four wires: red (5 V), white (data −), green (data +), black (ground).
 2. Join white to white, green to green and black to black again, soldered, each in heat-shrink. Keep the white and green
    pair twisted right up to the joints.
-3. The red wire from the computer's side goes to the middle lug of the switch's first pole. The red wire from the
-   microphones' side goes to the outer lug that the middle one touches when the switch says ON.
-4. The light: from that same outer lug (the microphones' side), through the 1 kΩ resistor, to the LED's long leg. The
+3. The red wire from the computer's side goes to the common pin (C) of the button's first pole. The red wire from the
+   microphones' side goes to that pole's NC pin ("normally closed"): the common pin touches it while the button is out,
+   which is ON. Pressed in, the button opens it, which is OFF. Check with a meter before you solder: makers label pins
+   differently.
+4. The light: from that same NC pin (the microphones' side), through the 1 kΩ resistor, to the LED's long leg. The
    LED's short leg goes to black. Now the light is on exactly when the microphones have power.
-5. The second pole tells the computer. Its middle lug goes, through a 1 kΩ resistor, to header pin 29. Its ON lug goes to
-   pin 1 (3.3 V). Its OFF lug goes to pin 6 (ground). Add the 100 kΩ resistor from pin 29 to ground, so a wire that comes
-   loose reads as OFF.
+5. The second pole tells the computer. Its common pin goes, through a 1 kΩ resistor, to header pin 29. The pin it touches
+   when the button is out (its NC pin, ON) goes to pin 1 (3.3 V); the pin it touches when it's pressed in (NO, OFF) goes
+   to pin 6 (ground). Add the 100 kΩ resistor from pin 29 to ground, so a wire that comes loose reads as OFF.
+
+The button, the light and the cut in the USB cable are all up in the cap, and three thin wires (to pins 1, 6 and 29) run
+from the computer up through the shade beside the cable.
 
 Pin 29 is the pin I propose: on NVIDIA's pinout it's a plain input. **Check it against the pinout for your board before
 you wire it.** Then tell Luma:
@@ -88,30 +94,36 @@ screws go to the speaker's two wires. Neither speaker wire is ground: don't join
 |---|---|
 | ![Cut in half](pictures/cut.png) | ![Back](pictures/back.png) |
 
-Three sections, bottom to top:
+Four sections, bottom to top, and a tray:
 
 - **Base.** The computer stands on its own feet between four guides, pushed towards the back. Its ports sit in a pocket
   inside the lamp's outline, behind one window, so the plugs don't stick out. The speaker lies face down in front of the
-  computer, over slots in the floor. The switch is round the back on the right; the amber light is on the front right.
-  Air comes in through slots underneath and leaves through the window.
+  computer, over slots in the floor. Air comes in through slots underneath and leaves through the window.
 - **Deck.** The lid of the base, and solid: the speaker and the fan are in a different room from the microphones. The
-  microphone board lies on a raised ring in the middle. The glow's strip goes round that ring.
-- **Dome.** The frosted shade. It twists onto three towers on the deck and stands 2 mm above it. That ring of air is how
-  sound reaches the microphones.
+  glow's strip goes round a low collar in the middle. One slot at the back lets the cables up.
+- **Shade.** The frosted middle: an open tube. It twists onto three towers on the deck and stands 2 mm above it, so a
+  thin line of the glow shows under it.
+- **Cap.** White, with the shoulder's rounding. It pushes into the top of the shade (six small ribs make it snug) and
+  lifts off by hand. One round button in the middle of the top is the microphone switch; four curved slots round it let
+  sound in to the microphones; the amber light is on the front of the shoulder, tilted half up, so it's seen from a
+  chair and from standing.
+- **Tray.** Holds the microphone board 34 mm under the cap's top, below the button, screwed to three posts that hang
+  from the cap. The microphones are at the top of the lamp, the length of the lamp away from the speaker.
 
 Files: [`luma_case.scad`](luma_case.scad) is the drawing, with every size as a number you can change. The printable parts
 are in [`stl/`](stl/).
 
-**Print it.** PETG, 0.2 mm layers, no supports. Base and deck in white, 3 walls, 20% infill, standing as drawn. The dome in
-natural PETG, 4 walls, standing on its flat top; it's 197 mm tall, so check your printer's height. Slow the outer wall
-for the dome's first 30 mm, where the shoulder leans out.
+**Print it.** PETG, 0.2 mm layers, no supports. Base, deck, cap and tray in white, 3 walls, 20% infill. The base, the deck
+and the tray stand as drawn; the cap stands on its flat top (slow the outer wall for its first 30 mm, where the shoulder
+leans out). The shade in natural PETG, 4 walls, on either end; it's 153 mm tall.
 
-1. Print `fit.stl` and `rim.stl` first (under an hour together). `fit` is three thin frames: lay your computer, your
-   speaker and your microphone board in them. `rim` is the last 16 mm of the dome: print the deck, then try the twist.
+1. Print `fit.stl` and `rim.stl` first (under an hour together). `fit` is three thin frames and a small plate: lay your
+   computer, your speaker and your microphone board in the frames, and push your button and your LED through the plate,
+   which is as thick as the cap's top. `rim` is the last 16 mm of the shade's foot: print the deck, then try the twist.
    If something is tight or loose, change that number in `luma_case.scad` and make the parts again:
    `python scripts/case_parts.py` (it needs OpenSCAD, which is free).
-2. Print `base`, `deck`, `dome` and `tag`.
-3. Press the four heat-set inserts into the base's posts with a soldering iron.
+2. Print `base`, `deck`, `shade`, `cap` and `tray`.
+3. Press four heat-set inserts into the base's posts and three into the ends of the cap's posts with a soldering iron.
 
 For a Raspberry Pi 5 instead of the Jetson (the smaller device below), set `pi5 = true`, `board_w = 85`, `board_d = 56`,
 `board_h = 30` and `board_y = 20`, and make the base again (`python scripts/case_parts.py base`).
@@ -121,14 +133,17 @@ For a Raspberry Pi 5 instead of the Jetson (the smaller device below), set `pi5 
 1. Fit the storage drive to the computer. Stick the feet under the base.
 2. Lay the speaker face down in its cradle at the front and hold it with a strip of foam tape. Fix the amplifier and the
    USB audio adapter beside the computer's left side with tape.
-3. Push the switch's neck through its hole from inside, slip the tag over it outside (MIC up, OFF down), and tighten
-   its nut. Press the amber LED into its hole from inside.
-4. Set the computer between its guides, ports to the window. Plug the audio adapter and the amplifier's power into two
-   USB ports. Run the three header wires to pins 1, 6 and 29.
-5. Feed the cut USB cable's microphone end and the glow's two wires up through the slot in the deck. Screw the deck down
-   (four screws; their heads end up under the dome).
-6. Lay the microphone board on its ring and plug it in. Stick the light strip round the ring, facing out.
-7. Lower the dome so its three bumps drop into the towers, and twist it to the right until it stops.
+3. Set the computer between its guides, ports to the window. Plug the audio adapter and the amplifier's power into two
+   USB ports. Plug in the long USB cable and fix the three header wires to pins 1, 6 and 29.
+4. Feed the USB cable, the three header wires and the glow's two wires up through the slot in the deck. Screw the deck
+   down (four screws; their heads end up under the shade). Stick the light strip round the collar, facing out.
+5. Lower the shade over the cables so its three bumps drop into the towers, and twist it to the right until it stops.
+   Tape the cables to the inside of the shade at the back, in one line, so they show as one faint stripe, at the back.
+6. The cap, upside down on a towel: push the button through its hole from outside and tighten its nut inside. Press the
+   amber LED into its hole from inside. Wire the button, the LED and the cable's cut as in the wiring, there.
+7. Lay the microphone board in the tray and plug it in, then screw the tray to the cap's three posts, the board's plug
+   at the back. Turn the board so a microphone sits under each slot.
+8. Turn the cap over, the light to the front, and push it into the top of the shade.
 
 ## Turning it on, from a phone
 
@@ -153,15 +168,15 @@ with the microphones muted in software too, until you say otherwise.
 
 | Check | How | It passes when |
 |---|---|---|
-| The switch cuts power | Switch OFF. Put a meter on the microphones' red wire | 0 V |
-| The computer can't see them | Switch OFF. Run `arecord -l` | The microphone array isn't in the list |
-| The light tells the truth | Flip the switch back and forth | Lit only when the array is in the list |
-| The glow says nothing | Switch OFF | The dome still glows; the amber light is dark |
-| Luma knows | Switch OFF, open Luma's app | It shows the microphone as off, and it won't listen |
+| The button cuts power | Button pressed in (OFF). Put a meter on the microphones' red wire | 0 V |
+| The computer can't see them | Button OFF. Run `arecord -l` | The microphone array isn't in the list |
+| The light tells the truth | Press the button again and again | Lit only when the array is in the list |
+| The glow says nothing | Button OFF | The shade still glows; the amber light is dark |
+| Luma knows | Button OFF, open Luma's app | It shows the microphone as off, and it won't listen |
 | A loose wire is safe | Pull the wire off pin 29 | Luma treats it as OFF |
-| Luma can still speak | Switch OFF, set a one-minute timer from the phone | You hear it |
-| It keeps cool | Talk with it for thirty minutes with the dome on, watching `tegrastats` | The computer stays under its own limit and doesn't slow down |
-| It hears through the dome | Speak from across the room, dome on and dome off | It hears you both ways |
+| Luma can still speak | Button OFF, set a one-minute timer from the phone | You hear it |
+| It keeps cool | Talk with it for thirty minutes with the cap and shade on, watching `tegrastats` | The computer stays under its own limit and doesn't slow down |
+| It hears through the cap | Speak from across the room, cap on and cap off | It hears you both ways |
 | It hears over itself | Play music through it at a normal volume and speak from across the room | It hears you |
 | A phone sets it up | Forget the Wi-Fi on the lamp and plug it in | It says a code, the page opens, and the phone ends up paired |
 
@@ -173,23 +188,26 @@ with the microphones muted in software too, until you say otherwise.
 | The brain inside | The 4B brain | The 1.7B brain |
 | Stands alone | Yes | Yes, with a simpler brain |
 | Parts, for one | about $405 | about $250 |
-| Same case, same switch, same wiring | yes | yes (`pi5 = true`) |
+| Same case, same button, same wiring | yes | yes (`pi5 = true`) |
 
 **Thinking big.** A home can hold one mind and many voices. When a bigger computer is at home and its owner says yes (a
 Mac Studio, for one), either device thinks with that computer's brain over Luma Link, and falls back to its own when it's
-away. The safety net, the microphone switch and the memories stay in the device either way.
+away. The safety net, the microphone button and the memories stay in the device either way.
 
 ## What isn't proven yet
 
 - Nobody has assembled this unit. The fit of the bought parts is from the makers' published sizes; that's what `fit.stl`
   is for.
-- Hearing through the dome has not been proven. Sound gets in through a 2 mm ring of air under the dome's rim. How well
-  four microphones hear a voice across a room that way has not been measured. If it's poor, the fix is a wider ring or a
-  row of fine holes round the dome's foot.
-- Heat with the dome on has not been measured.
+- Hearing through the cap has not been proven. Sound gets in through four slots in the cap's top and reaches the
+  microphones across 32 mm of air under it. How well four microphones hear a voice across a room that way, and whether
+  the space under the cap colours the sound, has not been measured. If it's poor, the fixes are more slots, a ring of
+  fine holes round the cap's side, or a shallower button so the board can sit just under the top.
+- The cables up the shade will show through it as a faint stripe. How faint, with the glow on, has not been seen.
+- Heat with the cap and shade on has not been measured.
 - Sound out has not been measured: a small speaker firing down under the base is a voice, not music.
-- The dome has not been printed. A printed dome has a soft edge where its flat top meets the shoulder; a moulded one
-  wouldn't.
+- The cap and the shade have not been printed. A printed cap has a soft edge where its flat top meets the shoulder; a
+  moulded one wouldn't. How snug the cap's push fit is depends on the printer: the ribs are 0.1 mm proud.
+- No 16 mm latching two-pole button has been bought and tried in the cap. Check one fits `fit.stl`'s plate first.
 - Pin 29 has not been tried on a board.
 - Luma has run on a Mac and on GitHub's computers. It has not yet run on a Jetson (see `docs/DEVICE_SETUP.md`).
 - The setup from a phone is tested with a made-up Wi-Fi, in a real browser. It has not been tried on a lamp.
@@ -202,9 +220,10 @@ away. The safety net, the microphone switch and the memories stay in the device 
 This build is the first of the three usual steps.
 
 1. **This one (engineering test).** Bought boards in a printed case. Proves the idea, the switch and the sound.
-2. **Design test.** One board of Luma's own instead of a developer kit: the computer module, four microphones under a
-   ring of fine holes at the dome's foot, the speaker amplifier, the glow, and the switch cutting the microphones' power
-   on the board itself. A moulded base and a blown or moulded frosted dome, in the website's three colours.
+2. **Design test.** One board of Luma's own instead of a developer kit: the computer module, the speaker amplifier, the
+   glow, and a small second board in the cap with the four microphones just under its top and the button cutting their
+   power on the board itself. A moulded base and cap, and a blown or moulded frosted shade, in the website's three
+   colours.
 3. **Production test.** The same thing made in the hundreds, tested on a line.
 
 Before it's sold or handed out, these need a compliance lab and a lawyer. This list is a starting point, not advice:
