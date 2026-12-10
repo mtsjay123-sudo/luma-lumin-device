@@ -34,25 +34,40 @@ def sample(bm, n):
         out.append(a + (b - a) * u + (c - a) * v)
     return out
 
-def shatter(o, n, k=16):
+CRACK = bpy.data.materials.new('Crack, inside the glass'); CRACK.use_nodes = True
+_t = CRACK.node_tree; _t.nodes.remove(_t.nodes['Principled BSDF'])
+_t.links.new(_t.nodes.new('ShaderNodeBsdfTransparent').outputs[0], _t.nodes['Material Output'].inputs[0])
+
+def shatter(o, n, glass=False):
+    """Cut a part into n pieces. On the frosted glass the new crack faces are see-through, so the pieces put back together
+    look exactly like the whole dome (two crack faces inside frosted plastic would scatter light and show as blotches)."""
     bm0 = bmesh.new(); bm0.from_mesh(o.data)
     bmesh.ops.remove_doubles(bm0, verts=bm0.verts, dist=1e-7); bmesh.ops.triangulate(bm0, faces=bm0.faces)
+    orig = bm0.faces.layers.int.new('orig')
+    for f in bm0.faces: f[orig] = 1
     seeds = sample(bm0, n); shards = []
     for i, si in enumerate(seeds):
         bm = bm0.copy()
-        near = sorted((sj for j, sj in enumerate(seeds) if j != i), key=lambda p: (p - si).length)[:k]
+        near = sorted((sj for j, sj in enumerate(seeds) if j != i), key=lambda p: (p - si).length)   # every other cell: no overlaps
         for sj in near:
             nrm = (sj - si).normalized()
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(si + sj) / 2, plane_no=nrm, clear_outer=True)
             edges = [e for e in bm.edges if e.is_boundary]
-            if edges: bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+            if edges:
+                lay = bm.faces.layers.int['orig']
+                for f in bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces']: f[lay] = 0   # a crack face
             if not bm.faces: break
         if len(bm.faces) < 4: bm.free(); continue
         bmesh.ops.triangulate(bm, faces=bm.faces)
+        lay = bm.faces.layers.int['orig']
+        if glass:
+            for f in bm.faces:
+                if not f[lay]: f.material_index = 1
         c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
         bmesh.ops.translate(bm, vec=-c, verts=bm.verts)
         me = bpy.data.meshes.new(f'{o.name} shard{i}'); bm.to_mesh(me); bm.free()
         for m in o.data.materials: me.materials.append(m)
+        if glass: me.materials.append(CRACK)
         me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(30))
         sh = bpy.data.objects.new(me.name, me); s.collection.objects.link(sh); sh.parent = LAMP
         sh['home'] = Vector(o['home']) + c; sh['from'] = o['grp']; shards.append(sh)
@@ -69,8 +84,8 @@ for o in GROUPS['deck']:
 for o in GROUPS['screws']: o.hide_render = True
 
 SHARDS = []
-for g, n in (('dome', 70), ('base', 38), ('deck', 20)):
-    for o in GROUPS[g]: SHARDS += shatter(o, n)
+for g, n in (('dome', 110), ('base', 48), ('deck', 24)):
+    for o in GROUPS[g]: SHARDS += shatter(o, n, glass=(g == 'dome'))
 print('shards', len(SHARDS), flush=True)
 
 # ------------------------------------------------------------------ where everything goes (mm)
@@ -112,8 +127,8 @@ for sh in SHARDS:
     visible(sh, 1, False); visible(sh, BURST, True); visible(sh, BACK + 1, False)
     key(sh, BURST, h, Euler((0, 0, 0)), 'EXPO', 'EASE_OUT')
     key(sh, HANG, h + out, spin, 'QUART', 'EASE_IN')
-    late = rng.randint(-4, 3)
-    key(sh, BACK + min(late, 0), part, Euler((0, 0, 0)))
+    key(sh, BACK - rng.randint(4, 9), part, Euler((0, 0, 0)))     # every piece is home and still before the whole part takes over
+    key(sh, BACK, part, Euler((0, 0, 0)))
 
 # the whole printed parts: gone at the burst, back where their shards meet, then down into place
 SHATTERED = ('dome', 'base', 'deck')
