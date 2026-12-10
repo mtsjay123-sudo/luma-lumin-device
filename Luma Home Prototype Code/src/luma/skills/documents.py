@@ -262,7 +262,9 @@ def build_docx(spec, path):
 
     elif style in {"columns", "contract"}:
         if style == "contract":
-            brand = (meta[0][1] if meta else subtitle).split(",")[0][:40]
+            # Their own name or business, from what they gave; never the subtitle (on a starter that's the line
+            # saying it's a starter, and Apple's preview showed it cut off in the corner of the cover).
+            brand = meta[0][1].split(",")[0][:40] if meta else ""
             if brand:
                 para(doc, brand, 13, True, ink_hex, CONDENSED, caps=True, align="r", after=0, spacing=0.9)
             para(doc, before=300 if len(title) < 30 else 250, after=0)

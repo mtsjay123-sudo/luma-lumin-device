@@ -157,15 +157,29 @@ def build_sheet(spec, path):
 
     letter = {col["name"].lower(): get_column_letter(i) for i, col in enumerate(columns, 1)}
     formulas = 0
+    # Dec 10, found by opening the files in macOS's own previewer: a formula with no result stored beside it shows as 0
+    # anywhere that doesn't calculate (Quick Look, a mail attachment, the iPhone's Files), so an emailed invoice read
+    # $0.00. Each result is worked out here with the same arithmetic and stored with its formula; Excel and Numbers
+    # still calculate it again when the file opens.
+    results, sums = {}, {}
     for r, values in enumerate(rows):
         row, entered = first + r, iter(values)
+        known = {}
         for c, col in enumerate(columns, 1):
             cell = sheet.cell(row=row, column=c)
             if col["formula"]:
                 cell.value = "=" + re.sub(r"\{([^{}]+)\}", lambda m: f"{letter[m.group(1).strip().lower()]}{row}", col["formula"])
                 formulas += 1
+                try:
+                    worked = eval(re.sub(r"\{([^{}]+)\}", lambda m: repr(float(known.get(m.group(1).strip().lower()) or 0)), col["formula"]), {"__builtins__": {}})
+                    results[cell.coordinate] = known[col["name"].lower()] = float(worked)
+                except (ZeroDivisionError, ValueError, TypeError, SyntaxError):
+                    pass        # Excel shows its own #DIV/0! there
             else:
                 cell.value = next(entered, None)
+                known[col["name"].lower()] = cell.value if isinstance(cell.value, (int, float)) and not isinstance(cell.value, bool) else 0
+            if col["type"] in {"money", "number"} and col["sum"]:
+                sums[c] = sums.get(c, 0.0) + float(known.get(col["name"].lower()) or 0)
             cell.font = Font(name=font, size=11, color=ink)
             cell.border = Border(bottom=thin)
             if col["type"] in FORMATS:
@@ -182,6 +196,7 @@ def build_sheet(spec, path):
                 cell.value = "Total"
             elif col["type"] in {"money", "number"} and col["sum"]:
                 cell.value = f"=SUM({get_column_letter(c)}{first}:{get_column_letter(c)}{end})"
+                results[cell.coordinate] = sums.get(c, 0.0)
                 cell.number_format = FORMATS[col["type"]]
                 cell.alignment = Alignment(horizontal="right")
                 formulas += 1
@@ -240,5 +255,30 @@ def build_sheet(spec, path):
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".partial.xlsx")
     book.save(str(temporary))
+    _store_results(temporary, results)
     temporary.replace(target)
     return len(rows), formulas
+
+
+def _store_results(path, results):
+    """Put each formula's worked-out result into the file beside the formula (openpyxl writes the formula alone)."""
+    import zipfile
+    if not results:
+        return
+    with zipfile.ZipFile(path) as zin:
+        items = [(info, zin.read(info.filename)) for info in zin.infolist()]
+    name = "xl/worksheets/sheet1.xml"
+
+    def fill(match):
+        value = results.get(match.group(1))
+        if value is None:
+            return match.group(0)
+        shown = repr(round(value, 10)).rstrip("0").rstrip(".") if value != int(value) else str(int(value))
+        return f'<c r="{match.group(1)}"{match.group(2)}><f>{match.group(3)}</f><v>{shown}</v></c>'
+    out = path.with_suffix(".values.xlsx")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info, data in items:
+            if info.filename == name:
+                data = re.sub(r'<c r="([A-Z]+\d+)"([^>]*)><f>([^<]*)</f><v\s*/?>(?:</v>)?</c>', fill, data.decode("utf-8")).encode("utf-8")
+            zout.writestr(info, data)
+    out.replace(path)

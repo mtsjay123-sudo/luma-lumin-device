@@ -598,8 +598,8 @@ def build_deck(spec, path):
                 # Centred, the subtitle carried on in the soft tone (the sage reference's welcome slide).
                 runs = [(sl["title"] + (". " if sub and not sl["title"].endswith((".", "!", "?")) else " "), s["fg"]), (sub, s["soft"])] if sub else [(sl["title"], s["fg"])]
                 text = sl["title"] + " " + sub
-                size = _fit(text, 8.4, 44, 26, 6, 0.5)
-                write(slide, (W - 8.6) / 2, 1.25, 8.6, 4.6, runs, size, s["fg"], bold=bold_heads, align="c", anchor="m", font=HEAD_FONT)
+                size = _fit(text, 8.8, 56, 28, 5, 0.5)
+                write(slide, (W - 9.0) / 2, 1.2, 9.0, 4.7, runs, size, s["fg"], bold=bold_heads, align="c", anchor="m", font=HEAD_FONT)
                 tag = (sl["bullets"] or ["Get to know us"])[0][:30]
                 pw = len(tag) * 7.5 / 72 * 0.62 + 0.3
                 pill(slide, W - M - 0.5 - pw - 0.1, bottom - 0.3, tag, s, size=7.5, upper=True, h=0.3)

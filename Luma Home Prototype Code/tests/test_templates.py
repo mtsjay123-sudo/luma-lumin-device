@@ -120,6 +120,23 @@ class TheLibrary(unittest.TestCase):
                             self.assertIn(spec["columns"][column_index_from_string(col) - 1]["type"], {"money", "number"})
                     self.assertEqual(sheet.freeze_panes, "A5")
 
+    def test_every_result_is_stored_beside_its_formula(self):
+        # Found by opening the files in macOS's own previewer: a formula with no stored result shows as 0 wherever
+        # nothing calculates (Quick Look, a mail attachment), so an invoice previewed as $0.00.
+        from openpyxl import load_workbook
+        with tempfile.TemporaryDirectory() as root:
+            for t in T.all_templates("sheet"):
+                with self.subTest(t["id"]):
+                    path = build(t, Path(root))
+                    formulas, shown = load_workbook(str(path)).worksheets[0], load_workbook(str(path), data_only=True).worksheets[0]
+                    for row in formulas.iter_rows():
+                        for cell in row:
+                            if isinstance(cell.value, str) and cell.value.startswith("="):
+                                self.assertIsInstance(shown[cell.coordinate].value, (int, float), cell.coordinate)
+        with tempfile.TemporaryDirectory() as root:
+            sheet = load_workbook(str(build(T.get("sheet", "invoice"), Path(root))), data_only=True).worksheets[0]
+            self.assertEqual([sheet["D5"].value, sheet["D8"].value], [900, 1265])
+
     def test_a_price_for_one_and_a_day_of_the_month_are_never_added_up(self):
         # Seen in the first invoice built: the total row said the hourly rates came to $290.
         from openpyxl import load_workbook
