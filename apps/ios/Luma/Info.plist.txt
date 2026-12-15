@@ -1,0 +1,7 @@
+Add these two keys in the target's Info tab:
+
+Privacy - Local Network Usage Description   (NSLocalNetworkUsageDescription)
+    Luma talks to your Luma at home, on your own Wi-Fi.
+
+App Transport Security Settings > Allow Local Networking   (NSAppTransportSecurity > NSAllowsLocalNetworking)
+    YES
