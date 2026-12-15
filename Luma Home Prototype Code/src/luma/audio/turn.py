@@ -183,6 +183,19 @@ class Ending:
         self.holding = None
 
 
+def ending_for(smart, head_start=False):
+    """How this turn's end is decided. With the Smart Turn model, as above. Without it the plain silence timer decided
+    alone: nothing was heard until 0.9 s of silence had passed. With a head start (the voice loop wants one when Luma
+    may think ahead) a pause of PAUSE_MS is treated as "maybe done": the turn is held open for the rest of the 0.9 s
+    exactly as before, and the listener is told so it can start on the words so far. The turn still ends at the same
+    moment it always did; only the waiting is used. Returns (the Ending, the silence the detector should wait for)."""
+    if smart:
+        return Ending(), PAUSE_MS
+    if head_start:
+        return Ending(decide=lambda audio: False, hold=(PLAIN_MS - PAUSE_MS) / 1000.0), PAUSE_MS
+    return Ending(decide=lambda audio: True), PLAIN_MS
+
+
 fetching = {"running": False, "error": None}
 
 

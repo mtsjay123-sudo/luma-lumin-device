@@ -58,8 +58,10 @@ def start_listening(callback: Callable[[str], None], stop_event=None, should_sto
     from luma.audio import turn
     smart = turn.model() is not None  # Smart Turn: a short pause asks "is that the end?" instead of waiting out a long silence
     if not smart: turn.fetch_in_background()
-    ending = turn.Ending()
-    vad = _get_vad_iterator(turn.PAUSE_MS if smart else turn.PLAIN_MS)
+    # with no model the plain 0.9 s timer still ends the turn, but a listener that can start early is told at 0.3 s
+    ending, silence_ms = turn.ending_for(smart, head_start=on_maybe_done is not None)
+    held = smart or on_maybe_done is not None
+    vad = _get_vad_iterator(silence_ms)
     from luma.audio import echo
     aec = echo.canceller()
     q = queue.Queue(maxsize=32)
@@ -111,13 +113,13 @@ def start_listening(callback: Callable[[str], None], stop_event=None, should_sto
             pre.append(chunk)
             ended = bool(result and "end" in result)
             too_long = len(utterance) >= int(30*SAMPLE_RATE/_CHUNK)
-            if in_speech and ended and smart and not too_long:
+            if in_speech and ended and held and not too_long:
                 ended = ending.paused(np.concatenate(utterance))  # mid-thought ("call... um... my sister"): hold on for the rest
                 if not ended and on_maybe_done is not None:
                     try: on_maybe_done(np.concatenate(utterance))
                     except Exception: pass  # a missed early start never stops listening
                 # That's exactly when a friend says "mm-hm": they paused, they're not done, and they've been talking a while.
-                if (not ended and watch is not None and on_pause is not None and not _speaking.is_set()
+                if (smart and not ended and watch is not None and on_pause is not None and not _speaking.is_set()
                         and len(utterance) * _CHUNK / SAMPLE_RATE >= turn.MMHM_AFTER_S and watch.clock() - watch.last >= watch.gap):
                     watch.last = watch.clock()
                     try: on_pause()

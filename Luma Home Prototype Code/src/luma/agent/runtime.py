@@ -6543,14 +6543,17 @@ class Agent:
         these words and nothing else has changed, the reply is already on its way (_take_ahead).
 
         The crisis net reads the words first: if it would answer, nothing is started, and it answers as always when the
-        turn ends. Nothing is kept, noticed or done from a start: only the reply is thought about. Off unless the owner
-        turned it on (early_start); never in kids mode; only with the cloud brain (a brain on this computer can't think
-        about two things at once). Returns True if it started."""
+        turn ends. Nothing is kept, noticed or done from a start: only the reply is thought about. On as Luma comes since
+        Dec 15 (the owner: "think ahead at a pause ... we need the fastest replies"); the owner's switch `early_start`
+        turns it off. Never in kids mode. Until Dec 15 only the cloud brain could start early, and the cloud brain is
+        parked, so nothing ever did; a brain at home can now, because it answers in one trip (config.quick), so the
+        start is the reply itself. Half a sentence ("I went to the store because") starts nothing: a start that's
+        thrown away holds the brain for as long as it takes to read. Returns True if it started."""
         from luma.agent import friendcheck
         from luma.llm import brain
         text = " ".join(str(text or "").split())
         if (not text or self.mode == "kids" or not self.use_model or self.planner is not None or self.busy
-                or not self.store.setting("early_start", False) or not brain.use_cloud()):
+                or self.store.setting("early_start", True) is False or not self._can_start_early(text)):
             return False
         low = text.lower()
         if CRISIS.search(low) or SPANISH_CRISIS.search(low) or friendcheck.at_risk(text):
@@ -6592,6 +6595,22 @@ class Agent:
         self._count_ahead("started")
         threading.Thread(target=run, name="luma-think-ahead", daemon=True).start()
         return True
+
+    def _can_start_early(self, text):
+        """The cloud brain can always start on the words so far. A brain at home can when it answers in one trip, and only
+        on words that could be the whole of what they meant to say (luma.audio.when.by_code: a sentence left on "because",
+        "and" or "my" isn't)."""
+        from luma import config
+        from luma.llm import brain
+        if brain.use_cloud():
+            return True
+        if not config.quick():
+            return False
+        try:
+            from luma.audio import when
+            return when.by_code(text) != "wait"
+        except Exception:
+            return True
 
     def forget_ahead(self):
         """They kept talking, or the turn went another way: the start is thrown away, and counted."""

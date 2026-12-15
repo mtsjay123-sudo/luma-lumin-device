@@ -476,7 +476,9 @@ class StartingEarly(unittest.TestCase):
         self.assertIn("988", out["text"])
         self.assertEqual(self.asked, [], "the fixed reply, before any brain")
 
-    def test_its_off_until_turned_on_never_in_kids_mode_and_only_with_the_cloud_brain(self):
+    def test_the_owner_can_switch_it_off_never_in_kids_mode_and_a_brain_here_only_when_it_answers_in_one_trip(self):
+        """Until Dec 15 this was off until turned on and only the cloud brain's; the owner turned it on for every Luma
+        and a brain at home can start early too, where it answers in one trip (tests/test_think_ahead_at_home.py)."""
         self.store.set_setting("early_start", False)
         self.assertFalse(self.agent.think_ahead("it was a long shift"))
         self.store.set_setting("early_start", True)
@@ -484,7 +486,8 @@ class StartingEarly(unittest.TestCase):
         self.assertFalse(self.agent.think_ahead("it was a long shift"))
         self.store.set_setting("mode", "friend")
         brain.use_cloud.return_value = False
-        self.assertFalse(self.agent.think_ahead("it was a long shift"))
+        with mock.patch.dict(os.environ, {"LUMA_EXTRA_LOOKS": "1"}):
+            self.assertFalse(self.agent.think_ahead("it was a long shift"), "a brain here that takes several trips can't")
         self.assertEqual(self.asked, [])
 
     def test_nothing_is_kept_or_done_from_a_start(self):

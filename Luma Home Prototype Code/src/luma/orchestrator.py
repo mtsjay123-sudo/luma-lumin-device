@@ -79,16 +79,26 @@ FILLER_AGAIN = 3.0   # right after the last one, it waits longer: a friend doesn
 FILLER_GAP = 25.0    # seconds that count as "right after"
 
 
+def first_clause_on(store):
+    """Whether a reply starts being spoken at its first clause: yes, unless the owner switched `first_clause` off or
+    LUMA_FIRST_CLAUSE=0 says so (LUMA_FIRST_CLAUSE=1 still forces it on)."""
+    said = os.environ.get("LUMA_FIRST_CLAUSE", "").strip()
+    if said in ("0", "1"):
+        return said == "1"
+    return not (store is not None and store.setting("first_clause", True) is False)
+
+
 class SpeechStream:
     """Feed it the reply as the model writes it; Luma starts talking at the first sentence."""
 
     def __init__(self, agent, cancel_event, allow_muted=False, speaker=None):
         from luma.llm.streaming import SentenceBuffer
         self.agent, self.event, self.allow_muted = agent, cancel_event, allow_muted
-        # "first_clause" (off unless the owner turns it on, or LUMA_FIRST_CLAUSE=1): start speaking at the reply's first
-        # clause instead of its first whole sentence. Sooner; it hasn't been listened to on a real voice yet.
+        # "first_clause": start speaking at the reply's first clause instead of its first whole sentence. On as Luma
+        # comes since Dec 15 (the owner: "we need the fastest replies"); the owner's switch `first_clause`, or
+        # LUMA_FIRST_CLAUSE=0, waits for the whole first sentence as before. It hasn't been listened to on a real voice yet.
         store = getattr(agent, "store", None)
-        early = os.environ.get("LUMA_FIRST_CLAUSE") == "1" or bool(store is not None and store.setting("first_clause", False))
+        early = first_clause_on(store)
         self.buffer = SentenceBuffer(first_clause=early)
         self.phrases = queue.Queue()
         self.thread = None
@@ -234,8 +244,8 @@ def start_hands_free(agent=None, stop_event=None, ambient=False):
 
     def maybe_done(audio):
         """They paused and the turn is held open in case there's more. Hear the words so far and start on a reply
-        (Agent.think_ahead): if that's all they say, it's ready sooner. Off unless the owner turned it on."""
-        if not agent.store.setting('early_start', False) or capture_blocked(agent) or agent.busy or agent.speaking:
+        (Agent.think_ahead): if that's all they say, it's ready sooner. On as Luma comes (Dec 15); `early_start` turns it off."""
+        if agent.store.setting('early_start', True) is False or capture_blocked(agent) or agent.busy or agent.speaking:
             return
         ahead["turn"] += 1
         turn, done = ahead["turn"], threading.Event()
