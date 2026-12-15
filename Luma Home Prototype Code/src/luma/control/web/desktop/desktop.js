@@ -3535,7 +3535,9 @@
             const r = await api("/api/link/discover", { address: addr.value.trim() || undefined });
             list.replaceChildren();
             if (!r.devices.length) list.append(el("div", "sub", "No Luma found yet. Make sure it's on and on the same Wi-Fi, or type its address."));
-            for (const d of r.devices) list.append(btn(`${d.name} · ${d.host}`, "pill soft small", () => askCode(d)));
+            // One Luma on the Wi-Fi (nearly every home): straight to its code, so pairing is two steps, Find and the code it says.
+            if (r.devices.length === 1) askCode(r.devices[0]);
+            else for (const d of r.devices) list.append(btn(`${d.name} · ${d.host}`, "pill soft small", () => askCode(d)));
           } catch (e) { toast(e.message); }
           find.disabled = false; find.textContent = "Find my Luma";
         }, "search");
@@ -4368,94 +4370,36 @@
     if (v.trouble) return "On. Couldn't reach the vault just now. Luma keeps trying.";
     return v.pushed_at ? "On. Your days are kept there too, locked." : "On. The first copy is on its way.";
   }
+  // Your home: one screen, drawn by connect.js (the phone draws the same one). One button looks on the Wi-Fi and connects
+  // everything that needs nothing; what needs a step says which. With a Luma lamp paired, the home can move to it.
   async function houseSheet(note) {
     const body = el("div", "backup-form homes-form");
     openSheet("Home", body);
-    let page;
-    try { page = (await api("/api/house")).house; } catch (e) { body.append(el("p", "backup-note", e.message)); return; }
-    const send = async (data, done) => {
-      try { const r = await api("/api/house", data); if (r.go) { window.open(r.go, "_blank"); toast("Sign in on Home Assistant's page, then come back."); return r; }
-        if (done || r.done) toast(r.done || done); await houseSheet(r.text || ""); renderSettings(); return r; }
-      catch (e) { toast(e.message); }
-    };
-    if (note) body.append(el("p", "backup-note", note));
-    body.append(el("p", "backup-lead", page.hubs.length
-      ? "Just say it: “turn on the TV”, “put on Netflix”, “set it to 70”, “play jazz in the kitchen”, “close the garage”. Opening the garage or a lock out loud asks you to confirm on your phone."
-      : "Connect once and it stays connected. Luma looks on your Wi-Fi for a Roku TV, Philips Hue lights and Home Assistant, which brings the thermostat, speakers, the garage and the rest."));
-    const doors = page.devices.filter((d) => d.opens && d.use);
-    if (doors.length) {
-      body.append(el("h4", "homes-head", "Doors"));
-      for (const d of doors) {
-        const row = el("div", "homes-line");
-        row.append(el("span", null, d.name), btn(d.kind === "lock" ? "Lock" : "Close", "pill soft small", () => send({ action: "close", id: d.id }, "Done.")),
-          btn(d.kind === "lock" ? "Unlock" : "Open", "pill primary small", () => send({ action: "open", id: d.id }, "Done.")));
-        body.append(row);
-      }
-    }
-    const things = page.devices.filter((d) => !d.opens);
-    if (things.length) {
-      body.append(el("h4", "homes-head", `What Luma can use (${things.filter((d) => d.use).length})`));
-      for (const d of things.slice(0, 80)) {
-        const row = el("div", "homes-line");
-        const b = btn(d.use ? "On" : "Off", "pill small " + (d.use ? "soft" : "ghost"), () => send({ action: "use", id: d.id, on: !d.use }));
-        b.setAttribute("aria-label", `${d.name}: Luma ${d.use ? "can" : "can't"} use it`);
-        row.append(el("span", null, `${d.name} · ${d.say}`), b);
-        body.append(row);
-      }
-    }
-    for (const h of page.hubs) {
-      const row = el("div", "homes-line");
-      row.append(el("span", null, `${h.name}${h.ok ? "" : " · not answering"}`), btn("Forget", "pill soft small", () => send({ action: "forget", hub: h.hub }, `${h.name} forgotten.`)));
-      body.append(row);
-    }
-    const found = el("div", "homes-found");
-    const find = btn(page.hubs.length ? "Find more" : "Find my devices", "pill primary", async () => {
-      find.disabled = true; find.textContent = "Looking…";
-      let r;
-      try { r = await api("/api/house", { action: "find" }); } catch (e) { toast(e.message); find.disabled = false; return; }
-      find.disabled = false; find.textContent = "Find again";
-      found.replaceChildren();
-      if (!r.found.length) found.append(el("p", "backup-note", "Nothing found on this Wi-Fi yet."));
-      for (const f of r.found) {
-        const row = el("div", "homes-line");
-        row.append(el("span", null, f.name), btn(f.hub === "ha" ? "Sign in" : f.hub === "hue" ? "Pair" : "Add", "pill primary small", async () => {
-          if (f.hub === "roku") return send({ action: "roku", where: f.where }, "Your TV is connected.");
-          if (f.hub === "ha") return send({ action: "ha_start", where: f.where });
-          for (let i = 0; i < 20; i++) {
-            const got = await send({ action: "hue", where: f.where });
-            if (!got || !got.waiting) { if (got) toast("Your lights are connected."); return; }
-            toast(got.text); await new Promise((ok) => setTimeout(ok, 3000));
-          }
-        }));
-        found.append(row);
-      }
-    });
-    body.append(find, found);
-    const where = el("input");
-    Object.assign(where, { type: "url", placeholder: "Home Assistant somewhere else: https://…", autocomplete: "off", spellcheck: false });
-    where.setAttribute("aria-label", "Home Assistant address");
-    const other = el("div", "homes-line");
-    other.append(where, btn("Sign in", "pill soft small", () => send({ action: "ha_start", where: where.value.trim() })));
-    body.append(other, el("p", "backup-note", "An older TV with no Wi-Fi: a small infrared remote (a Broadlink RM4 mini, about $25) added to Home Assistant makes it one of Luma's devices."));
-    // The home, moved to the Luma lamp once it's paired: it runs the house from then on, even with this computer off.
-    if (page.hubs.length) {
-      let link = null;
-      try { link = await api("/api/link/status", {}); } catch (_) { /* no Link here */ }
-      if (link && link.device) {
-        body.append(el("h4", "homes-head", "Your Luma device"));
-        body.append(el("p", "backup-note", `Move everything connected here to ${link.device.name || "your Luma"}, so it runs the house even when this computer is off.`));
+    if (note) toast(note);
+    await window.LumaConnect.open(body, {
+      api, toast,
+      go: (url) => { window.open(url, "_blank"); toast("Sign in on Home Assistant's page, then come back."); },
+      changed: () => renderSettings(),
+      more: async (host, page, again) => {
+        // The home, moved to the Luma lamp once it's paired: it runs the house from then on, even with this computer off.
+        if (!page.hubs.length) return;
+        let link = null;
+        try { link = await api("/api/link/status", {}); } catch (_) { /* no Link here */ }
+        if (!link || !link.device) return;
+        host.append(el("h4", "homes-head", "Your Luma device"));
+        host.append(el("p", "backup-note", `Move everything connected here to ${link.device.name || "your Luma"}, so it runs the house even when this computer is off.`));
         const move = btn("Move my home to my Luma", "pill primary", async () => {
           move.disabled = true; move.textContent = "Moving…";
           try {
             const r = await api("/api/link/give-house", { forget_here: true });
             toast(r.left && r.left.length ? `Moved. ${r.left.join(", ")} stayed on this computer: your Luma can't reach it from where it is.`
               : `Done. Your Luma has ${r.taken.length === 1 ? "it" : "all of it"} now.`);
-            await houseSheet(); renderSettings();
+            await again(); renderSettings();
           } catch (e) { toast(e.message); move.disabled = false; move.textContent = "Move my home to my Luma"; }
         });
-        body.append(move);
-      }
-    }
+        host.append(move);
+      },
+    });
   }
   async function vaultSheet() {
     const body = el("div", "backup-form homes-form");

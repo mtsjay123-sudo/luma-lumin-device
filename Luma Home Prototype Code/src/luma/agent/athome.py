@@ -1140,6 +1140,11 @@ class AtHome:
         d = self.house.device(entity) if self.house else None
         return (d or {}).get("name") or _words(entity)
 
+    def _names_a_light(self, thing):
+        """A light of theirs called by its own name, with no word for a light in it ("the porch", "the desk strip")."""
+        said = re.sub(r"\b(?:the|my)\b", " ", str(thing or "").lower()).split()
+        return bool(said) and any(e.startswith("light.") and " ".join(said) in {self._name(e).lower(), _words(e)} for e in self.allowed())
+
     def _home_ready(self):
         if self._kids(): return "kids"
         if not self.on("home_assistant"): return "off"
@@ -1166,7 +1171,7 @@ class AtHome:
             dim = None   # "raise the garage door", "lower the blinds": a door or a blind, not a light
         if dim:
             thing = dim["thing"] or dim["thing2"]
-            if not thing or not re.search(r"\b(?:lights?|lamps?|bulbs?|leds?)\b", thing): return None
+            if not thing or not (re.search(r"\b(?:lights?|lamps?|bulbs?|leds?)\b", thing) or self._names_a_light(thing)): return None
         elif not on and not (heat or lock or scene or ask):
             return None
         if ask and not lock and not (on or dim or heat or scene):
@@ -1258,7 +1263,7 @@ class AtHome:
     # -- the TV, and music on a speaker in the house -------------------------------------------------------------------
     def _tvs(self, room=None):
         tvs = [e for e in self.allowed() if e.startswith("media_player.") and re.search(r"\b(?:tv|television|roku)\b", self._name(e).lower() + " " + e)]
-        tvs = tvs or [e for e in self.allowed() if e.startswith("media_player.") and (self.house and (self.house.device(e) or {}).get("roku"))]
+        tvs = tvs or [e for e in self.allowed() if e.startswith("media_player.") and (self.house and ((self.house.device(e) or {}).get("roku") or (self.house.device(e) or {}).get("tv")))]
         if room:
             room = re.sub(r"\b(?:the|my)\b", "", room.lower()).strip()
             near = [e for e in tvs if room and room in (self._name(e).lower() + " " + _words(e))]

@@ -112,6 +112,10 @@ How each line is marked:
 ### Runs the house (Dec 7)
 - Connected once, then forever: one Find button finds a Roku TV (nothing to sign in to), Philips Hue (one button
   press) and Home Assistant (one sign-in, kept for good). [built, not tried for real]
+- Everything on the Wi-Fi in one press (Dec 15): Find also connects, with nothing to sign in to, a TV or a speaker that
+  speaks UPnP (Sonos, most smart TVs: volume, mute, play and pause, not power or apps), a WLED light and a Shelly plug
+  or switch. Chromecast, Apple TV, HomeKit, Matter and ESPHome are found and named as working through Home Assistant.
+  One Connect screen in both apps: a count, shelves, a row a thing. [built, not tried for real]
 - The TV as a remote ("put on Netflix", "turn it up", "pause"), lights, scenes, blinds, the thermostat, music in any
   room ("play jazz in the kitchen"). [built, not tried for real]
 - The garage and door locks: opened on a Confirm tap on the owner's phone, never by a sentence alone; closing and

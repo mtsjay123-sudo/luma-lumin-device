@@ -420,6 +420,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 return self.send({'command':agent.chrome.next(25)})
             static = {'/':('index.html','text/html'), '/app.js':('app.js','text/javascript'), '/companion.js':('companion.js','text/javascript'), '/style.css':('style.css','text/css'),
                       '/orb.js':('orb.js','text/javascript'),   # Luma as a drop of liquid light: one small file both apps draw it with
+                      '/connect.js':('connect.js','text/javascript'), '/connect.css':('connect.css','text/css'),   # Your home, connected: one screen both apps draw
                       '/phone/':('phone/index.html','text/html'), '/phone/phone.js':('phone/phone.js','text/javascript'), '/phone/phone.css':('phone/phone.css','text/css'),
                       '/phone/manifest.webmanifest':('phone/manifest.webmanifest','application/manifest+json'),
                       '/desktop/':('desktop/index.html','text/html'), '/desktop/desktop.js':('desktop/desktop.js','text/javascript'), '/desktop/desktop.css':('desktop/desktop.css','text/css')}
@@ -1070,6 +1071,11 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                         made={}
                         try:
                             if act=='find': made={'found':agent.house.find()}
+                            elif act=='connect_all':
+                                # The one press: look, and connect everything that needs no account and no button.
+                                made=agent.house.connect_all()
+                                if made['added']: agent.enable('home_assistant',True)
+                            elif act=='connect': agent.house.connect(str(data.get('hub','')),data.get('where')); agent.enable('home_assistant',True)
                             elif act=='ha_start':
                                 home=(ctx.phone_origin if companion and ctx.phone_origin else 'http://'+str(self.headers.get('Host','')))   # Luma, as this browser reaches it
                                 made={'go':agent.house.ha_start(data.get('where') or 'http://homeassistant.local:8123',home)}
