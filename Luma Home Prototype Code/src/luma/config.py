@@ -37,6 +37,18 @@ def as_budget(part):
     return part in {p.strip() for p in os.environ.get("LUMA_BUDGET_PARTS", "").lower().split(",") if p.strip()}
 
 
+def quick():
+    """The first word as soon as it can be said (the owner, Dec 15: "we need almost instant responses"). Measured on a Mac
+    Studio with the stock 4B, the same nine things said: 3.6 s to the first word in the middle as a computer used to answer
+    (0.5 to 9.1), 0.8 s this way (0.4 to 1.6). Two things did it. One trip to the brain before the first word (no thinking
+    it over first, no four takes and a judge, no rewrite of a message for a time alone, no deeper second look), which is
+    how a $250 device always answered and how every human-test run but four was made. And a quick side question keeps
+    Luma's steady instructions in the engine's memory, so the reply after it doesn't read three thousand tokens again
+    (2.5 to 3 s each time). "Think hard" still gets the full pass, and the owner can switch each extra look back on in
+    the app. LUMA_EXTRA_LOOKS=1 puts a computer back as it was, for measuring."""
+    return os.environ.get("LUMA_EXTRA_LOOKS", "").strip() != "1"
+
+
 def default_context_size(tier=None, ram_gb=None):
     """Room for the conversation itself. Luma's steady instructions take about 2,900 tokens, so a 4,096 window left room for
     two or three exchanges, and every brain lost the thread a few turns back. A computer with 16 GB or more gets 8,192 (the

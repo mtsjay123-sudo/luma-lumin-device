@@ -294,9 +294,14 @@ class OneTripATurn(InLuma):
         self.assertIsNone(self.first_words_on_trip, "and not a word is said until they're all back")
 
     def test_a_brain_on_this_computer_still_thinks_the_way_it_did(self):
+        """As it did until Dec 15, when a brain here began answering in one trip too (tests/test_quick_replies.py):
+        LUMA_EXTRA_LOOKS=1 is that computer, kept for measuring."""
         brain.set_cloud(False)
         self.assertFalse(self.agent._one_trip())
-        self.assertTrue(self.agent._extra_look("deliberate"))
+        with mock.patch.dict(os.environ, {"LUMA_EXTRA_LOOKS": "1"}):
+            self.assertTrue(self.agent._extra_look("deliberate"))
+        with mock.patch.dict(os.environ, {"LUMA_EXTRA_LOOKS": ""}):
+            self.assertFalse(self.agent._extra_look("deliberate"))
 
 
 class TheWindow(InLuma):

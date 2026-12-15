@@ -1233,7 +1233,7 @@ class Agent:
         try:
             from luma import config
             from luma.llm import brain
-            if not brain.slow_here() and not self._one_trip() and not config.as_budget("rewrite"):
+            if not brain.slow_here() and not self._one_trip() and not config.as_budget("rewrite") and not config.quick():
                 return True
         except Exception:
             return True
@@ -1241,8 +1241,9 @@ class Agent:
 
     def _extra_look(self, key):
         """Think first, weigh it out, a second look: each is another trip through the brain ("what should I cook tonight"
-        took five). They're on by default, but a brain that's slow here (a $250 device's) answers in one trip, unless the
-        owner switched them on themselves or the cloud brain is doing the thinking. "Think hard" still gets the full pass."""
+        took five, and its first word came nine seconds in on a Mac Studio). Since Dec 15 a brain here answers in one trip
+        (config.quick), as a $250 device's always did, unless the owner switched an extra look on themselves. "Think hard"
+        still gets the full pass."""
         chosen = self.store.setting(key, None)
         if chosen is not None:
             return bool(chosen)
@@ -1253,11 +1254,21 @@ class Agent:
         from luma import config
         if config.as_budget("looks"):
             return False
+        if config.quick() and not self._more_trips_chosen():
+            return False  # the first word comes after one trip (config.quick); the owner's own choice came first, above
         try:
             from luma.llm import brain
             return not brain.slow_here()
         except Exception:
             return True
+
+    def _more_trips_chosen(self):
+        """The owner told the cloud brain to take its extra trips (`cloud_one_trip` switched off) and it's the one answering."""
+        try:
+            from luma.llm import brain
+            return self.store.setting("cloud_one_trip", None) is False and brain.cloud_on()
+        except Exception:
+            return False
 
     def _long_talk_paused(self, text):
         """A long reply was talked over and this picks it up ("keep going"): never "do the last thing again" from the top."""

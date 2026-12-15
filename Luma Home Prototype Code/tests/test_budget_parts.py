@@ -12,8 +12,10 @@ from luma.llm import inference
 
 
 def env(**values):
-    clean = {k: v for k, v in os.environ.items() if k not in ("LUMA_DEVICE_TIER", "LUMA_BUDGET_PARTS")}
-    clean.update(values)
+    """LUMA_EXTRA_LOOKS=1 is a computer as it answered until Dec 15, which is what these parts were measured against: since
+    then a computer takes the looks, the rewrite and the kept instructions the $250 way by itself (tests/test_quick_replies.py)."""
+    clean = {k: v for k, v in os.environ.items() if k not in ("LUMA_DEVICE_TIER", "LUMA_BUDGET_PARTS", "LUMA_EXTRA_LOOKS")}
+    clean.update({"LUMA_EXTRA_LOOKS": "1"}, **values)
     return mock.patch.dict(os.environ, clean, clear=True)
 
 

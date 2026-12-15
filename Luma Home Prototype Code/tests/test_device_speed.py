@@ -213,9 +213,15 @@ class SmallBoardTests(unittest.TestCase):
             answers.append("refuse")
             self.assertEqual(inference._rewrite_here("findd cheapest airpods"), "Find the cheapest AirPods.")
             self.assertEqual([m["role"] for m in seen[-1]], ["system", "user"], "its own short instructions when the template takes one")
-        with mock.patch.object(inference, "_load_model", return_value=Model()), mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": ""}):
+        # until Dec 15 a fast computer kept the rewrite short; the reply after it then read every instruction again
+        # (2.5 to 3 s on a Mac Studio), so a computer keeps the steady part too now (tests/test_quick_replies.py)
+        with mock.patch.object(inference, "_load_model", return_value=Model()), mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": "", "LUMA_EXTRA_LOOKS": "1"}):
             inference._rewrite_here("findd cheapest airpods")
-            self.assertEqual([m["role"] for m in seen[-1]], ["system", "user"], "a fast computer keeps the rewrite short")
+            self.assertEqual([m["role"] for m in seen[-1]], ["system", "user"], "a computer as it was kept the rewrite short")
+        with mock.patch.object(inference, "_load_model", return_value=Model()), mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": "", "LUMA_EXTRA_LOOKS": ""}):
+            inference._rewrite_here("findd cheapest airpods")
+            self.assertEqual([m["role"] for m in seen[-1]], ["system", "system", "user"], "a computer keeps the steady part now")
+            self.assertEqual(seen[-1][0], seen[0][0])
 
 
     def test_the_safety_question_is_answered_yes_or_no_and_keeps_the_steady_part(self):
@@ -344,12 +350,13 @@ class OneTripTests(unittest.TestCase):
                 fake = lambda self, m, c, allowed, ev, profile=None, tier=None: calls.append(1) or {"type": "reply", "text": "Pasta, easy and quick."}
                 with mock.patch.object(Agent, "call_planner", fake):
                     counts = {}
-                    for tier in ("", "budget"):
-                        with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": tier}):
+                    for name, tier, as_it_was in (("as it was", "", "1"), ("", "", ""), ("budget", "budget", "")):
+                        with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": tier, "LUMA_EXTRA_LOOKS": as_it_was}):
                             n = len(calls)
                             agent.chat("what should i cook tonight? something easy")
-                            counts[tier] = len(calls) - n
-                    self.assertGreater(counts[""], 1, "a fast computer still thinks first and takes a second look")
+                            counts[name] = len(calls) - n
+                    self.assertGreater(counts["as it was"], 1, "a fast computer thought first and took a second look until Dec 15")
+                    self.assertEqual(counts[""], 1, "a fast computer answers in one trip now, so the first word comes at once")
                     self.assertEqual(counts["budget"], 1)
                     with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": "budget"}):
                         self.assertFalse(agent.status()["think_first"], "the app shows what's really happening")
@@ -378,8 +385,11 @@ class OneTripTests(unittest.TestCase):
                     self.assertFalse(agent._worth_understanding("ngl today was long, work was a lot"), "a rewrite costs a $250 device seconds")
                     self.assertFalse(agent._worth_understanding("what should i cook tonight? something easy"))
                     self.assertTrue(agent._worth_understanding("shceudle me an emial tmrw 9am saying call the bank"))
-                with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": ""}):
-                    self.assertTrue(agent._worth_understanding("what should i cook tonight? something easy"), "a fast computer still takes the look")
+                with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": "", "LUMA_EXTRA_LOOKS": ""}):
+                    self.assertFalse(agent._worth_understanding("what should i cook tonight? something easy"), "nor on a fast computer, since Dec 15")
+                    self.assertTrue(agent._worth_understanding("shceudle me an emial tmrw 9am saying call the bank"))
+                with mock.patch.dict(os.environ, {"LUMA_DEVICE_TIER": "", "LUMA_EXTRA_LOOKS": "1"}):
+                    self.assertTrue(agent._worth_understanding("what should i cook tonight? something easy"), "a fast computer as it was took the look")
                     fake = lambda self, m, c, allowed, ev, profile=None, tier=None: {"type": "reply", "text": "Pasta, easy and quick."}
                     handed_back = "ASK: What should I cook tonight, and what's a simple recipe?"
                     with mock.patch.object(Agent, "call_planner", fake), mock.patch.object(Agent, "understand", return_value=handed_back):

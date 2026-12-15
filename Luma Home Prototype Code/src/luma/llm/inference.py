@@ -185,8 +185,11 @@ last = {"raw": None}  # what the brain itself wrote for the last reply, before L
 def _keeping_steady(messages):
     """A $250 device holds one conversation in memory: a quick side request (a rewrite) with its own short instructions
     made it forget Luma's steady ones, and the next reply read all ten thousand characters again (42 s on the 1.7B).
-    On such a device a side request starts with the steady instructions it already has, then its own."""
-    if not compact() or not _steady["text"]:
+    On such a device a side request starts with the steady instructions it already has, then its own. A computer does
+    the same since Dec 15 (config.quick): on a Mac Studio the reply after a side question read 3,100 to 3,800 tokens
+    again, 2.5 to 3 s before its first word, and reads a few hundred now."""
+    from luma import config
+    if not (compact() or config.quick()) or not _steady["text"]:
         return messages
     first, rest = messages[0], messages[1:]
     note = dict(first, content="For this one request, set the reply format above aside: " + first["content"])
