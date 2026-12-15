@@ -1503,6 +1503,10 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                             speak(event.get('say') or event['text'],agent)  # 'say': a locked Luma says only that something came in
                 except Exception: pass
         threading.Thread(target=clock_loop,daemon=True).start()
+        try:
+            from luma.hardware import ring   # the light under the dome, moving with Luma's voice: only on a lamp told it has one (LUMA_RING)
+            ring.start(agent, ctx.stop)
+        except Exception: pass
     return server
 
 

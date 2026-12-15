@@ -5464,6 +5464,12 @@ class Agent:
             # What they asked for this turn, for the owner's yes: never an earlier turn's words, and never a task's. Set
             # here, before anything in the chat path can answer first.
             self._yes_said = "" if channel == "task" or agent_mode else str(text)
+            try:   # the lamp's light holds still for a safety reply and for someone hurting (luma.hardware.ring)
+                from luma.agent import friendcheck as _fc
+                low = str(text).lower()
+                self._still_light = bool(CRISIS.search(low) or SPANISH_CRISIS.search(low) or JAPANESE_CRISIS.search(low) or _fc.at_risk(str(text)) or _fc.hurting(str(text)))
+            except Exception:
+                self._still_light = False
             self._site_chain = ""   # nothing they asked for on a ticked site has run yet this turn (yeses.asked_for)
             self._turn_said = str(text)   # what they said this turn, before anything rewrites it
             if channel != "task" and not agent_mode and self.mode != "kids":
@@ -9067,6 +9073,9 @@ class Agent:
                 return {"text": f"{self.now_playing}, playing in Chrome.", "section": "music"}
             chromed = self._chrome_request(text, lowered, cancel_event)
             if chromed is not None: return chromed
+            from luma.agent import atonce as _atonce
+            quick = _atonce.heard(self, text, lowered, cancel_event)   # "click send", "type hello", "new tab": their computer, at once, where they switched it on
+            if quick is not None: return quick
             from luma.agent import hands as _hands
             handed = _hands.heard(self, text, lowered, cancel_event)   # open a site, scroll, sign in, post: in Luma's own browser, by code
             if handed is not None: return handed

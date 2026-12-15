@@ -112,6 +112,11 @@ How each line is marked:
 ### Runs the house (Dec 7)
 - Connected once, then forever: one Find button finds a Roku TV (nothing to sign in to), Philips Hue (one button
   press) and Home Assistant (one sign-in, kept for good). [built, not tried for real]
+- Their computer at the speed of saying it (Dec 15): "click send", "type hello", "new tab", "scroll down" done in one
+  pass with no brain and no question, where the owner switched it on; anything that pays or can't be taken back is
+  held. [built, not tried for real]
+- The lamp's light moves with its voice (Dec 15): a breath while listening, with its voice while speaking, still for a
+  safety reply. [built, not tried for real]
 - Everything on the Wi-Fi in one press (Dec 15): Find also connects, with nothing to sign in to, a TV or a speaker that
   speaks UPnP (Sonos, most smart TVs: volume, mute, play and pause, not power or apps), a WLED light and a Shelly plug
   or switch. Chromecast, Apple TV, HomeKit, Matter and ESPHome are found and named as working through Home Assistant.

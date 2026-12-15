@@ -9,6 +9,10 @@ this computer turns it on, here, and only here:
   * look at the screen (off unless they switch it on),
   * click and type in apps (on a Mac, through its accessibility system; off unless they switch it on, and the device asks
     the owner before every click and every bit of typing),
+  * do what they say at once (the owner, Dec 15: "we need it working instant"): with clicking and typing on, and this
+    switched on too, "click Send", "type hello", "new tab" or "scroll down" is done in one pass with no question, when
+    the button's own name is in what they said. Their words are the yes. Anything that pays, deletes an account, erases
+    or resets is never pressed that way: it still asks. Off unless they switch it on,
   * run commands in the Terminal (off unless they switch it on; the device shows the exact command and asks first, every time),
   * run their Apple Shortcuts on a Mac, which reach almost any app (Reminders, Notes, Home, Things, Todoist...); off unless
     they switch it on, and the device shows which shortcut and what it will send, and asks first, every time.
@@ -31,7 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-KINDS = {"files.find", "files.read", "app.open", "screen.look", "ui.read", "ui.press", "ui.type", "shell.run", "shortcuts.list", "shortcuts.run"}
+KINDS = {"files.find", "files.read", "app.open", "screen.look", "ui.read", "ui.press", "ui.type", "ui.do", "shell.run", "shortcuts.list", "shortcuts.run"}
 # never read from, or even list, anything that looks like keys, passwords or wallets
 SECRET = re.compile(r"(?:^|[/\\])(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.netrc|\.npmrc|\.pypirc|\.env(?:\.[\w-]+)?|keychains?|"
                     r"id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|[^/\\]*\.(?:pem|key|p12|pfx|kdbx|keychain-db)|[^/\\]*(?:password|passwd|secret|wallet|credential)[^/\\]*)(?:$|[/\\])", re.I)
@@ -112,13 +116,120 @@ function run(argv) {
   return JSON.stringify({error: "unknown"});
 }
 """
+# Doing what they said at once, in one pass: the window is read and the thing is done in the same run, so there's one
+# wait and not two. A button is pressed only when its own name is the words they said (the whole name, its first words,
+# or whole words inside it; never part of a word). Typing goes where the cursor already is, or into the field they named,
+# as keystrokes: nothing that's already there is replaced. A key is one of the few named below. A password field is never
+# typed into, and a button that pays or can't be taken back is handed back unpressed (`held`).
+DO_SCRIPT = r"""
+function run(argv) {
+  var job = JSON.parse(argv[0]);
+  var se = Application("System Events");
+  var procs = job.app ? se.applicationProcesses.whose({name: job.app}) : se.applicationProcesses.whose({frontmost: true});
+  if (procs.length === 0) return JSON.stringify({error: "not_running"});
+  var proc = procs[0];
+  var app = proc.name();
+  if (!job.app && /^(?:luma|electron)/i.test(app)) return JSON.stringify({error: "which_app", app: app});
+  if (new RegExp(job.blocked, "i").test(app)) return JSON.stringify({error: "off_limits", app: app});
+  function str(f) { try { var v = f(); return v === null || v === undefined ? "" : String(v); } catch (e) { return ""; } }
+  if (job.act === "key") {
+    if (job.app) { proc.frontmost = true; delay(0.15); }
+    for (var n = 0; n < job.times; n++) {
+      if (job.using.length) se.keyCode(job.code, {using: job.using}); else se.keyCode(job.code);
+    }
+    return JSON.stringify({app: app, did: job.key});
+  }
+  var wins = proc.windows();
+  if (wins.length === 0) return JSON.stringify({error: "no_window", app: app});
+  var all = wins[0].entireContents();
+  function label(el) { return (str(function () { return el.name(); }) || str(function () { return el.description(); }) || str(function () { return el.title(); })).slice(0, 120); }
+  function secure(el) { return /Secure/.test(str(function () { return el.subrole(); })) || /password/i.test(label(el)); }
+  function norm(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/^ +| +$/g, ""); }
+  function fits(l, want) { return l === want ? 0 : l.indexOf(want + " ") === 0 ? 1 : (" " + l + " ").indexOf(" " + want + " ") >= 0 ? 2 : 9; }
+  function named(roles, words) {
+    var want = norm(words), best = [], tier = 9, seen = [];
+    for (var i = 0; i < all.length && i < 3000; i++) {
+      var el = all[i], role = str(function () { return el.role(); });
+      if (!roles.test(role)) continue;
+      var shown = label(el), l = norm(shown);
+      if (!l || str(function () { return el.enabled(); }) === "false") continue;
+      if (seen.length < 8 && seen.indexOf(shown) < 0) seen.push(shown);
+      var t = fits(l, want);
+      if (t < tier) { tier = t; best = []; }
+      if (t === tier && t < 9) best.push({i: i, role: role.replace(/^AX/, ""), label: shown});
+    }
+    var names = [];
+    for (var b = 0; b < best.length; b++) if (names.indexOf(best[b].label) < 0) names.push(best[b].label);
+    return {best: best, names: names, seen: seen};
+  }
+  if (job.act === "press") {
+    var found = named(/^AX(?:Button|CheckBox|RadioButton|PopUpButton|MenuButton|Link|Tab|MenuItem|Cell|DisclosureTriangle)$/, job.words);
+    if (!found.best.length) return JSON.stringify({error: "not_found", app: app, seen: found.seen});
+    if (found.names.length > 1) return JSON.stringify({error: "which", app: app, choices: found.names.slice(0, 6)});
+    var hit = found.best[0];
+    if (new RegExp(job.hold, "i").test(hit.label)) return JSON.stringify({app: app, held: true, ref: hit.i, role: hit.role, label: hit.label});
+    try { all[hit.i].actions["AXPress"].perform(); } catch (e) { return JSON.stringify({error: "cant_press", app: app}); }
+    return JSON.stringify({app: app, pressed: hit.label});
+  }
+  if (job.act === "type") {
+    var fields = /^AX(?:TextField|TextArea|SearchField|ComboBox)$/, target = null;
+    if (job.field) {
+      var f = named(fields, job.field);
+      if (!f.best.length) return JSON.stringify({error: "not_found", app: app, seen: f.seen});
+      if (f.names.length > 1) return JSON.stringify({error: "which", app: app, choices: f.names.slice(0, 6)});
+      target = all[f.best[0].i];
+    } else {
+      var open = [];
+      for (var k = 0; k < all.length && k < 3000; k++) {
+        var one = all[k];
+        if (!fields.test(str(function () { return one.role(); }))) continue;
+        if (str(function () { return one.focused(); }) === "true") { target = one; break; }
+        open.push(one);
+      }
+      if (!target && open.length === 1) target = open[0];
+      if (!target) return JSON.stringify({error: "where", app: app});
+    }
+    if (secure(target)) return JSON.stringify({error: "password", app: app});
+    proc.frontmost = true;
+    try { target.focused = true; } catch (e) {}
+    delay(0.15);
+    if (str(function () { return target.focused(); }) !== "true") return JSON.stringify({error: "where", app: app});
+    se.keystroke(job.text);
+    return JSON.stringify({app: app, typed: label(target) || "there"});
+  }
+  return JSON.stringify({error: "unknown"});
+}
+"""
+# The keys Luma will press when asked by name: what it's called, the key's code on a Mac keyboard, what's held with it,
+# and how many times. Nothing else can be sent as a key: no free text, no quit, no force quit, no lock, no log out.
+KEYS = {
+    "enter": (36, [], 1), "escape": (53, [], 1), "tab": (48, [], 1), "space": (49, [], 1), "delete": (51, [], 1),
+    "up": (126, [], 1), "down": (125, [], 1), "left": (123, [], 1), "right": (124, [], 1),
+    "scroll down": (121, [], 1), "scroll up": (116, [], 1), "scroll down a lot": (121, [], 4), "scroll up a lot": (116, [], 4),
+    "top": (126, ["command down"], 1), "bottom": (125, ["command down"], 1),
+    "copy": (8, ["command down"], 1), "paste": (9, ["command down"], 1), "cut": (7, ["command down"], 1),
+    "undo": (6, ["command down"], 1), "redo": (6, ["command down", "shift down"], 1), "select all": (0, ["command down"], 1),
+    "save": (1, ["command down"], 1), "find": (3, ["command down"], 1),
+    "new tab": (17, ["command down"], 1), "close tab": (13, ["command down"], 1), "new window": (45, ["command down"], 1),
+    "close window": (13, ["command down"], 1), "reopen tab": (17, ["command down", "shift down"], 1),
+    "next tab": (48, ["control down"], 1), "previous tab": (48, ["control down", "shift down"], 1),
+    "back": (33, ["command down"], 1), "forward": (30, ["command down"], 1), "reload": (15, ["command down"], 1),
+    "zoom in": (24, ["command down"], 1), "zoom out": (27, ["command down"], 1), "full screen": (3, ["command down", "control down"], 1),
+}
+# A button with one of these in its name is never pressed on a sentence alone: it pays, or it can't be taken back.
+HOLD = re.compile(r"\b(?:pay|buy|purchase|donate|check ?out|subscribe|renew|upgrade|order|place (?:an? |my |your |the )?(?:order|bid)|send (?:money|payment)|"
+                  r"transfer|wire|withdraw|deposit|zelle|venmo|tip|bid|"
+                  r"(?:delete|close|deactivate|remove|terminate) (?:my |your |the |this )?account|(?:change|reset) (?:my |your |the )?password|"
+                  r"erase|format|factory reset|reset (?:all|this|settings)|empty (?:the )?trash|delete all|delete everything|sign out of all)\b", re.I)
 UI_ERRORS = {
     "not_running": "That app isn't open on this computer.", "no_window": "That app has no window open right now.",
     "which_app": "Which app should I look at? Tell me its name, like Notes or Mail.",
     "off_limits": "I don't click or type in that app: it can run commands or holds passwords.",
     "changed": "That window changed since I looked. I'll look again before doing anything.",
     "cant_press": "That didn't press. It may not be a button I can use.", "password": "I never type into password fields. Type that one yourself.",
+    "where": "Click where you want me to type, then say it again.",
 }
+QUICK_OFF = "Doing what you say right away is off on this computer. Turn it on in Luma Desktop: Settings, then What Luma can do on this computer."
 
 
 class Computer:
@@ -130,7 +241,7 @@ class Computer:
         saved = self.store.setting("computer_mode") or {}
         return {"folders": [f for f in saved.get("folders", []) if isinstance(f, str)], "apps": bool(saved.get("apps", False)),
                 "screen": bool(saved.get("screen", False)), "control": bool(saved.get("control", False)), "terminal": bool(saved.get("terminal", False)),
-                "shortcuts": bool(saved.get("shortcuts", False)),
+                "shortcuts": bool(saved.get("shortcuts", False)), "quick": bool(saved.get("quick", False)),
                 "awake": bool(saved.get("awake", True)), "paused": bool(saved.get("paused", False))}
 
     def _save(self, **changes):
@@ -158,8 +269,8 @@ class Computer:
         return self._save(folders=[f for f in self.settings()["folders"] if f != str(folder)])
 
     def allow(self, what, on):
-        if what not in {"apps", "screen", "control", "terminal", "shortcuts", "awake"}:
-            raise ValueError("Choose apps, screen, control, terminal, shortcuts or awake.")
+        if what not in {"apps", "screen", "control", "terminal", "shortcuts", "awake", "quick"}:
+            raise ValueError("Choose apps, screen, control, terminal, shortcuts, awake or quick.")
         return self._save(**{what: bool(on)})
 
     def pause(self, on=True):
@@ -176,7 +287,8 @@ class Computer:
 
     def record(self, job, result):
         """Called for every request from the device, including the ones Chrome handles."""
-        what = job.get("url") or job.get("query") or job.get("path") or job.get("name") or job.get("command") or job.get("label") or job.get("app") or ""
+        what = (job.get("url") or job.get("query") or job.get("path") or job.get("name") or job.get("command") or job.get("label") or job.get("words")
+                or job.get("key") or job.get("app") or "")      # what was typed is never written down
         self._record(str(job.get("kind"))[:20], what, not (isinstance(result, dict) and result.get("error")))
 
     # the work
@@ -185,7 +297,7 @@ class Computer:
         if self.settings()["paused"]:
             return {"error": "Luma is paused on this computer. Resume it there to keep going."}
         handler = {"files.find": self._find, "files.read": self._read, "app.open": self._open_app, "screen.look": self._look,
-                   "ui.read": self._ui, "ui.press": self._ui, "ui.type": self._ui, "shell.run": self._run,
+                   "ui.read": self._ui, "ui.press": self._ui, "ui.type": self._ui, "ui.do": self._do, "shell.run": self._run,
                    "shortcuts.list": self._shortcuts, "shortcuts.run": self._shortcut}.get(kind)
         if not handler:
             return {"error": "This computer can't do that one."}
@@ -334,6 +446,60 @@ class Computer:
             got = json.loads(done.stdout.strip() or "{}")
         except ValueError:
             raise ValueError("I couldn't read that app's window.")
+        if got.get("error"):
+            raise ValueError(UI_ERRORS.get(got["error"], "That didn't work in that app."))
+        return got
+
+    def _do(self, job, run=subprocess.run):
+        """What they said, done at once and in one pass: press the button they named, type where the cursor is, or one
+        named key. Only with clicking and typing on and this switched on too, both here. What comes back says what was
+        done, or why not; a button that pays or can't be taken back comes back `held`, unpressed. Mac only for now."""
+        on = self.settings()
+        if not on["control"]:
+            raise ValueError("Clicking and typing in apps is off on this computer. Turn it on in Luma Desktop: Settings, then What Luma can do on this computer.")
+        if not on["quick"]:
+            raise ValueError(QUICK_OFF)
+        if sys.platform != "darwin":
+            raise ValueError("Clicking and typing in apps works on a Mac for now.")
+        act, app = job.get("act"), str(job.get("app") or "").strip()
+        if app and not APP_NAME.fullmatch(app):
+            raise ValueError("Tell me the app's name, like Notes or Mail.")
+        if app and OFF_LIMITS.match(app):
+            raise ValueError(UI_ERRORS["off_limits"])
+        task = {"act": act, "app": app, "blocked": OFF_LIMITS.pattern, "hold": HOLD.pattern}
+        if act == "press":
+            words = " ".join(str(job.get("words") or "").split())
+            if not words or len(words) > 80 or not re.search(r"[A-Za-z0-9]", words):
+                raise ValueError("Tell me the name on the button.")
+            task["words"] = words
+        elif act == "type":
+            text = str(job.get("text") or "")
+            if not text or len(text) > 2000 or re.search(r"[\x00-\x08\x0b-\x1f\x7f]", text):
+                raise ValueError("Tell me what to type (up to 2,000 characters).")
+            task.update(text=text, field=" ".join(str(job.get("field") or "").split())[:60])
+        elif act == "key":
+            key = str(job.get("key") or "")
+            if key not in KEYS:
+                raise ValueError("That isn't a key I press.")
+            code, using, times = KEYS[key]
+            task.update(key=key, code=code, using=using, times=times)
+        else:
+            raise ValueError("This computer can't do that one.")
+        try:
+            done = run(["osascript", "-l", "JavaScript", "-e", DO_SCRIPT, json.dumps(task)], capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError("That app didn't answer in time.")
+        if done.returncode != 0:
+            if "-1719" in (done.stderr or "") or "-25211" in (done.stderr or "") or "assistive" in (done.stderr or "").lower():
+                raise ValueError("macOS needs to let Luma use this computer: System Settings, Privacy & Security, Accessibility, then turn on Luma.")
+            raise ValueError("I couldn't reach that app.")
+        try:
+            got = json.loads(done.stdout.strip() or "{}")
+        except ValueError:
+            raise ValueError("I couldn't read that app's window.")
+        if got.get("error") in {"not_found", "which"}:      # said plainly by Luma, with what it could see
+            names = [str(n)[:120] for n in (got.get("seen") or got.get("choices") or []) if isinstance(n, str)][:8]
+            return {"missed": got["error"], "app": str(got.get("app") or "")[:60], "names": names}
         if got.get("error"):
             raise ValueError(UI_ERRORS.get(got["error"], "That didn't work in that app."))
         return got

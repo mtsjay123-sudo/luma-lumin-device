@@ -29,7 +29,7 @@ NUMBERED = re.compile(r"^\s*(?:\d{1,2}[.)]|[-•*])\s+")
 VERB = (r"(?:set|start|add|put|remind|text|message|email|e-mail|send|call|ring|play|turn|switch|dim|brighten|open|close|lock|unlock|shut|raise|"
         r"lower|make|book|schedule|order|buy|find|look|search|check|tell|read|show|give|write|draft|plan|note|remember|save|keep|"
         r"cancel|delete|stop|pause|mute|unmute|wake|get|take|move|clear|mark|create|translate|spell|convert|flip|roll|lights?|"
-        r"bring|crank|launch|pull up|go to|forget)")
+        r"bring|crank|launch|pull up|go to|forget|click|double click|type|scroll|paste|press|zoom|reload|refresh)")
 QUICK_Q = r"(?:what(?:'?s| is) (?:the )?(?:time|weather|date|day)|what(?:'?s| is) \d+|what time|what day|how many|how much|how long|how far|is it going to|will it)"
 QUOTED = re.compile(r"\b(?:is what|that's what|like) (?:my |his |her |their |our )?\w+(?: \w+)? (?:always |used to |would )?(?:say|said|says|tell|told)|"
                     r",? (?:my |his |her |their |our )?(?:mom|dad|mother|father|grandma|grandpa|teacher|boss|coach|friend|wife|husband)s? (?:always |used to |would )?(?:say|said|says)\b", re.I)

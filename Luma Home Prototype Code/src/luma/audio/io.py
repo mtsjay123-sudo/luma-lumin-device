@@ -5,6 +5,7 @@ import wave
 import numpy as np
 import sounddevice as sd
 from luma.audio import echo, loudness
+from luma.audio import meter
 from luma.config import SAMPLE_RATE
 from luma.hardware.device import resolve_audio_device
 
@@ -39,6 +40,7 @@ def _play_stream(first, rate, iterator, device, block, should_stop):
                 for start in range(0, len(audio), block):
                     if should_stop(): stream.abort(); return False
                     stream.write(audio[start:start+block].reshape(-1,1))
+                    meter.heard(audio[start:start+block])        # how loud Luma is right now, for its light to move with
                     echo.played(audio[start:start+block], rate)  # what the mic is about to hear, so it can be taken back out
             if should_stop(): stream.abort(); return False
         except BaseException:
