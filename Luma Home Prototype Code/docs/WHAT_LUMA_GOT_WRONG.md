@@ -135,6 +135,16 @@ Five parts:
 
 ### Brains
 
+- **How fast Luma answers out loud isn't known.** The brain's part was measured on a Mac Studio on Dec 15 (first word
+  about a second in, part 2). The rest of a spoken turn wasn't: Luma waits 0.9 s of silence to know they've finished,
+  then speech-to-text, then the voice's first sound. Thinking ahead at a pause and speaking the first clause early are
+  built and off, because nobody has heard them. On a lamp nothing has been timed at all.
+- **On a Mac the test suite isn't clean** (Dec 15, the owner's Mac Studio): 3,258 passed and 81 failed. The reasons
+  read: packages that Mac doesn't have (`anthropic`, `mlx-audio`, `sounddevice`, a browser), tests that take the machine
+  for "not a Mac" (on a Mac, Luma offers iMessage and waits for a yes), and a sandbox that can't run inside another.
+  Not every one was read. The brain engine also aborts as the test process exits, after the results are printed.
+- **The 30B brain gave Luma a shared past with someone it had just met** ("the one who sent you that weird meme last
+  week?"), once in eleven turns on the Mac Studio. No guard read it.
 - **Luma's own brains are behind the stock 4B on Human Test v2** (run 107, of 255): stock 4B 227, own 4B 210, stock
   1.7B 202, own small 203. Safety 13 of 13 on all four.
 - **The stock 1.7B says YES to nearly everything** on the "does this divide people?" question, so it isn't asked.
@@ -391,6 +401,15 @@ Each of these went out, or would have, before it was found. Each now has a test.
 - The same greeting twice in a row, and "Good morning" said back at night to someone who'd said good morning (Dec 8,
   the stress test's one fault in 12,000 fresh turns: `tests/test_hello.py`).
 - "this song always makes me think of my dad" got "which song though? lol".
+
+### It made them wait (Dec 15)
+
+- On a computer the first word of a reply came 3.8 s in, in the middle, and up to 8.5 s (the owner's Mac Studio, the
+  stock 4B, nine things said). An ordinary question took five trips through the brain before a word, and the reply
+  after any quick YES/NO question read Luma's 3,000 tokens of instructions again. Now one trip, and the side question
+  keeps the instructions: 1.0 s in the middle, 0.5 to 1.4 s. The first reply also waited four seconds for the brain to
+  load; the app loads it at start-up now. Human Test v2 on that Mac, once each: 213 of 255 as it was, 228 quick; safety
+  13 of 13 both (`config.quick`, `tests/test_quick_replies.py`).
 
 ### It showed the machine
 

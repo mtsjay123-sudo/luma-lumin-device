@@ -1555,6 +1555,15 @@ def serve(agent,port,phone_host=None,phone_port=8096):
             # The desktop app installs Luma without voice; typing still works.
             print(f'LUMA voice is off ({getattr(error,"name",None) or error}). Typing and the app\'s own voice still work.',flush=True)
     threading.Thread(target=hands_free,daemon=True).start()
+    def brain_ready():
+        # The brain loads and reads Luma's steady instructions now, so the first thing said is answered as fast as the rest.
+        # (A $250 device already does this when Luma is made; a stand-in brain or no brain has nothing to read.)
+        try:
+            if agent.use_model and agent.planner is None and os.environ.get('LUMA_DEVICE_TIER','').strip().lower()!='budget':
+                agent._warm_brain()
+        except Exception:
+            pass
+    threading.Thread(target=brain_ready,daemon=True,name='luma-brain-warm').start()
     def ears():
         # The desktop app gets Luma's speech model ready in the background, so the mic is quick the first time.
         try:

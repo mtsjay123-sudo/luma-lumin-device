@@ -1172,14 +1172,15 @@ class Agent:
 
     def _warm_brain(self):
         """A $250 device reads Luma's steady instructions once at start-up (most of a minute on a small board), so the first
-        thing someone says is answered as fast as everything after it."""
+        thing someone says is answered as fast as everything after it. The app does the same on a computer when it starts
+        (control/server.py): on a Mac Studio the first reply waited four seconds for the brain to load and read them."""
         try:
             from luma.llm import inference, prompts
             from luma.agent import mind
             soul = self.store.setting("soul")
             memories = [{"soul": True, "text": str(soul)[:1500]}] if soul and self.mode != "kids" else []
             memories.append({"mind": True, "self": True, "text": mind.self_line(self.store.setting("self_model"))})  # the same steady part a turn has
-            steady, _ = prompts.build_plan_parts(memories, {}, self.mode, prompts.normalize_profile(self.profile), "", compact=True)
+            steady, _ = prompts.build_plan_parts(memories, {}, self.mode, prompts.normalize_profile(self.profile), "", compact=inference.compact())
             return inference.warm(steady)
         except Exception:
             return None

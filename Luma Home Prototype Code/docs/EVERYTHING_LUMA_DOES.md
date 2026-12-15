@@ -112,6 +112,10 @@ How each line is marked:
 ### Runs the house (Dec 7)
 - Connected once, then forever: one Find button finds a Roku TV (nothing to sign in to), Philips Hue (one button
   press) and Home Assistant (one sign-in, kept for good). [built, not tried for real]
+- The first word about a second after they finish (Dec 15): a brain on a computer answers in one trip and keeps its
+  instructions in memory between questions; the app loads the brain at start-up. Measured on a Mac Studio with the
+  stock 4B: 3.8 s before, 1.0 s now, in the middle of nine turns. [built; the brain's part tried on a real Mac; the
+  voice and a lamp not timed]
 - Their computer at the speed of saying it (Dec 15): "click send", "type hello", "new tab", "scroll down" done in one
   pass with no brain and no question, where the owner switched it on; anything that pays or can't be taken back is
   held. [built, not tried for real]

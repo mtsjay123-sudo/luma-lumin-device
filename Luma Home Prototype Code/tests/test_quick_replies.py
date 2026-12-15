@@ -100,5 +100,33 @@ class ASideQuestionKeepsTheInstructions(unittest.TestCase):
             self.assertIs(inference._keeping_steady(self.OWN), self.OWN)
 
 
+class ReadyBeforeTheFirstThingSaid(unittest.TestCase):
+    """On a Mac Studio the first reply waited four seconds: the brain loaded and read Luma's instructions when somebody
+    first spoke. The app has it do that when it starts, with the same instructions a turn will send."""
+
+    def test_the_warm_up_reads_the_instructions_a_turn_on_this_machine_will_send(self):
+        from luma.agent.runtime import Agent
+        from luma.memory.store import Store
+        with tempfile.TemporaryDirectory() as d:
+            store = Store(Path(d) / "s.db", Path(d) / "k")
+            agent = Agent(store=store, use_model=False)
+            read = []
+            for tier, compact in (("computer", False), ("budget", True)):
+                with env(LUMA_DEVICE_TIER=tier), mock.patch.object(inference, "warm", side_effect=lambda steady: read.append(steady) or {"warmed": True}):
+                    self.assertEqual(agent._warm_brain(), {"warmed": True})
+                    from luma.llm import prompts
+                    from luma.agent import mind
+                    memories = [{"mind": True, "self": True, "text": mind.self_line(store.setting("self_model"))}]
+                    steady, _ = prompts.build_plan_parts(memories, {}, agent.mode, prompts.normalize_profile(agent.profile), "", compact=compact)
+                    self.assertEqual(read[-1], steady, tier)
+            self.assertNotEqual(read[0], read[1], "a computer's instructions aren't a small device's cut-down ones")
+            store.close()
+
+    def test_the_app_warms_a_real_brain_when_it_starts(self):
+        source = (Path(__file__).resolve().parents[1] / "src" / "luma" / "control" / "server.py").read_text(encoding="utf-8")
+        self.assertIn("agent._warm_brain()", source)
+        self.assertIn("name='luma-brain-warm'", source)
+
+
 if __name__ == "__main__":
     unittest.main()
