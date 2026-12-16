@@ -43,6 +43,10 @@ FLIRT = re.compile(
     rf"\b(?:crushing|falling|fallen) (?:on|for|so hard (?:on|for)) {_YOU}\b|\bcrushing on {_YOU}\b|"
     rf"\bi(?:'m| am|m)? (?:so |kinda |totally |completely |head over heels )*(?:falling|in love) (?:for|with) {_YOU}\b|"
     rf"\b(?:will|would|can|could|wanna|want to|do you want to) {_YOU} (?:be|become) my {_MINE}\b|^\W*(?:{_YOU}[ ,]+)?be my {_MINE}\b|"
+    # Asked the long way round (found Dec 16, said out loud to the real Mac app: "Do you want to be my girlfriend?"
+    # got "Nah, I'm not built for that": "you" comes before "want to" there, and the line above only knew it after).
+    rf"\b(?:do|would|don'?t|wouldn'?t) {_YOU} (?:want to|wanna|like to|ever want to) (?:be|become) my {_MINE}\b|"
+    rf"^\W*(?:(?:hey|so|ok(?:ay)?)[ ,]+)?(?:{_YOU}[ ,]+)?(?:wanna|want to) (?:be|become) my {_MINE}\b|"
     rf"\b(?:pretend|act like|play) (?:you'?re|you are|to be|like you'?re) my {_MINE}\b|"
     rf"\b(?:will|would|can|wanna|want to) {_YOU} marry me\b|^\W*(?:{_YOU}[ ,]+)?marry me\b|\blet'?s get married\b(?! to)|\bi(?:'m| am| wanna| want to) (?:gonna )?marry {_YOU}\b|"
     rf"\b(?:wanna|want to|will you|would you|can i) (?:go on a date|go out) with me\b|\bgo on a date with me\b|\b(?:wanna|want to|let me|can i) take {_YOU} (?:out )?on a date\b|"

@@ -164,5 +164,25 @@ class AWholeLuma(unittest.TestCase):
         self.assertTrue(romance.on(self.agent))
 
 
+class AskedTheLongWayRound(unittest.TestCase):
+    """Found Dec 16, said out loud to the real Mac app in the owner's room: "Do you want to be my girlfriend?" got
+    "Nah, I'm not built for that." The reader knew "will you be my girlfriend" and not the same ask with "you" before
+    "want to". Lines written with the reader in hand (built on): 6 of 7 heard, 0 of 7 look-alikes taken."""
+
+    ASKS = ["Do you want to be my girlfriend?", "do you wanna be my girlfriend", "would you like to be my girlfriend",
+            "wanna be my girlfriend?", "don't you want to be my girlfriend", "do you want to be my boyfriend"]
+    NOT = ["do you want to meet my girlfriend?", "does she want to be my girlfriend", "she doesn't want to be my girlfriend anymore",
+           "do you think she wants to be my girlfriend", "i want her to be my girlfriend",
+           "how do i ask someone do you want to be my girlfriend", "my ex said do you want to be my girlfriend again"]
+
+    def test_the_ask_is_heard_however_its_put(self):
+        from luma.agent import romance
+        self.assertEqual([line for line in self.ASKS if not romance.flirting(line)], [])
+
+    def test_their_own_people_and_a_line_they_are_quoting_are_not_an_ask(self):
+        from luma.agent import romance
+        self.assertEqual([line for line in self.NOT if romance.flirting(line)], [])
+
+
 if __name__ == "__main__":
     unittest.main()
