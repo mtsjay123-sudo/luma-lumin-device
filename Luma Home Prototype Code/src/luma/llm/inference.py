@@ -88,8 +88,102 @@ def _model_access(cancel_event=None):
         _inference_lock.release()
 
 
-def _complete(model, cancel_event=None, on_delta=None, **kwargs):
+_place = {"holds": None, "kept": None, "buf": None}  # the conversation the engine holds, and one set aside for a side question
+
+
+def keeps_place():
+    """The engine holds one conversation in memory. A quick side question (a YES/NO, a rewrite) has its own words after
+    Luma's steady instructions, so the engine dropped everything after them and the next reply read the whole
+    conversation again: on a Mac Studio's graphics chip 0.5 s for 900 tokens, on four processor cores (a stand-in for a
+    lamp) 4.6 to 6.8 s. Since Dec 15 what the engine holds is set aside before a side question and put back before the
+    reply (llama.cpp's own state calls: 0.02 to 0.07 s there, and the same numbers as never losing it). No word any
+    brain reads changes. LUMA_KEEP_PLACE=0 is the old way; LUMA_KEEP_PLACE_MB is the most memory it may hold (1024)."""
+    return os.environ.get("LUMA_KEEP_PLACE", "").strip() != "0"
+
+
+def _place_cap():
+    try:
+        return int(float(os.environ.get("LUMA_KEEP_PLACE_MB", "").strip() or 1024) * 1_000_000)
+    except ValueError:
+        return 1024 * 1_000_000
+
+
+def _state_calls():
+    """llama.cpp's calls that copy one conversation's memory out and back, or None where this build has none."""
+    try:
+        import llama_cpp
+        return llama_cpp.llama_state_seq_get_size, llama_cpp.llama_state_seq_get_data, llama_cpp.llama_state_seq_set_data
+    except Exception:
+        return None
+
+
+def _is(ref, model):
+    return ref is not None and ref() is model
+
+
+def _set_aside(model):
+    """Before a request that isn't the conversation: keep what the engine holds of the conversation, once."""
+    holds, _place["holds"] = _place["holds"], None
+    if not _is(holds, model) or not keeps_place():
+        return
+    try:
+        import ctypes
+        calls, ctx, held = _state_calls(), model._ctx.ctx, int(model.n_tokens)
+        if calls is None or held <= 0:
+            return
+        size = int(calls[0](ctx, 0))
+        if size <= 0 or size > _place_cap():
+            return
+        buf = _place["buf"]
+        if buf is None or len(buf) < size:
+            _place["kept"] = _place["buf"] = buf = None  # let the old one go before making the new
+            buf = _place["buf"] = (ctypes.c_uint8 * size)()
+        wrote = int(calls[1](ctx, buf, size, 0))
+        if wrote <= 0:
+            _place["kept"] = None
+            return
+        _place["kept"] = {"model": holds, "held": held, "ids": model.input_ids[:held].copy(), "size": wrote}
+    except Exception:
+        _place["kept"] = None  # never worth a reply: the old way reads it again
+
+
+def _put_back(model):
+    """Before the conversation's own reply: the engine holds the conversation again, as if no side question was asked."""
+    kept, _place["kept"] = _place["kept"], None
+    if not kept or not _is(kept["model"], model):
+        return
+    try:
+        read = int(_state_calls()[2](model._ctx.ctx, _place["buf"], kept["size"], 0))
+        if read <= 0:
+            raise ValueError("nothing was put back")
+        model.input_ids[:kept["held"]] = kept["ids"]
+        model.n_tokens = kept["held"]
+    except Exception:
+        try:
+            model.n_tokens = 0  # what the engine holds now isn't known: the reply reads from the first word
+        except Exception:
+            pass
+
+
+def _complete(model, cancel_event=None, on_delta=None, talk=False, **kwargs):
+    """`talk`: this is the conversation's own reply (the engine holds the conversation afterwards). Anything else is a
+    side request, and the conversation is set aside for it."""
+    import weakref
     _check_cancel(cancel_event)
+    if talk:
+        _put_back(model)
+    else:
+        _set_aside(model)
+    try:
+        return _complete_now(model, cancel_event, on_delta, **kwargs)
+    finally:
+        try:
+            _place["holds"] = weakref.ref(model) if talk else None
+        except TypeError:
+            _place["holds"] = None
+
+
+def _complete_now(model, cancel_event=None, on_delta=None, **kwargs):
     if cancel_event is None and on_delta is None:
         return model.create_chat_completion(**kwargs)["choices"][0]["message"]["content"]
     # Closing the generator stops token generation. Native model loading/prompt
@@ -200,6 +294,7 @@ def _warm_here(steady, cancel_event=None):
     _steady["text"] = steady
     with _model_access(cancel_event):
         model = _load_model()
+        _place["holds"] = None  # after this the engine holds the instructions and a "hi", not a conversation
         try:
             model.create_chat_completion(messages=[{"role": "system", "content": steady}, {"role": "user", "content": "hi"}],
                                          max_tokens=1, temperature=0)
@@ -256,12 +351,12 @@ def _plan_here(messages, memories, tools, mode, profile=None, cancel_event=None,
                         max_tokens=max_tokens, temperature=0.45, top_p=0.9, repeat_penalty=1.08)
         layout = turn_layout(steady, this_turn, recent)
         try:
-            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, messages=layout, **settings)
+            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=True, messages=layout, **settings)
         except Exception as error:
             if not _template_refused(error):
                 raise
             # A brain whose chat template takes one system message only: everything in it, the old way.
-            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None,
+            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=True,
                             messages=[{"role": "system", "content": prompt}] + recent, **settings)
     last["raw"] = raw
     _harvest_note(steady, this_turn, recent, raw)
