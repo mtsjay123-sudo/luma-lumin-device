@@ -444,6 +444,10 @@ class Computer:
             # allowed to send keystrokes. (1002)"), and Luma said "I couldn't reach that app", which helps nobody.
             if "-1719" in said or "-25211" in said or "(1002)" in said or "assistive" in said or "not allowed to send keystrokes" in said:
                 raise ValueError("macOS needs to let Luma use this computer: System Settings, Privacy & Security, Accessibility, then turn on Luma.")
+            # The other switch (found Dec 16, the first real build): Luma clicks and types through System Events, and
+            # macOS keeps its own yes for that.
+            if "-1743" in said or "not authorized to send apple events" in said:
+                raise ValueError("macOS hasn't let Luma click and type yet: System Settings, Privacy & Security, Automation, Luma, then turn on System Events.")
             raise ValueError("I couldn't reach that app.")
         try:
             got = json.loads(done.stdout.strip() or "{}")
@@ -498,6 +502,10 @@ class Computer:
             # allowed to send keystrokes. (1002)"), and Luma said "I couldn't reach that app", which helps nobody.
             if "-1719" in said or "-25211" in said or "(1002)" in said or "assistive" in said or "not allowed to send keystrokes" in said:
                 raise ValueError("macOS needs to let Luma use this computer: System Settings, Privacy & Security, Accessibility, then turn on Luma.")
+            # The other switch (found Dec 16, the first real build): Luma clicks and types through System Events, and
+            # macOS keeps its own yes for that.
+            if "-1743" in said or "not authorized to send apple events" in said:
+                raise ValueError("macOS hasn't let Luma click and type yet: System Settings, Privacy & Security, Automation, Luma, then turn on System Events.")
             raise ValueError("I couldn't reach that app.")
         try:
             got = json.loads(done.stdout.strip() or "{}")

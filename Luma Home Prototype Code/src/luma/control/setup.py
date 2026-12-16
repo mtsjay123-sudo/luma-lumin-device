@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 NOTE_NAME = "A note from Luma"
@@ -24,6 +25,14 @@ TRUSTED = 'ObjC.import("ApplicationServices"); $.AXIsProcessTrusted()'
 ASK = ('ObjC.import("ApplicationServices"); ObjC.import("Foundation"); '
        '$.AXIsProcessTrustedWithOptions($.NSDictionary.dictionaryWithObjectForKey($.kCFBooleanTrue, "AXTrustedCheckOptionPrompt"))')
 NOT_A_MAC = "Clicking and typing in apps works on a Mac for now."
+# The second thing macOS wants before a click or a key goes anywhere (found Dec 16 on the first real build of the app):
+# Luma clicks and types through macOS's own System Events, and macOS asks about that separately ("Luma wants access to
+# control System Events"), the first time it's tried. Left alone, that question would come up in the middle of the first
+# "click send". The only way to know the answer is to try something harmless, so setup does, once Accessibility is on.
+EVENTS = 'Application("System Events").processes.length'
+EVENTS_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+EVENTS_WAIT = 120   # seconds their answer is waited for; macOS's question stays up meanwhile
+_asking, _keeping = threading.Lock(), threading.Lock()
 
 
 def _mac():
@@ -51,6 +60,39 @@ def ask_macos(run=None):
         except (OSError, subprocess.SubprocessError):
             pass
     return ok
+
+
+def events_allowed(run=None, wait=EVENTS_WAIT):
+    """May Luma send clicks and keys through System Events? True, False (macOS said no), or None (no answer yet).
+    The first time, macOS shows its own question and this waits for their answer; afterwards it answers at once."""
+    if not _mac():
+        return False
+    try:
+        done = (run or subprocess.run)(["osascript", "-l", "JavaScript", "-e", EVENTS], capture_output=True, text=True, timeout=wait)
+    except subprocess.TimeoutExpired:
+        return None
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if done.returncode == 0:
+        return True
+    return False if "-1743" in (done.stderr or "") or "not authorized" in (done.stderr or "").lower() else None
+
+
+def _ask_events(agent, run=None):
+    """Find out, without holding the page up: macOS's question can sit there for as long as they take to answer it."""
+    def work():
+        try:
+            got = events_allowed(run)
+            if got is not None:
+                _keep(agent, events=got)
+        finally:
+            _asking.release()
+    if not _asking.acquire(blocking=False):
+        return   # already asking: one question on their screen at a time
+    if run is not None:
+        work()   # a stand-in answers at once (the tests)
+    else:
+        threading.Thread(target=work, name="luma-setup-events", daemon=True).start()
 
 
 def _write(path, text):
@@ -86,7 +128,8 @@ def _state(agent):
 
 
 def _keep(agent, **changes):
-    agent.store.set_setting("setup", {**_state(agent), **changes})
+    with _keeping:
+        agent.store.set_setting("setup", {**_state(agent), **changes})
 
 
 def view(agent, check=False, run=None):
@@ -100,6 +143,10 @@ def view(agent, check=False, run=None):
     ok = allowed(run) if (can and check) else bool(st.get("allowed")) and can
     if can and check and ok != bool(st.get("allowed")):
         _keep(agent, allowed=ok)
+    if can and check and on and ok and st.get("events") is not True:
+        _ask_events(agent, run)   # the second question, asked here so it never comes up mid-command; never before their tap
+        st = _state(agent)
+    events = st.get("events") if (can and ok) else None   # True, False (macOS said no) or None (not answered yet)
     try:
         things = sum(1 for d in agent.house.view()["devices"] if d.get("use", True))
     except Exception:
@@ -113,7 +160,7 @@ def view(agent, check=False, run=None):
     except Exception:
         phone, keys, signins = False, False, 0
     rows = [{"id": "tried", "done": bool(st.get("note"))},
-            {"id": "instant", "done": on and ok},
+            {"id": "instant", "done": on and ok and events is True},
             {"id": "home", "done": things > 0},
             {"id": "phone", "done": phone},
             {"id": "passwords", "done": keys or signins > 0},
@@ -121,7 +168,7 @@ def view(agent, check=False, run=None):
     if not can:
         rows = [r for r in rows if r["id"] != "instant"]
     return {"name": name, "tried": bool(st.get("note")), "note": st.get("note") or None,
-            "instant": {"can": can, "on": on, "allowed": ok, "done": on and ok},
+            "instant": {"can": can, "on": on, "allowed": ok, "events": events, "done": on and ok and events is True},
             "computer": {"apps": bool(comp["apps"]), "folders": len(comp["folders"]), "paused": bool(comp["paused"])},
             "home": things, "phone": phone, "passwords": {"keys": keys, "signins": signins}, "apps": apps,
             "list": rows, "done": sum(1 for r in rows if r["done"]), "of": len(rows), "finished": bool(st.get("finished")),
@@ -159,6 +206,16 @@ def act(agent, data, run=None):
         if not _mac():
             raise ValueError(NOT_A_MAC)
         _keep(agent, allowed=ask_macos(run))
+        return view(agent, check=True, run=run)
+    elif action == "events":
+        # macOS said no to System Events, or the question was missed: open the page where that switch is, and try again.
+        if not _mac():
+            raise ValueError(NOT_A_MAC)
+        if _state(agent).get("events") is False:
+            try:
+                (run or subprocess.run)(["open", EVENTS_PANE], capture_output=True, text=True, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                pass
         return view(agent, check=True, run=run)
     elif action == "open_apps":
         computer.allow("apps", True)

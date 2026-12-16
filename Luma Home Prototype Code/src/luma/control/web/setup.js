@@ -183,10 +183,23 @@
         const again = button("Open that page again", "lsu-link", async () => { try { if (deps.desk && deps.desk.macAccess) await deps.desk.macAccess(true); else await deps.api("/api/setup", { action: "ask" }); } catch (e) { deps.toast(e.message); } });
         instant.more.append(again);
       };
+      // macOS keeps a second yes, for the clicks and keys themselves ("Luma wants access to control System Events").
+      // Luma asks for it here, right after the first, so it never comes up in the middle of "click send".
+      let asked2 = "";
+      const second = (no) => {
+        const now = no ? "no" : "asking";
+        if (asked2 === now) return;
+        asked2 = now;
+        instant.busy(no ? "One switch left" : "One more yes");
+        instant.note(no ? "macOS said no to the last part. In the page I opened, find Luma and switch on System Events. I'll notice by myself."
+          : "Nearly there. macOS is asking if Luma may control System Events. Choose Allow.");
+        if (no) instant.more.append(button("Open that page", "lsu-link", async () => { try { view = (await deps.api("/api/setup", { action: "events" })).setup; } catch (e) { deps.toast(e.message); } }));
+      };
       const paint = () => {
         const i = view.instant;
         if (!i.can) { instant.cant("On a Mac for now"); }
         else if (i.done) { if (!instant.wrap.classList.contains("is-done")) { instant.done(); instant.note(""); warm(); } }
+        else if (i.on && i.allowed) { second(i.events === false); }
         else if (i.on) { if (!instant.more.childElementCount) waiting(); }
         else {
           instant.ask("Allow", async () => {
