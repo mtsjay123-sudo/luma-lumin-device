@@ -127,7 +127,11 @@ How each line is marked:
   slowest turn went from 6.9 s to 3.7 s; a real lamp not timed]
 - Their computer at the speed of saying it (Dec 15): "click send", "type hello", "new tab", "scroll down" done in one
   pass with no brain and no question, where the owner switched it on; anything that pays or can't be taken back is
-  held. [built, not tried for real]
+  held. [built; tried for real on a Mac Studio on Dec 16 through the built app: typing and keys in TextEdit, 0.2 to
+  0.8 s; a button, a browser and saying it out loud not tried]
+- The Mac app, built and run (Dec 16): Luma Desktop as `Luma.app`, known to macOS as Luma (`Luma.Home`); its first
+  run fetches its own Python, voices and brain; it hears a spoken sentence, answers and makes speech. [built; run on
+  one Mac Studio; signed for that Mac only, so another Mac won't open it until there's an Apple developer signature]
 - The lamp's light moves with its voice (Dec 15): a breath while listening, with its voice while speaking, still for a
   safety reply. [built, not tried for real]
 - Everything on the Wi-Fi in one press (Dec 15): Find also connects, with nothing to sign in to, a TV or a speaker that

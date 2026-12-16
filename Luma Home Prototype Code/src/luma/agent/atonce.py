@@ -84,6 +84,11 @@ SAID = {"enter": "Pressed Enter.", "escape": "Pressed Escape.", "tab": "Pressed 
         "find": "Find is open.", "new tab": "New tab.", "close tab": "Closed that tab.", "reopen tab": "It's back.", "new window": "New window.",
         "close window": "Closed that window.", "next tab": "Next tab.", "previous tab": "Previous tab.", "back": "Back a page.", "forward": "Forward a page.",
         "reload": "Reloaded.", "zoom in": "Zoomed in.", "zoom out": "Zoomed out.", "full screen": "Full screen.", "top": "At the top.", "bottom": "At the bottom."}
+# One word, as the very next thing after Luma did something on their computer (found Dec 16, the first run through the
+# real Mac app: "select all", then "copy", and a brain answered "Copied." with nothing copied). Out of nowhere a bare
+# "copy" or "save" is still talk; "undo" stays Luma's own.
+BARE = re.compile(LEAD + r"(?P<key>copy|cut|save|redo|find)" + TAIL, re.I)
+FOLLOWS = 120     # seconds after the last thing done at their word that one word alone still means the computer
 OFF_FOR = 60      # seconds Luma remembers that a computer has this switched off, so talk isn't sent there again and again
 PAYS = re.compile(r"\b(?:pay|buy|purchase|donate|check ?out|subscribe|renew|upgrade|order|bid|tip|transfer|wire|withdraw|deposit|zelle|venmo|send (?:money|payment))\b", re.I)
 
@@ -140,6 +145,10 @@ def _names(names):
 def heard(agent, text, lowered=None, cancel_event=None):
     """A reply, or None when it isn't one of these, or when that computer hasn't switched this on (then it's as it was)."""
     job = reads(text)
+    if not job:
+        m = BARE.match(" ".join(str(text or "").split()))
+        if m and 0 <= agent.clock() - getattr(agent, "_atonce_did", -1e12) <= FOLLOWS:
+            job = {"act": "key", "key": m["key"].lower(), "app": "", "sure": True}
     if not job or agent.mode == "kids" or not agent.computer_ready() or not _safe(text):
         return None
     if not str(getattr(agent, "_yes_said", "") or "").strip():
@@ -179,6 +188,8 @@ def heard(agent, text, lowered=None, cancel_event=None):
                     "section": "computer", "handy": True}
         except ValueError as refused:
             return {"text": str(refused), "section": "computer", "handy": True}
+    if got.get("pressed") or got.get("typed") or got.get("did"):
+        agent._atonce_did = agent.clock()
     agent._audit("did at their word", "computer.do", shown, "act", note=f"“{' '.join(str(text).split())[:120]}”" if job["act"] != "type" else "they said what to type")
     if got.get("pressed"):
         return {"text": f"Pressed “{str(got['pressed'])[:80]}”.", "section": "computer", "handy": True, "did": "press"}

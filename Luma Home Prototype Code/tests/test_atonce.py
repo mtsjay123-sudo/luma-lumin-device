@@ -126,6 +126,23 @@ class SaidAndDone(Base):
         _, done = self.said("type luma lamp in the search box")
         self.assertEqual([d for d in done if "keys" in d], [{"keys": "luma lamp", "app": "Mail", "into": "Search"}])
 
+    def test_one_word_right_after_is_still_the_computer_and_out_of_nowhere_is_talk(self):
+        """Found Dec 16, the first run through the real Mac app: "select all", then "copy", and with a brain running the
+        reply was "Copied." while nothing was copied (the clipboard was read afterwards)."""
+        self.assertEqual(self.said("copy")[1], [], "out of nowhere, one word is talk")
+        self.said("select all")
+        text, done = self.said("copy")
+        self.assertEqual(text, "Copied.")
+        self.assertTrue(self.did(done, {"code": 8, "using": ["command down"]}), done)
+        text, done = self.said("save")
+        self.assertEqual(text, "Saved.")
+        self.assertTrue(self.did(done, {"code": 1, "using": ["command down"]}), done)
+        self.assertEqual(self.said("undo")[1], [], "undo alone stays Luma's own")
+        self.assertEqual(self.said("copy that, see you there")[1], [], "and a sentence is still talk")
+        now = self.agent.clock()
+        self.agent.clock = lambda: now + atonce.FOLLOWS + 1
+        self.assertEqual(self.said("copy")[1], [], "two minutes on, one word is talk again")
+
     def test_several_in_one_breath_are_done_in_order(self):
         text, done = self.said("click new message and then type running late and then press enter")
         self.assertEqual([next(iter(d)) for d in done if "front" not in d], ["press", "keys", "code"], text)
