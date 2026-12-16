@@ -327,6 +327,7 @@ class TheScreenTests(unittest.TestCase):
         self.store = Store(root / "s.db", root / "k")
         self.store.set_setting("signed_up", True)
         self.store.set_setting("luma_account_pending", {"email": "someone@example.com", "name": "Sam"})   # past sign-up, with a made-up account
+        self.store.set_setting("setup", {"finished": True, "hidden": True})   # and past the first-run setup screen (Dec 16), which has its own walk (tests/test_setup_screen.py)
         self.agent = Agent(store=self.store, use_model=False)
         now = self.agent.clock()
         for text in ("Your sister's name is Dana", "Mom's birthday is June 3", "Your keys are on the hook by the door"):
