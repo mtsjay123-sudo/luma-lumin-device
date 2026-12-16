@@ -142,6 +142,7 @@ Five parts:
   has been timed at all. The nearest thing (Dec 16): the 4B on four processor cores of the Mac with the $250
   settings, about 215 tokens read a second. There the first words come 2.5 s after the turn ends in the middle (3.7 s
   at the slowest), 2.0 s with thinking ahead. Not a Jetson and not the lamp's 1.7B: a guess at the order of it.
+  With the lamp's own 1.7B on the same four cores: 0.76 s (1.62 at the slowest), and 0.18 s with thinking ahead.
 - **On a lamp a long talk is read again every turn.** Its window is 4,096 tokens and Luma's steady instructions take
   2,844, so after about five exchanges the conversation slides by tokens every turn and 420 to 450 tokens are read
   again (2 s on the stand-in). A window that steps would show the brain less of the talk on some turns; a bigger
