@@ -135,10 +135,11 @@ Five parts:
 
 ### Brains
 
-- **How fast Luma answers out loud isn't known.** The brain's part was measured on a Mac Studio on Dec 15 (first word
-  about a second in, part 2). The rest of a spoken turn wasn't: Luma waits 0.9 s of silence to know they've finished,
-  then speech-to-text, then the voice's first sound. Thinking ahead at a pause and speaking the first clause early are
-  built and off, because nobody has heard them. On a lamp nothing has been timed at all.
+- **How fast Luma answers out loud isn't known.** The brain's part was measured on a Mac Studio on Dec 15 (part 2):
+  with thinking ahead, its first words are ready about 0.2 s after the turn ends. The rest of a spoken turn wasn't:
+  speech-to-text, the voice's first sound, and how often someone carries on after a 0.3 s pause (a start thrown away).
+  Thinking ahead and the first clause said early are on now, and nobody has heard either in a room. On a lamp nothing
+  has been timed at all.
 - **On a Mac the test suite isn't clean** (Dec 15, the owner's Mac Studio): 3,258 passed and 81 failed. The reasons
   read: packages that Mac doesn't have (`anthropic`, `mlx-audio`, `sounddevice`, a browser), tests that take the machine
   for "not a Mac" (on a Mac, Luma offers iMessage and waits for a yes), and a sandbox that can't run inside another.
@@ -410,6 +411,10 @@ Each of these went out, or would have, before it was found. Each now has a test.
   keeps the instructions: 1.0 s in the middle, 0.5 to 1.4 s. The first reply also waited four seconds for the brain to
   load; the app loads it at start-up now. Human Test v2 on that Mac, once each: 213 of 255 as it was, 228 quick; safety
   13 of 13 both (`config.quick`, `tests/test_quick_replies.py`).
+- "Think ahead at a pause" was a switch that did nothing: only the cloud brain could start early, and the cloud brain
+  is parked. A brain at home starts on the words so far now, and the plain 0.9 s silence timer gives it a head start
+  at 0.3 s. The same Mac, twelve things said: first words ready 0.99 s after the turn ended before, 0.2 s with a 0.6 s
+  head start; twelve of twelve starts used. No speech-to-text in that number (`tests/test_think_ahead_at_home.py`).
 
 ### It showed the machine
 

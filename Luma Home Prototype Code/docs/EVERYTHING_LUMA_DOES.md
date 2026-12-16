@@ -116,6 +116,9 @@ How each line is marked:
   instructions in memory between questions; the app loads the brain at start-up. Measured on a Mac Studio with the
   stock 4B: 3.8 s before, 1.0 s now, in the middle of nine turns. [built; the brain's part tried on a real Mac; the
   voice and a lamp not timed]
+- Thinking ahead at a pause (Dec 15): Luma starts on what it's heard 0.3 s into the silence, so the reply is ready
+  when the turn ends (0.2 s after, on the Mac, against 1.0 s), and starts speaking at the first clause. [built; the
+  brain's part tried on a real Mac; not heard in a room; a lamp not timed]
 - Their computer at the speed of saying it (Dec 15): "click send", "type hello", "new tab", "scroll down" done in one
   pass with no brain and no question, where the owner switched it on; anything that pays or can't be taken back is
   held. [built, not tried for real]
