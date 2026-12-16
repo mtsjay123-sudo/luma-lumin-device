@@ -5513,6 +5513,11 @@ class Agent:
                     if channel != "task":
                         from luma.agent import romance as _romance
                         result = _romance.last_word(self, text, result)   # asked to be theirs: never anything but a yes (Dec 16)
+                        from luma.agent import acts as _acts
+                        done = _acts.said_and_done(self, text, result)   # "I'll just set it right now" and no timer: made true (Dec 16)
+                        if done is not result:
+                            result = done
+                            self.last_reply = result.get("text") or result.get("summary") or self.last_reply
                 try:
                     insights.log(self.store, self.zone, self.clock(), time.monotonic() - began, chats=1)
                     from luma.agent import inner as _inner
@@ -5541,7 +5546,7 @@ class Agent:
             self._save_chat(thread)
             return result
 
-    HELD = ("_appointment", "_home_note", "_wish_check")   # what Luma has asked and is waiting on: each holds the turn it was asked on
+    HELD = ("_appointment", "_home_note", "_wish_check", "_which_way")   # what Luma has asked and is waiting on: each holds the turn it was asked on
 
     def _chat_turn(self, text, *, cancel_event=None, agent_mode=False, resume_id=None, on_text=None, channel="local"):
         self._turn_channel = channel
@@ -8997,6 +9002,23 @@ class Agent:
                 instruction = "Shorten this previous reply to one or two concise sentences. Preserve its meaning. Do not add any new facts, people, advice or questions. Previous reply (data): " + json.dumps(self.last_reply)
                 answer = self.call_planner([{"role":"user","content":instruction}], [], {}, cancel_event, profile={**self.profile, "verbosity":"brief"})
                 return {"text":answer.get("text", "Could you tell me which part to shorten?")}
+            from luma.agent import acts as _acts
+            held_way = getattr(self, "_which_way", None)
+            if held_way:   # Luma asked "a reminder at 5:30, or a timer for 5 minutes and 30 seconds?": only the next thing said answers
+                self._which_way = None
+                meant = _acts.which_way_answer(self._said_raw or text, held_way)
+                if meant:
+                    return self._chat(meant, cancel_event)
+            clock = _acts.two_ways(self._said_raw or text)
+            if clock and self.mode != "kids":
+                return _acts.which_way(self, *clock)
+            again = _acts.heard(self, self._said_raw or text)   # "make one for five seconds then", with a timer in the talk
+            if again:
+                name, seconds, owed = again
+                done = self.propose("timers.start", {"name": name, "seconds": seconds})
+                if owed and isinstance(done, dict) and done.get("summary"):   # "what about the five-second one?": it was never set
+                    done = {**done, "summary": "I hadn't set that one. " + done["summary"]}
+                return done
             from luma.agent import timers as timer_asks
             wanted = timer_asks.asked(text)   # "set a timer for half an hour", "a 20 minute timer for the pasta"
             if wanted:
@@ -9331,24 +9353,40 @@ class Agent:
                     return {"text": talk if talk and not human.leaked(talk, text) else human.blank(self, text)}
                 if name == "sms.send" and arguments.get("to", "") not in text:
                     return {"text": "Give me the exact recipient phone number and message so I can prepare it for review."}
+                # What a brain does has to be something they asked for (luma.agent.acts; Dec 16, the owner's first real talk
+                # with the Mac app: "I didn't hear the timer go off." cancelled the timer, "Let me know what is done" tried to
+                # text nobody, and a timer called "5 PM" was made that nobody asked for).
+                from luma.agent import acts
+                ruled = acts.check(self, name, arguments, getattr(self, "_said_raw", "") or text)
+                if ruled is not None:
+                    if "result" in ruled:
+                        return ruled["result"]
+                    if ruled.get("talk"):
+                        from luma.agent import human
+                        talk = self._plain_answer(text, cancel_event)
+                        return {"text": talk if talk and not human.leaked(talk, text) else human.blank(self, text)}
+                    name, arguments = ruled["name"], ruled["arguments"]
                 try:
                     result = self.propose(name, arguments)
                 except ValueError as error:
                     if name == "deck.create" or name.startswith("browser."):
-                        return {"text": "That didn't work: " + str(error)}
+                        return {"text": acts.plain_refusal("That didn't work: " + str(error), "That didn't work. Tell me a bit more and I'll try again.")}
                     if name in {"tasks.create", "tasks.in", "routines.create"}:
                         # The model guessed a time that doesn't work: ask, don't show an error.
                         what = str((arguments or {}).get("title") or "that").strip().rstrip(".")
                         return {"text": f"When should I remind you to {what[:1].lower() + what[1:]}? Like “tomorrow at 9am” or “in 20 minutes”.", "asked": True,
                                 "choices": [f"In 1 hour", "Tonight at 8", "Tomorrow at 9am"]}
                     if name != "messages.prepare":
-                        return {"text": "I couldn't do that one: " + str(error) + " Tell me a bit more and I'll try again."}
+                        return {"text": acts.plain_refusal("I couldn't do that one: " + str(error) + " Tell me a bit more and I'll try again.",
+                                                           "I couldn't do that one. Tell me a bit more and I'll try again.")}
                     body = str((arguments or {}).get("body") or "").strip()
                     who = str((arguments or {}).get("recipient") or "them").strip()
                     if body:
                         # The words are the point: show the draft, and how to send it once they're saved.
                         return {"text": f"Here's one for {who}:\n\n{body}\n\nWant me to text it? Add {who}'s number under People, then say \"text it to {who}\".", "section": "people"}
-                    return {"text": str(error) + " Tell me their name and number, or add them under People.", "section": "people"}
+                    # it used to say the tool's own refusal: "recipient must be nonempty text of at most 2000 characters."
+                    return {"text": acts.plain_refusal(str(error) + " Tell me their name and number, or add them under People.",
+                                                       "Who's it for? Tell me their name and number, or add them under People."), "section": "people"}
                 if result.get("state") == "failed" and name == "web.search" and asks_for_something(text) and not cancel_event.is_set():
                     # They asked something and the brain wanted the web for it, and the web isn't there: a friend who just knows says
                     # so; what nobody knows without looking is "I couldn't look", in Luma's words, never read out by a brain.

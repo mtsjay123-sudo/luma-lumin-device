@@ -30,7 +30,7 @@ LEAK = re.compile(
     r"traceback \(most recent call|\b(?:key|value|runtime|type|attribute|index|timeout|name|os|import|assertion|zerodivision)error\b|"
     r"\bexception:|\berrno\b|\bNoneType\b|object at 0x[0-9a-f]+|^\s*(?:none|null|undefined|nan|true|false|\[\]|\{\})\s*$|^\s*[\[{]\s*\"|"
     r"<\|?/?(?:im_start|im_end|endoftext|eot_id|start_header_id|end_header_id|think|s)\|?>|\[/?INST\]|\[object Object\]|"
-    r"invalid proposal|no usable reply|context (?:length|window) (?:exceeded|is full)|out of memory|\bcuda\b|\.gguf\b|"
+    r"invalid proposal|no usable reply|must be nonempty|of at most \d+ characters|declared fields|context (?:length|window) (?:exceeded|is full)|out of memory|\bcuda\b|\.gguf\b|"
     r"\bplanner\b|\x00|�|^\W*#{2,}\W*$|^\W*$", re.I)
 ROBOT = re.compile(
     r"\bas an? (?:ai|artificial intelligence|language model|large language model|virtual assistant|ai assistant|chatbot|digital assistant)\b|"
