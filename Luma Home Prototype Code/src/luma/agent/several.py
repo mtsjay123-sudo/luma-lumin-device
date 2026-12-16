@@ -59,11 +59,18 @@ def _kind(part):
     low = part.lower().rstrip(".! ")
     if not low:
         return None
-    if ASK.search(low) or LIGHTS.match(low):
+    if ASK.search(low) or LIGHTS.match(low) or _theirs(low):
         return "ask"
     if FACT.match(low):
         return "fact"
     return None
+
+
+def _theirs(text):
+    """Asking Luma to be theirs is an ask of its own (Dec 16): "will you be my girlfriend and set a timer for five minutes"
+    is two things, and each gets its answer."""
+    from luma.agent import romance
+    return bool(romance.asks_to_be_theirs(text))
 
 
 def _soft(piece):
@@ -72,10 +79,13 @@ def _soft(piece):
     pos = 0
     for m in SOFT.finditer(piece):
         right = piece[m.end():].strip()
-        if not right or not (ASK.search(right.lower().split(",")[0].split(" and ")[0] + ("?" if right.endswith("?") else "")) or LIGHTS.match(right.lower().split(",")[0].strip(" .!"))):
+        if not right or not (ASK.search(right.lower().split(",")[0].split(" and ")[0] + ("?" if right.endswith("?") else "")) or LIGHTS.match(right.lower().split(",")[0].strip(" .!"))
+                             or _theirs(right.lower())):
             continue
         rlow = right.lower()
-        if PRONOUN.match(rlow) or re.match(r"^(?:what|how|when|where|who|is|are|do|does|did|can|could|will)\b", rlow) and not re.match(QUICK_Q, rlow):
+        if _theirs(rlow):
+            pass   # "... and will you be my girlfriend": an ask of its own, though it starts like a question about the first
+        elif PRONOUN.match(rlow) or re.match(r"^(?:what|how|when|where|who|is|are|do|does|did|can|could|will)\b", rlow) and not re.match(QUICK_Q, rlow):
             continue
         left = piece[pos:m.start()].strip()
         if not left:

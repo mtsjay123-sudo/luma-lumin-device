@@ -260,6 +260,7 @@ def yes_line(agent, role):
 
 def said_yes(agent, role):
     """Kept, so the brain is told from now on and "are you my girlfriend?" gets a yes."""
+    agent._theirs_yes = True   # this turn has its yes: nothing replaces the reply again (a timer set in the same breath keeps its line)
     if role in ("", "still") or not on(agent):
         return
     kept = dict(agent.store.setting(KEY) or {})
@@ -276,7 +277,7 @@ def last_word(agent, said, result):
     if not set(result) <= {"text", "choices", "noticed", "memory_full", "asked"}:
         return result
     role = yes_owed(agent, said)
-    if not role:
+    if not role or getattr(agent, "_theirs_yes", False):
         return result
     from luma.agent import friendcheck
     if friendcheck.SAFETY.search(result["text"]) or accepts(result["text"]):
@@ -340,6 +341,10 @@ def heard(agent, text):
         agent.store.set_setting(KEY, {"on": True, "said": text[:200], "at": agent.clock()})
     if not getattr(agent, "use_model", False) and not getattr(agent, "planner", None):
         role = "" if explicit_ask(text) else asks_to_be_theirs(text)
+        if role:
+            from luma.agent import several
+            if several.split(text):
+                return None   # said with something else to do: each part is done in turn, and the ask gets its yes there
         if role:   # no brain running: Luma's own yes
             line = yes_line(agent, role)
             said_yes(agent, role)

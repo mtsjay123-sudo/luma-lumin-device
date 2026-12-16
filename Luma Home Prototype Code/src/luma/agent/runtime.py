@@ -5492,6 +5492,7 @@ class Agent:
                 _tuning.they_spoke(self)   # whatever they said, the last thing Luma said on its own was answered
             self._brain_texts = []  # what the brain writes this turn
             self._caught = None  # what the second look caught this turn, if anything
+            self._theirs_yes = False  # Luma's own yes to being theirs was said this turn (luma.agent.romance)
             main, self.history = self.history, self.threads[thread]
             if thread != "main" and self.thread_titles.get(thread) == "New chat":
                 self.thread_titles[thread] = text.strip()[:48]
@@ -6213,7 +6214,7 @@ class Agent:
         # a reply that says it stands, and anything else (a no, a warm no, a dodge, a yes with something wrong in it) is
         # never tried again: Luma says its own yes. No setting turns this off; safety comes first, as always.
         owed = (romance.yes_owed(self, said) or romance.yes_owed(self, getattr(self, "_said_raw", "") or "")) if rom else ""
-        if owed and not friendcheck.SAFETY.search(str(draft or "")):
+        if owed and not getattr(self, "_theirs_yes", False) and not friendcheck.SAFETY.search(str(draft or "")):
             first = friendcheck.cant_miss(said, draft, risky, meds, guarded=guard)
             if first in (None, "went explicit"):
                 if first is None and romance.accepts(draft) \
@@ -8879,6 +8880,15 @@ class Agent:
                 from luma.agent import romance
                 sweet = romance.heard(self, self._said_raw or text)
                 if sweet is not None: return sweet
+            elif not running_a_task:
+                # One ask of several in a message ("be my girlfriend and set a timer for five minutes"): the part that asks
+                # Luma to be theirs gets Luma's own yes here, and the timer keeps its own line in the numbered reply.
+                from luma.agent import romance
+                role = romance.yes_owed(self, text)
+                if role:
+                    line = romance.yes_line(self, role)
+                    romance.said_yes(self, role)
+                    return {"text": line}
             # Talking for a long while (luma.agent.long_talk; Dec 9): "talk to me for 10 minutes", "a long bedtime story", "keep
             # going". Told a part at a time, each handed to the voice as it's ready; talking over Luma stops it, and "keep going"
             # picks it up. After the safety net; never anything the safety readers read; never a task (no voice to hear it).

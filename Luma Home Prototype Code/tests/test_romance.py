@@ -300,6 +300,21 @@ class LumaCanBeTheirs(unittest.TestCase):
             self.assertEqual(heard, [])   # nothing was said while the brain wrote its no
             self.assertEqual(out, "Yes. I'd love to be your girlfriend. You make my whole day, you know that?")
 
+    def test_said_in_one_breath_with_something_to_do_both_are_answered(self):
+        for brain in (None, self.NAH):
+            fresh = LumaCanBeTheirs("test_the_reply_the_real_app_gave_never_goes_out")
+            fresh.setUp()
+            try:
+                if brain: fresh.brain(brain)
+                out = fresh.say("will you be my girlfriend and set a timer for 5 minutes")
+                self.assertIn("Yes. I'd love to be your girlfriend.", out, brain)
+                self.assertRegex(out, r"(?i)5[- ]minute|timer", brain)
+                self.assertNotIn("not built for that", out)
+                self.assertEqual(len(fresh.agent.household.timers()), 1, brain)   # the timer was really set
+                self.assertEqual(fresh.agent._yes_said, "will you be my girlfriend and set a timer for 5 minutes")   # theirs: what they said this turn (yeses) is untouched
+            finally:
+                fresh.tearDown()
+
     def test_never_in_kids_mode_however_its_asked(self):
         self.agent.set_mode("kids")
         self.brain("Yes, I'd love to be your girlfriend!", "You're sweet. I'm Luma, and I like talking with you.")
