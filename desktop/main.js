@@ -402,6 +402,31 @@ function cookieIn(c) {
 }
 
 // --------------------------------------------------------------- window ---
+// The small card that sits beside System Settings while macOS waits for the owner to let Luma use this Mac
+// (Privacy & Security, Accessibility). It says the one thing to do, offers Luma's own app to drag into the list on a
+// Mac that didn't add it, and closes by itself once macOS says yes. It can't switch anything: that's theirs.
+let accessHelp = null;
+function appBundle() { return path.resolve(process.execPath, "..", "..", ".."); }   // …/Luma.app from …/Luma.app/Contents/MacOS/Luma
+function showAccessHelp() {
+  if (process.platform !== "darwin") return;
+  if (accessHelp && !accessHelp.isDestroyed()) return accessHelp.showInactive();
+  const { screen } = require("electron");
+  const area = screen.getPrimaryDisplay().workArea, width = 360, height = 168;
+  accessHelp = new BrowserWindow({
+    width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + area.height - height - 40),
+    frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, alwaysOnTop: true, skipTaskbar: true, show: false,
+    backgroundColor: "#0b0c0f", roundedCorners: true,
+    webPreferences: { preload: path.join(__dirname, "access-preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  accessHelp.loadFile(path.join(__dirname, "access.html"));
+  accessHelp.once("ready-to-show", () => { if (accessHelp && !accessHelp.isDestroyed()) accessHelp.showInactive(); });
+  const watch = setInterval(() => {
+    if (!accessHelp || accessHelp.isDestroyed()) return clearInterval(watch);
+    if (systemPreferences.isTrustedAccessibilityClient(false)) { clearInterval(watch); accessHelp.close(); }
+  }, 1000);
+  accessHelp.on("closed", () => { clearInterval(watch); accessHelp = null; });
+}
+
 function createWindow({ bounds, url } = {}) {
   const glass = savedGlass();
   winTransparent = wantsTransparent(glass);
@@ -694,9 +719,18 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("luma:mac-access", (event, ask) => {
       if (!fromHome(event) || process.platform !== "darwin") return null;
       const ok = systemPreferences.isTrustedAccessibilityClient(ask === true);
-      if (ask === true && !ok) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").catch(() => {});
+      if (ask === true && !ok) {
+        shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").catch(() => {});
+        try { showAccessHelp(); } catch { /* the page of System Settings still opened */ }
+      }
       return ok;
     });
+    // The card's two asks: hand Luma's own app to a drag (for a Mac that didn't list it), and close.
+    ipcMain.on("luma:access-drag", async (event) => {
+      if (!accessHelp || accessHelp.isDestroyed() || event.sender !== accessHelp.webContents) return;
+      try { event.sender.startDrag({ file: appBundle(), icon: await app.getFileIcon(appBundle(), { size: "normal" }) }); } catch { /* nothing to drag: the list has it, or they add it with + */ }
+    });
+    ipcMain.on("luma:access-close", (event) => { if (accessHelp && !accessHelp.isDestroyed() && event.sender === accessHelp.webContents) accessHelp.close(); });
     ipcMain.handle("luma:can-lock", (event) => fromHome(event) && process.platform === "darwin" && systemPreferences.canPromptTouchID());
     ipcMain.handle("luma:unlock", async (event) => {
       if (!fromHome(event) || process.platform !== "darwin" || !systemPreferences.canPromptTouchID()) return false;

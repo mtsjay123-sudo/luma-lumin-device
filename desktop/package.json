@@ -35,6 +35,9 @@
       "splash.html",
       "splash.css",
       "splash.js",
+      "access.html",
+      "access.js",
+      "access-preload.js",
       "assets/**",
       "build/icon.png",
       "build/tray*.png"
