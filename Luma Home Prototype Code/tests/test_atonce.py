@@ -203,6 +203,27 @@ class SwitchedOnThere(Base):
         self.said("click send")
         self.assertIn("did at their word", json.dumps(self.store.all("audit", limit=50)))
 
+    def test_a_mac_that_hasnt_allowed_it_is_told_how_whatever_was_asked(self):
+        """Tried on a real Mac (Dec 16) before Accessibility was switched on. A button and typing got the plain reason and
+        where to switch it on; a key press got "I couldn't reach that app", because macOS words that refusal differently.
+        The three lines below are what that Mac really said."""
+        said_by_macos = ["execution error: Error: Error: osascript is not allowed to send keystrokes. (1002)\n",
+                         "70:74: execution error: System Events got an error: osascript is not allowed assistive access. (-1728)\n",
+                         "execution error: Error: Error: osascript is not allowed assistive access. (-25211)\n"]
+        jobs = [{"act": "key", "app": "Notes", "key": "enter"}, {"act": "type", "app": "Notes", "text": "see you at six"},
+                {"act": "press", "app": "Notes", "words": "New Note"}]
+        for stderr in said_by_macos:
+            refuses = lambda cmd, **kw: types.SimpleNamespace(returncode=1, stdout="", stderr=stderr)  # noqa: E731
+            for job in jobs:
+                with self.assertRaises(ValueError) as told:
+                    computer_mod.Computer._do(self.computer, job, run=refuses)
+                self.assertIn("Accessibility", str(told.exception), (stderr, job))
+        # and a Mac that failed some other way is still only "couldn't reach"
+        other = lambda cmd, **kw: types.SimpleNamespace(returncode=1, stdout="", stderr="execution error: Application isn't running. (-600)")  # noqa: E731
+        with self.assertRaises(ValueError) as told:
+            computer_mod.Computer._do(self.computer, jobs[0], run=other)
+        self.assertNotIn("Accessibility", str(told.exception))
+
     def test_no_human_test_or_crisis_line_is_a_command_for_the_computer(self):
         root = HERE.parent
         lines = [json.loads(l) for l in (root / "tests" / "data" / "crisis_corpus.jsonl").read_text().splitlines() if l.strip()]

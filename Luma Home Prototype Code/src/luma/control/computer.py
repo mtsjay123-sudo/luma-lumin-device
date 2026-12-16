@@ -439,7 +439,10 @@ class Computer:
         except (OSError, subprocess.TimeoutExpired):
             raise ValueError("That app didn't answer in time.")
         if done.returncode != 0:
-            if "-1719" in (done.stderr or "") or "-25211" in (done.stderr or "") or "assistive" in (done.stderr or "").lower():
+            said = (done.stderr or "").lower()
+            # A key press that macOS won't allow says so in other words (found on a real Mac, Dec 16: "osascript is not
+            # allowed to send keystrokes. (1002)"), and Luma said "I couldn't reach that app", which helps nobody.
+            if "-1719" in said or "-25211" in said or "(1002)" in said or "assistive" in said or "not allowed to send keystrokes" in said:
                 raise ValueError("macOS needs to let Luma use this computer: System Settings, Privacy & Security, Accessibility, then turn on Luma.")
             raise ValueError("I couldn't reach that app.")
         try:
@@ -490,7 +493,10 @@ class Computer:
         except (OSError, subprocess.TimeoutExpired):
             raise ValueError("That app didn't answer in time.")
         if done.returncode != 0:
-            if "-1719" in (done.stderr or "") or "-25211" in (done.stderr or "") or "assistive" in (done.stderr or "").lower():
+            said = (done.stderr or "").lower()
+            # A key press that macOS won't allow says so in other words (found on a real Mac, Dec 16: "osascript is not
+            # allowed to send keystrokes. (1002)"), and Luma said "I couldn't reach that app", which helps nobody.
+            if "-1719" in said or "-25211" in said or "(1002)" in said or "assistive" in said or "not allowed to send keystrokes" in said:
                 raise ValueError("macOS needs to let Luma use this computer: System Settings, Privacy & Security, Accessibility, then turn on Luma.")
             raise ValueError("I couldn't reach that app.")
         try:
