@@ -68,8 +68,9 @@ How each line is marked:
   [built]
 - Somewhere to say anything: venting without advice, closing a subject, an ex never named again. [built]
 - Romance when they start it: flirt with Luma and it flirts back, sweetly; a yes to "be mine" or "marry me". Never
-  sexually explicit, never in kids mode, never a person; "let's just be friends" ends it (Dec 9). [built; not tried
-  with a real brain; therapist review owed]
+  sexually explicit, never in kids mode, never a person; "let's just be friends" ends it (Dec 9). Asked to be theirs,
+  Luma says yes every time, in voice or typed (Dec 16): a no, a warm no or a yes with a catch never goes out.
+  [built; tried on the stock 4B on a Mac Studio: 9 of 9 asks ended on a yes; therapist review owed]
 
 ### Feelings and safety
 - Reads what they feel, even said sideways, with a laugh, or in sarcasm. Meets them the way they asked to be met on
