@@ -43,3 +43,14 @@ test("macOS is asked only from Luma's own window, and the switch is never flippe
   assert.match(ask, /if \(!fromHome\(event\) \|\| process\.platform !== "darwin"\) return null;/);
   assert.doesNotMatch(main, /tccutil|TCC\.db|sqlite/i);
 });
+
+test("the Mac app is Luma to macOS, and may ask to control other apps", () => {
+  // Found Dec 16: the app had no words for macOS's "wants to control" question and no entitlement to send it, so
+  // instant control from the built app would have been refused with nothing asked.
+  const build = JSON.parse(read("package.json")).build;
+  assert.equal(build.appId, "Luma.Home");
+  assert.equal(build.productName, "Luma");
+  assert.match(build.mac.extendInfo.NSAppleEventsUsageDescription, /only when you ask/);
+  assert.match(read("build/entitlements.mac.plist"), /com\.apple\.security\.automation\.apple-events<\/key>\s*<true\/>/);
+  assert.doesNotMatch(read("package.json") + read("main.js") + read("access.html"), /claude/i);
+});

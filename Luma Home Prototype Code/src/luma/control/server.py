@@ -777,7 +777,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                 try:
                     from luma.audio.stt import transcribe_clip
                 except ImportError:
-                    return self.send({'error':"Luma's ears aren't installed yet. Restart Luma to finish setting up voice."},503)
+                    return self.send({'error':"I can't hear on this computer yet: my hearing is still being set up. Close Luma and open it again and it finishes by itself. Typing works meanwhile."},503)
                 from luma.audio.backchannel import clean
                 try: return self.send({'text':clean(transcribe_clip(clip,kinds[kind],quick=purpose in {'partial','wake'},keep=('bye',)))})
                 except Exception as error: return self.send({'error':"I couldn't make out that recording. "+str(error)[:160]},500)

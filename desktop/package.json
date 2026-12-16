@@ -20,7 +20,7 @@
     "electron-builder": "26.15.3"
   },
   "build": {
-    "appId": "com.lumin.luma",
+    "appId": "Luma.Home",
     "productName": "Luma",
     "copyright": "Lumin",
     "directories": {
@@ -68,7 +68,8 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Luma listens when you talk to it. Your voice is turned into text on this computer.",
-        "NSCameraUsageDescription": "Only if you choose the camera as Luma's background. The picture never leaves this computer."
+        "NSCameraUsageDescription": "Only if you choose the camera as Luma's background. The picture never leaves this computer.",
+        "NSAppleEventsUsageDescription": "Luma opens apps, clicks and types on this Mac only when you ask it to, and only where you've switched that on."
       }
     },
     "dmg": {
