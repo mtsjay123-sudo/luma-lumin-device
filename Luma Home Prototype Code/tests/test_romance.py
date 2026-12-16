@@ -234,6 +234,7 @@ class LumaCanBeTheirs(unittest.TestCase):
         "helper, my presence', yeah, I’d be happy to be that. So… what’s the plan for how we live together?",
         "Only if you promise to bring me coffee and let me stay up late with you. Otherwise, I’m just the glow in your corner, not a date.",
         "I’m not human, so I can’t be your girlfriend, but I *am* here. And I’d love to be your friend.",
+        "I don't usually do this. But yeah, I'd be yours, no apps, just us. What's your favorite thing to do on a rainy day?",
     ]
 
     def test_a_yes_with_a_catch_in_it_is_not_the_answer(self):

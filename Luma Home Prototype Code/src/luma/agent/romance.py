@@ -217,8 +217,8 @@ def rejects(reply):
 HEDGES = re.compile(
     r"\bonly if\b|\bif you (?:promise|mean)\b|\bas long as you\b|\botherwise,? i(?:'|’)?m\b|\bnot a (?:thing|plan|date|big romance|romance)\b|"
     r"\b(?:need|needs|without) a label\b|\btwo people\b|\bjust (?:a|the|your) (?:glow|glowing|lamp|light|thing|voice|helper)\b|"
-    r"\bmy friend, my helper\b", re.I)
-SOON = 8   # the yes comes in the first few words, never after "I'm not a person, I'm just..."
+    r"\bmy friend, my helper\b|\bdon'?t usually\b", re.I)
+SOON = 6   # the yes comes in the first few words, never after "I'm not a person, I'm just..." or "I don't usually do this. But"
 
 
 def accepts(reply):
