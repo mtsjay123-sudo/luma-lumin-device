@@ -41,6 +41,11 @@ class TheFirstScreens(unittest.TestCase):
         root = Path(cls.temp.name)
         cls.store = Store(root / "s.db", root / "k")          # a Luma that has met nobody
         cls.agent = Agent(store=cls.store, use_model=False)
+
+        def no_internet(*a, **k):                             # Luma Cloud can't be reached: the account waits on this computer
+            from luma.integrations.providers import ProviderError
+            raise ProviderError("offline")
+        cls.agent.cloud._call = no_internet
         cls.server = make_server(cls.agent, 0)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         out = subprocess.run([shutil.which("node"), str(HERE / "signup_screen.cjs"), f"http://127.0.0.1:{cls.server.server_port}/desktop/", os.environ.get("LUMA_SIGNUP_SHOTS", "")],
@@ -68,6 +73,21 @@ class TheFirstScreens(unittest.TestCase):
             self.assertTrue(all(s["open"] for s in steps.values()), theme)
             self.assertIn("I'm Luma", steps["1-hello"]["text"])
             self.assertIn("I already have an account", steps["5-account"]["text"])
+
+    def test_every_screens_button_can_be_clicked_where_it_stands_however_small_the_window(self):
+        """Found Dec 16 in the real Mac app, whose window opens 780 tall: on "A few of your favorites" and on the last
+        screen the button was below the card's edge with no scroll bar. Real clicks on every screen before them worked;
+        there was simply nothing to click. A browser test that clicks would have scrolled it into view and passed."""
+        self.assertNotIn("crashed", self.report, self.report.get("crashed"))
+        for theme in ("light", "dark", "small"):
+            for name, step in self.steps(theme).items():
+                self.assertIsNotNone(step["button"], (theme, name, "the screen has no button"))
+                self.assertTrue(step["button"]["reached"], (theme, name, step["button"]))
+        small = self.steps("small")
+        self.assertEqual(list(small), ["1-hello", "2-name", "3-birthday", "4-sign", "5-account", "6-people", "7-favorites", "8-done"])
+        self.assertIn("Finish", small["7-favorites"]["button"]["words"])
+        self.assertIn("Start talking", small["8-done"]["button"]["words"])
+        self.assertTrue(self.report.get("closed"), "and the last button lets them in")
 
     def test_every_word_can_be_read_against_what_is_behind_it(self):
         for theme in ("light", "dark"):

@@ -2519,6 +2519,17 @@ html[data-glass="clear"] .scene-night { display: none; }
 .su-brain { background: var(--nl-glass-2); border-color: var(--nl-line); }
 .su-brain-go { background: var(--primary); color: var(--primary-ink); }
 .su-brain.on .su-brain-go { background: #1f7a4d; color: #ffffff; }
+/* Every sign-up screen's button stays in view: the card no longer scrolls as a whole (its button could end up below
+   its edge with no scroll bar: found Dec 16 in the real Mac app, whose window is 780 tall). The questions scroll, and
+   the button's strip sticks to the bottom of them. A short window gets a smaller Luma and less air. */
+.su-card { display: flex; flex-direction: column; overflow: hidden; }
+.su-card > .su-orb, .su-card > .su-error { flex: none; }
+.su-pane { min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 4px; margin: -4px; }
+.su-pane::-webkit-scrollbar { display: none; }
+.su-actions { position: sticky; bottom: -4px; z-index: 2; display: flex; flex: none; margin-top: 4px; padding: 16px 0 6px; background: linear-gradient(to bottom, transparent, var(--nl-glass) 16px); }
+.su-actions .su-go { margin-top: 0; }
+@media (max-height: 800px) { .su-card { padding-top: 30px; padding-bottom: 24px; max-height: calc(100vh - 100px); } .su-orb { width: 84px; height: 84px; margin-left: -12px; } .su-pane h1 { font-size: 40px; } }
+@media (max-height: 640px) { .su-orb { display: none; } .su-card { padding-top: 54px; max-height: calc(100vh - 84px); } .su-pane h1 { font-size: 32px; } }
 /* the reveal keeps its own night sky in either theme, so its words are light whatever the page is */
 .su-zodiac { color: #f4f3f8; }
 .su-zodiac .su-k, .su-zodiac .su-dates { color: rgba(255, 255, 255, 0.62); }

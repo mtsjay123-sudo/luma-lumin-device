@@ -5979,7 +5979,10 @@
     const fresh = pane.cloneNode(false);
     pane.replaceWith(fresh);
     const f = fresh, d = signup.data;
-    const go = (label = "Continue →") => { const b = el("button", "su-go", label); b.type = "submit"; return b; };
+    // The button rides in a strip that stays at the bottom of the card however tall the screen's questions are
+    // (found Dec 16 in the real Mac app: on "A few of your favorites" and on the last screen the button was below
+    // the card's edge, with no scroll bar, so there was nothing to click).
+    const go = (label = "Continue →") => { const b = el("button", "su-go", label); b.type = "submit"; const strip = el("div", "su-actions"); strip.append(b); return strip; };
     const h1 = (html) => { const h = el("h1"); h.innerHTML = html; return h; };
     if (name === "hello") {
       f.append(h1("Hi. I'm <em>Luma.</em>"), el("p", "su-sub", "Your first taste of super intelligence. Let's set you up: a minute, a few questions, and I'll remember what matters. Everything you share stays encrypted on this computer."), go("Let's go →"));

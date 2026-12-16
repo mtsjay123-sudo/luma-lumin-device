@@ -39,19 +39,31 @@ const READ = () => {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode());) { const t = n.textContent.trim(); if (t && n.parentElement.tagName !== "OPTION") add(n.parentElement, t, "words"); }
   for (const i of root.querySelectorAll("input, select")) add(i, i.value || i.placeholder || i.id, i.value ? "typed" : i.tagName === "SELECT" ? "typed" : "hint");
-  return { open: true, rows, text: root.innerText };
+  // The screen's own button: can a click at its middle reach it, as it stands, with nothing scrolled for it?
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== "hidden"; };
+  const sky = root.querySelector(".su-zodiac:not([hidden]) .su-go");
+  const b = sky || [...root.querySelectorAll(".su-pane .su-go")].filter(shown)[0];
+  let button = null;
+  if (b) {
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const at = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
+    button = { words: b.innerText.trim(), reached: Boolean(at && (at === b || b.contains(at))), y: Math.round(y), tall: innerHeight };
+  }
+  return { open: true, rows, text: root.innerText, button };
 };
 
 (async () => {
   const browser = await chromium.launch();
   const report = { errors: [], themes: {} };
-  for (const theme of ["light", "dark"]) {
-    const page = await browser.newPage({ viewport: { width: 1180, height: 780 }, deviceScaleFactor: 1, colorScheme: theme });
+  // The Mac app's window as it opens (1180 by 780), light and dark, and the smallest it can be made (760 by 560).
+  for (const [theme, width, height] of [["light", 1180, 780], ["dark", 1180, 780], ["small", 760, 560]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, colorScheme: theme === "dark" ? "dark" : "light" });
     page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) report.errors.push(theme + ": " + m.text()); });
     page.on("pageerror", (e) => report.errors.push(theme + ": " + e.message));
-    await page.addInitScript((t) => { try { localStorage.setItem("luma-theme", t); } catch (_) { /* a private window */ } }, theme);
+    const look = theme === "dark" ? "dark" : "light";
+    await page.addInitScript((t) => { try { localStorage.setItem("luma-theme", t); } catch (_) { /* a private window */ } }, look);
     await page.goto(url, { waitUntil: "networkidle" });
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, look);
     const steps = report.themes[theme] = [];
     const check = async (name) => {
       await page.waitForTimeout(1900);                      // the words arrive one after another
@@ -80,6 +92,22 @@ const READ = () => {
     if (await page.locator(".su-zodiac:not([hidden]) .su-go").count()) await page.locator(".su-zodiac .su-go").click();
     await page.waitForSelector(".su-zodiac", { state: "hidden", timeout: 8000 }).catch(() => {});
     await check("5-account");
+    // Only the last pass goes on to the end (an account can be made once): every screen's button, at the smallest window.
+    if (theme === "small") {
+      await page.fill("#su-email", "sam@example.invalid"); await page.fill("#su-password", "a-made-up-password");
+      await next();
+      await page.waitForSelector(".su-chip", { timeout: 15000 });
+      await check("6-people");
+      await next();
+      await page.waitForSelector("#su-goals", { timeout: 8000 });
+      await check("7-favorites");
+      await next();
+      await page.waitForSelector(".su-mems", { timeout: 15000 });
+      await check("8-done");
+      await next();
+      await page.waitForTimeout(1500);
+      report.closed = await page.evaluate(() => { const w = document.querySelector(".signup"); return !w || w.hidden; });
+    }
     await page.close();
   }
   console.log(JSON.stringify(report));
