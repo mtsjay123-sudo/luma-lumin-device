@@ -2495,6 +2495,35 @@ html[data-glass="clear"] .scene-night { display: none; }
 .su-chip.on { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 .welcome-title .si { background: var(--ink); color: var(--nl-glass); }
 .welcome-logo { filter: none; }
+/* The rest of sign-up, in the page's own inks (found Dec 16, on the first real build of the Mac app: the card had gone
+   white on Dec 8 and its words stayed white, so the line under "Hi. I'm Luma.", "I already have an account", every
+   label and whatever was typed into a box couldn't be read). Every colour here is the theme's, so dark is right too. */
+.su-private, .su-label, .su-fine, .su-k, .su-dates { color: var(--muted); }
+.su-pane .su-sub, .su-brain-t { color: var(--ink-2); }
+.su-brain-t b, .su-mem { color: var(--ink); }
+.su-link { color: var(--ink-2); }
+.su-link:hover { color: var(--ink); }
+.su-error { color: #b3261e; }
+:root[data-theme="dark"] .su-error { color: #ff9aa5; }
+.su-steps i { background: var(--nl-line); }
+.su-steps i.done { background: var(--muted); }
+.su-back, .su-eye { color: var(--ink-2); background-color: var(--nl-glass-2); }
+.su-back:hover, .su-eye:hover { color: var(--ink); background-color: var(--nl-glass-2); }
+.su-in, .su-sel, .su-code input { color: var(--ink); background-color: var(--nl-glass-2); border-color: var(--nl-line); }
+.su-in::placeholder { color: var(--faint); }
+.su-in:focus, .su-sel:focus { background-color: var(--nl-glass); }
+.su-sel { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%23808080' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>"); }
+.su-chip { color: var(--ink); background-color: var(--nl-glass-2); border-color: var(--nl-line); }
+.su-chip:hover { background-color: var(--nl-glass-2); border-color: var(--muted); }
+.su-mem { background: var(--nl-glass-2); border-color: var(--nl-line); }
+.su-brain { background: var(--nl-glass-2); border-color: var(--nl-line); }
+.su-brain-go { background: var(--primary); color: var(--primary-ink); }
+.su-brain.on .su-brain-go { background: #1f7a4d; color: #ffffff; }
+/* the reveal keeps its own night sky in either theme, so its words are light whatever the page is */
+.su-zodiac { color: #f4f3f8; }
+.su-zodiac .su-k, .su-zodiac .su-dates { color: rgba(255, 255, 255, 0.62); }
+.su-zodiac .su-line { color: rgba(255, 255, 255, 0.9); }
+.su-zodiac .su-go { background: #ffffff; color: #0a0a12; }
 
 @media (prefers-reduced-motion: reduce) { .sn-photo, .hp-panel, .nl-hello { animation: none; } .hp-card, .hp-switch, .hp-switch::after { transition: none; } }
 
