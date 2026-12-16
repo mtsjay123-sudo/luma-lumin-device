@@ -350,13 +350,17 @@ def _plan_here(messages, memories, tools, mode, profile=None, cancel_event=None,
         settings = dict(response_format={"type": "json_object", "schema": proposal_schema(tools)},
                         max_tokens=max_tokens, temperature=0.45, top_p=0.9, repeat_penalty=1.08)
         layout = turn_layout(steady, this_turn, recent)
+        # The conversation's own reply comes with what Luma knows this turn. A second try at a draft ("They said: ... Your
+        # draft reply: ...") comes with nothing, and its instructions aren't the conversation's: it's a side request, and
+        # the conversation is set aside for it like any other (on the Mac, the reply after one read 1,182 tokens again).
+        talk = bool(memories)
         try:
-            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=True, messages=layout, **settings)
+            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=talk, messages=layout, **settings)
         except Exception as error:
             if not _template_refused(error):
                 raise
             # A brain whose chat template takes one system message only: everything in it, the old way.
-            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=True,
+            raw = _complete(model, cancel_event, on_delta=stream.feed if stream else None, talk=talk,
                             messages=[{"role": "system", "content": prompt}] + recent, **settings)
     last["raw"] = raw
     _harvest_note(steady, this_turn, recent, raw)

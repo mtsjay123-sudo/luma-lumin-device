@@ -19,6 +19,7 @@ import numpy as np
 from luma.llm import inference
 
 TOOLS = {}
+KNOWN = [{"text": "likes tea"}]  # the conversation's own reply always comes with what Luma knows this turn
 
 
 class Engine:
@@ -101,10 +102,10 @@ class KeepsItsPlace(unittest.TestCase):
         settings.update(env or {})
         with mock.patch.object(inference, "_load_model", return_value=model), mock.patch.object(inference, "_state_calls", engine.calls), \
                 mock.patch.dict(os.environ, settings):
-            inference._plan_here(talk(6), [], TOOLS, "friend")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
             for _ in range(side):
                 inference._yes_or_no_here("Did something go wrong for them?")
-            inference._plan_here(talk(6), [], TOOLS, "friend")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
         return model, engine
 
     def test_the_reply_after_a_side_question_reads_nothing_again(self):
@@ -133,10 +134,10 @@ class KeepsItsPlace(unittest.TestCase):
         engine, model = Engine(fail_restore=True), Model()
         with mock.patch.object(inference, "_load_model", return_value=model), mock.patch.object(inference, "_state_calls", engine.calls), \
                 mock.patch.dict(os.environ, {"LUMA_TIMEZONE": "UTC", "LUMA_DEVICE_TIER": "", "LUMA_KEEP_PLACE": ""}):
-            inference._plan_here(talk(6), [], TOOLS, "friend")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
             whole = model.read[-1]
             inference._yes_or_no_here("Did something go wrong for them?")
-            inference._plan_here(talk(6), [], TOOLS, "friend")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
         self.assertEqual(engine.restores, 1)
         self.assertEqual(model.read[-1], whole, "read from the first word, as if nothing were held")
 
@@ -144,20 +145,34 @@ class KeepsItsPlace(unittest.TestCase):
         engine, first, second = Engine(), Model(), Model()
         with mock.patch.object(inference, "_state_calls", engine.calls), mock.patch.dict(os.environ, {"LUMA_TIMEZONE": "UTC", "LUMA_DEVICE_TIER": ""}):
             with mock.patch.object(inference, "_load_model", return_value=first):
-                inference._plan_here(talk(6), [], TOOLS, "friend")
+                inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
                 inference._yes_or_no_here("Did something go wrong for them?")
             with mock.patch.object(inference, "_load_model", return_value=second):
-                inference._plan_here(talk(6), [], TOOLS, "friend")
+                inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
         self.assertEqual((engine.saves, engine.restores), (1, 0))
         self.assertIsNone(inference._place["kept"])
+
+    def test_a_second_try_at_a_draft_is_a_side_request_too(self):
+        """Found on the Mac at a lamp's speed: after a reply, Luma asked the brain to write a draft again ("They said: ...
+        Your draft reply: ..."), through the same door as the conversation but with nothing Luma knows. It was taken for
+        the conversation, so the real one was gone and the next reply read 1,182 tokens again."""
+        engine, model = Engine(), Model()
+        with mock.patch.object(inference, "_load_model", return_value=model), mock.patch.object(inference, "_state_calls", engine.calls), \
+                mock.patch.dict(os.environ, {"LUMA_TIMEZONE": "UTC", "LUMA_DEVICE_TIER": "", "LUMA_KEEP_PLACE": ""}):
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
+            inference._plan_here([{"role": "user", "content": "They said: hi\nYour draft reply: hey\nRewrite it."}], [], {}, "friend")
+            inference._yes_or_no_here("Did something go wrong for them?")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
+        self.assertEqual((engine.saves, engine.restores), (1, 1))
+        self.assertEqual(model.read[-1], 0, "the conversation, not the second try, is what was kept")
 
     def test_an_engine_without_the_calls_is_left_alone(self):
         model = Model()
         with mock.patch.object(inference, "_load_model", return_value=model), mock.patch.object(inference, "_state_calls", lambda: None), \
                 mock.patch.dict(os.environ, {"LUMA_TIMEZONE": "UTC", "LUMA_DEVICE_TIER": ""}):
-            inference._plan_here(talk(6), [], TOOLS, "friend")
+            inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
             self.assertEqual(inference._yes_or_no_here("Did something go wrong for them?"), "NO")
-            out = inference._plan_here(talk(6), [], TOOLS, "friend")
+            out = inference._plan_here(talk(6), KNOWN, TOOLS, "friend")
         self.assertEqual(out["text"], "hey")
 
     def test_a_stand_in_brain_with_no_engine_inside_still_answers(self):
@@ -190,9 +205,9 @@ class KeepsItsPlace(unittest.TestCase):
                     mock.patch.dict(os.environ, {"LUMA_TIMEZONE": "UTC", "LUMA_DEVICE_TIER": "", "LUMA_KEEP_PLACE": switch}), \
                     mock.patch.object(inference, "datetime") as clock:
                 clock.now.return_value.isoformat.return_value = "2026-12-15T10:00+00:00"
-                inference._plan_here(talk(3), [], TOOLS, "friend")
+                inference._plan_here(talk(3), KNOWN, TOOLS, "friend")
                 inference._yes_or_no_here("Might they not be safe?")
-                inference._plan_here(talk(3), [], TOOLS, "friend")
+                inference._plan_here(talk(3), KNOWN, TOOLS, "friend")
             asked[switch] = seen
         self.assertEqual(asked[""], asked["0"])
 
