@@ -136,10 +136,18 @@ Five parts:
 ### Brains
 
 - **How fast Luma answers out loud isn't known.** The brain's part was measured on a Mac Studio on Dec 15 (part 2):
-  with thinking ahead, its first words are ready about 0.2 s after the turn ends. The rest of a spoken turn wasn't:
+  with thinking ahead, its first words are ready about 0.15 s after the turn ends. The rest of a spoken turn wasn't:
   speech-to-text, the voice's first sound, and how often someone carries on after a 0.3 s pause (a start thrown away).
   Thinking ahead and the first clause said early are on now, and nobody has heard either in a room. On a lamp nothing
-  has been timed at all.
+  has been timed at all. The nearest thing (Dec 16): the 4B on four processor cores of the Mac with the $250
+  settings, about 215 tokens read a second. There the first words come 2.5 s after the turn ends in the middle (3.7 s
+  at the slowest), 2.0 s with thinking ahead. Not a Jetson and not the lamp's 1.7B: a guess at the order of it.
+- **On a lamp a long talk is read again every turn.** Its window is 4,096 tokens and Luma's steady instructions take
+  2,844, so after about five exchanges the conversation slides by tokens every turn and 420 to 450 tokens are read
+  again (2 s on the stand-in). A window that steps would show the brain less of the talk on some turns; a bigger
+  window costs memory nobody has measured on a lamp. Either needs runs on all four brains first. Not built.
+- **A quick YES/NO question costs a lamp about a second** (its own 230 tokens, read fresh each time, on the
+  stand-in). Shorter wording would be a new question to every brain, so it needs the safety sets before and after.
 - **On a Mac the test suite isn't clean** (Dec 15, the owner's Mac Studio): 3,258 passed and 81 failed. The reasons
   read: packages that Mac doesn't have (`anthropic`, `mlx-audio`, `sounddevice`, a browser), tests that take the machine
   for "not a Mac" (on a Mac, Luma offers iMessage and waits for a yes), and a sandbox that can't run inside another.
@@ -415,6 +423,15 @@ Each of these went out, or would have, before it was found. Each now has a test.
   is parked. A brain at home starts on the words so far now, and the plain 0.9 s silence timer gives it a head start
   at 0.3 s. The same Mac, twelve things said: first words ready 0.99 s after the turn ended before, 0.2 s with a 0.6 s
   head start; twelve of twelve starts used. No speech-to-text in that number (`tests/test_think_ahead_at_home.py`).
+- That 0.2 s was measured kindly, by me: Luma's notes for the turn were made before the clock started. Started the
+  way the voice loop starts it, it was 0.4 s (0.01 to 0.9). Found Dec 16 by measuring it again.
+- A quick side question made the brain forget the conversation, and the reply read all of it again; a second try at
+  a draft did the same; and from the eleventh exchange a home brain's window slid every turn, with the same cost.
+  Now the engine's place is set aside and put back (0.02 to 0.07 s on the Mac against 0.5 to 6.8 s of reading), a
+  second try is a side request, and the window moves in steps of eight and is never under twenty. No word a brain
+  reads changed. On the Mac: first words 0.13 to 0.15 s after the turn ends with thinking ahead (0.94 s without);
+  deep in a long talk 1.42 → 1.14 s. On the lamp stand-in the slowest turn 6.9 → 3.7 s. Human Test v2 twice each way:
+  228 and 218 before, 223 and 222 after; safety 13 of 13 in all four (`tests/test_keeps_its_place.py`).
 
 ### It showed the machine
 

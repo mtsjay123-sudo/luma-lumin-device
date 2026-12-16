@@ -117,8 +117,11 @@ How each line is marked:
   stock 4B: 3.8 s before, 1.0 s now, in the middle of nine turns. [built; the brain's part tried on a real Mac; the
   voice and a lamp not timed]
 - Thinking ahead at a pause (Dec 15): Luma starts on what it's heard 0.3 s into the silence, so the reply is ready
-  when the turn ends (0.2 s after, on the Mac, against 1.0 s), and starts speaking at the first clause. [built; the
+  when the turn ends (0.15 s after, on the Mac, against 0.9 s), and starts speaking at the first clause. [built; the
   brain's part tried on a real Mac; not heard in a room; a lamp not timed]
+- The brain keeps its place (Dec 16): a quick side question no longer makes it read the conversation again, and a
+  long talk isn't read again every turn on a computer. [built; tried on a real Mac; on a lamp-speed stand-in the
+  slowest turn went from 6.9 s to 3.7 s; a real lamp not timed]
 - Their computer at the speed of saying it (Dec 15): "click send", "type hello", "new tab", "scroll down" done in one
   pass with no brain and no question, where the owner switched it on; anything that pays or can't be taken back is
   held. [built, not tried for real]
