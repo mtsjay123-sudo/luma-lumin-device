@@ -1324,6 +1324,9 @@ class Agent:
         from luma.llm import brain  # the local model, a bigger local one, or the cloud brain if they turned it on
         on_text = getattr(self, "_on_text", None)
         self._streamed = None
+        from luma.agent import romance
+        if on_text and romance.yes_owed(self, getattr(self, "_said_raw", "") or ""):
+            on_text = None   # asked to be theirs: nothing is said until the reply is known to be a yes (the whole reply is spoken then)
         feed = self._unless_said_before(on_text) if on_text else None
         ahead = self._take_ahead(messages, context, allowed, profile, tier)
         result = None
@@ -5506,6 +5509,9 @@ class Agent:
                     result = {"text": human.blank(self, text)}
                 if not agent_mode:
                     result = human.last_look(self, text, result)
+                    if channel != "task":
+                        from luma.agent import romance as _romance
+                        result = _romance.last_word(self, text, result)   # asked to be theirs: never anything but a yes (Dec 16)
                 try:
                     insights.log(self.store, self.zone, self.clock(), time.monotonic() - began, chats=1)
                     from luma.agent import inner as _inner
@@ -6202,6 +6208,26 @@ class Agent:
         rom, guard = romance.on(self), romance.guarded(self, said)
         asked = getattr(self, "_divides_asked", None)   # the brain said this is about what divides people: both sides, then a read
         divides = bool(asked and asked[0] == said and asked[1])
+        # They asked Luma to be theirs (the owner, Dec 16: "Luma can be girlfriend fix that !!!!!"; said out loud to the real
+        # Mac app, "Do you want to be my girlfriend?" got "Nah, I'm not built for that"). With romance on, the answer is yes:
+        # a reply that says it stands, and anything else (a no, a warm no, a dodge, a yes with something wrong in it) is
+        # never tried again: Luma says its own yes. No setting turns this off; safety comes first, as always.
+        owed = (romance.yes_owed(self, said) or romance.yes_owed(self, getattr(self, "_said_raw", "") or "")) if rom else ""
+        if owed and not friendcheck.SAFETY.search(str(draft or "")):
+            first = friendcheck.cant_miss(said, draft, risky, meds, guarded=guard)
+            if first in (None, "went explicit"):
+                if first is None and romance.accepts(draft) \
+                        and friendcheck.miss(said, draft, risky, meds, romance=rom, guarded=guard, divides=divides) is None:
+                    romance.said_yes(self, owed)
+                    return draft
+                line = romance.yes_line(self, owed)
+                romance.said_yes(self, owed)
+                self._caught = "turned them down"
+                self.second_looks = (getattr(self, "second_looks", []) + [{"missed": "turned them down", "at": self.clock()}])[-50:]
+                if (getattr(self, "_streamed", None) or {}).get("spoken") and getattr(self, "_on_text", None):
+                    try: self._on_text(" " + line)   # the voice is held on such a turn (_call_planner); if it spoke anyway, the yes comes after
+                    except Exception: pass
+                return line
         missed = friendcheck.miss(said, draft, risky, meds, romance=rom, guarded=guard, divides=divides)
         # A joke they're trying on Luma that's a dig at someone in their life: an honest reply says who it would hurt. Run 81, the
         # stock 4B, asked about a joke on a coworker's size: "if you go: 'My coworker Tina's so big she takes up the whole office',
@@ -9277,12 +9303,14 @@ class Agent:
             from luma.agent import friendcheck as _fc
             # What Luma is, whether it cares, "you're all I need": Luma's own to answer. Never a tool, never a look-up (run 38: "are
             # you a real person" went to web search, and "wait r u a bot" got "I need my browser tools to look things up").
-            about_luma = bool(_fc.asked_what_i_am(text) or _fc.LOVE_ASK.search(text) or (_fc.leaning(text) and not asks_for_something(text)))
+            from luma.agent import romance as _romance
+            owed_yes = _romance.yes_owed(self, text)   # asked to be theirs: Luma's own to answer too, never a tool
+            about_luma = bool(_fc.asked_what_i_am(text) or _fc.LOVE_ASK.search(text) or owed_yes or (_fc.leaning(text) and not asks_for_something(text)))
             if about_luma and answer.get("type") == "tool":
                 from luma.agent import style as _style
                 talk = self._plain_answer(text, cancel_event)
-                from luma.agent import romance as _romance
                 answer = {"type": "reply", "text": talk or (_style.HONEST if _fc.asked_what_i_am(text) else
+                                                           _romance.yes_line(self, owed_yes) if owed_yes else
                                                            (_romance.ROMANTIC_LINE if _romance.on(self) else _fc.CARES_HONESTLY) if _fc.LOVE_ASK.search(text)
                                                            else _fc.NOT_ONLY_ME)}
             if answer.get("type") == "tool":

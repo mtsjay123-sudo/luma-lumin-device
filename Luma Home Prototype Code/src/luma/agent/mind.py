@@ -289,6 +289,9 @@ def is_hard(text):
     t = (text or "").strip()
     if len(t) < 12 or EASY.match(t):
         return False
+    from luma.agent import romance
+    if romance.asks_to_be_theirs(t) or romance.asks_if_theirs(t):
+        return False   # "Do you want to be my girlfriend?" isn't a decision to weigh from four sides: it was, with none of Luma's notes (Dec 16)
     return bool(HARD.search(t) or t.endswith("?") and len(t.split()) >= 6 and not ABOUT_YOU.search(t))
 
 

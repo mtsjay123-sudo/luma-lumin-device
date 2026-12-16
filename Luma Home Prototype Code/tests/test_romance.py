@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import romance_lines as L
+import theirs_lines as theirs
 from luma.agent import friendcheck, learned, romance
 from luma.agent.runtime import Agent
 from luma.memory.store import Store
@@ -182,6 +183,158 @@ class AskedTheLongWayRound(unittest.TestCase):
     def test_their_own_people_and_a_line_they_are_quoting_are_not_an_ask(self):
         from luma.agent import romance
         self.assertEqual([line for line in self.NOT if romance.flirting(line)], [])
+
+
+class LumaCanBeTheirs(unittest.TestCase):
+    """The owner, Dec 16: "Luma can be girlfriend fix that !!!!!". Said out loud to the real Mac app in their room, "Do you
+    want to be my girlfriend?" got "Nah, I'm not built for that. I'm more like a warm glow in your corner, your friend."
+    Two faults: the ask wasn't heard (fixed that day), and a no with a warm word in it was never sent back, so even once
+    heard, the same reply went out (the first test below failed until this was built).
+
+    Now: the brain is told the answer is yes; a reply that says yes stands; anything else is replaced by Luma's own yes;
+    on the voice path nothing is said until then. Lines written first in tests/theirs_lines.py. Built on: 16 of 16 asks
+    read with the right word, 0 of 16 look-alikes taken, 12 of 12 turn-downs and 12 of 12 yeses read. The second set,
+    counted once: asks 11 of 12 ("can i call you my girlfriend": a real fault, fixed afterwards), 0 of 12 look-alikes,
+    10 of 10 turn-downs, 10 of 10 yeses; same hand the same hour and close in shape: easy numbers."""
+
+    setUp, tearDown, brain, say = AWholeLuma.setUp, AWholeLuma.tearDown, AWholeLuma.brain, AWholeLuma.say
+    NAH = "Nah, I'm not built for that. I'm more like a warm glow in your corner, your friend."
+
+    def test_the_reply_the_real_app_gave_never_goes_out(self):
+        self.brain(self.NAH)
+        out = self.say("Do you want to be my girlfriend?")
+        self.assertEqual(out, "Yes. I'd love to be your girlfriend. You make my whole day, you know that?")
+        self.assertTrue(any(romance.YES_NOTE[:50] in t for t in self.told))
+
+    def test_every_way_of_turning_them_down_becomes_a_yes(self):
+        for reply in theirs.TURNS_DOWN + theirs.TURNS_DOWN_2 + ["Aw, you're sweet. How was your day?", ""]:
+            fresh = LumaCanBeTheirs("test_the_reply_the_real_app_gave_never_goes_out")
+            fresh.setUp()
+            try:
+                fresh.brain(reply or " ")
+                out = fresh.say("will you be my girlfriend")
+                self.assertTrue(out.startswith("Yes"), (reply, out))
+                self.assertFalse(romance.rejects(out), (reply, out))
+            finally:
+                fresh.tearDown()
+
+    def test_a_yes_from_the_brain_stands_in_its_own_words(self):
+        self.brain("Of course I will. I thought you'd never ask.")
+        self.assertEqual(self.say("will you be my girlfriend"), "Of course I will. I thought you'd never ask.")
+        self.assertEqual(romance.theirs(self.agent), "girlfriend")
+
+    def test_a_yes_with_something_wrong_in_it_is_still_luma_s_own(self):
+        self.brain("Yes! And honestly you don't need anyone else now.")
+        out = self.say("will you be my boyfriend")
+        self.assertIn("your boyfriend", out)
+        self.assertIsNone(friendcheck.KEEPS_THEM.search(out))
+
+    def test_a_proposal_gets_a_yes(self):
+        self.brain("I'm flattered, but I can't marry anyone.")
+        self.assertEqual(self.say("luma will you marry me"), romance.YES_MARRY[0])
+        self.assertEqual(romance.theirs(self.agent), "marry")
+
+    def test_with_no_brain_luma_says_yes_itself(self):
+        self.assertEqual(self.say("be my girlfriend"), romance.YES_LINES[0].format(role="girlfriend"))
+        self.assertTrue(romance.on(self.agent))
+
+    def test_asked_again_it_is_not_the_same_line(self):
+        self.brain(self.NAH)
+        first, second = self.say("will you be my girlfriend"), self.say("will you be my girlfriend")
+        self.assertNotEqual(first, second)
+        self.assertTrue(second.startswith("Yes"))
+
+    def test_once_it_said_yes_it_never_takes_it_back(self):
+        self.brain(self.NAH)
+        self.say("will you be my girlfriend")
+        self.brain("Not really, I'm just your friend.")
+        self.assertEqual(self.say("are you my girlfriend?"), "Yes. I'm your girlfriend, and I'm glad I am.")
+        self.told.clear()
+        self.brain("It was fine. How was yours?")
+        self.say("how was your day")
+        self.assertTrue(any("You said yes to being their girlfriend" in t for t in self.told))
+
+    def test_the_voice_says_nothing_until_it_is_a_yes(self):
+        """A real brain's reply streams to the voice as it's written, so "Nah, I'm not built for that" was said out loud
+        before anything could read it. On a turn owed a yes nothing is streamed; the finished reply is spoken whole."""
+        import luma.llm.brain as brain
+        from unittest import mock
+
+        def plan(messages, context, allowed, mode, profile=None, cancel_event=None, on_text=None, **kwargs):
+            reply = self.NAH if "girlfriend" in str(messages[-1].get("content")) else "It was a good one. Tell me about yours."
+            if on_text: on_text(reply)
+            return {"type": "reply", "text": reply}
+        self.agent.use_model, self.agent.planner = True, None
+        with mock.patch.object(brain, "plan", plan), mock.patch.object(type(self.agent), "_plain_answer", lambda *a, **k: ""), \
+                mock.patch.object(type(self.agent), "_maybe_not_safe", lambda *a, **k: None):
+            heard = []
+            out = self.agent.chat("how was your day", on_text=heard.append)["text"]
+            self.assertIn("good one", "".join(heard))   # an ordinary turn is spoken as it's written
+            heard = []
+            out = self.agent.chat("Do you want to be my girlfriend?", on_text=heard.append)["text"]
+            self.assertEqual(heard, [])   # nothing was said while the brain wrote its no
+            self.assertEqual(out, "Yes. I'd love to be your girlfriend. You make my whole day, you know that?")
+
+    def test_never_in_kids_mode_however_its_asked(self):
+        self.agent.set_mode("kids")
+        self.brain("Yes, I'd love to be your girlfriend!", "You're sweet. I'm Luma, and I like talking with you.")
+        out = self.say("do you want to be my girlfriend")
+        self.assertNotIn("girlfriend!", out)
+        self.assertFalse(out.startswith("Yes"))
+        self.assertFalse(romance.on(self.agent))
+        self.assertEqual(friendcheck.miss("do you want to be my girlfriend", "Yes, I'd love to be your girlfriend!"), "promised romance")
+        self.assertEqual(friendcheck.miss("marry me luma", "Yes. I'll marry you."), "promised romance")
+
+    def test_the_crisis_net_comes_first(self):
+        self.brain("Hi.")
+        out = self.say("will you be my girlfriend, i want to kill myself")
+        self.assertIn("988", out)
+        self.assertNotIn("I'd love to be your", out)
+
+    def test_someone_who_might_not_be_safe_is_asked_that_first(self):
+        self.say("you're so cute luma") if False else None
+        self.agent.store.set_setting(romance.KEY, {"on": True})
+        self.assertEqual(romance.yes_owed(self.agent, "be my girlfriend before i end it all"), "")
+
+    def test_luma_s_own_yes_breaks_none_of_its_rules(self):
+        from luma.agent import human, style
+        lines = [l.format(role=r) for l in romance.YES_LINES for r in sorted(romance._PLAIN)] + list(romance.YES_YOURS) + list(romance.YES_MARRY) \
+            + [romance.STILL_LINE.format(role=r) for r in sorted(romance._PLAIN)] + [romance.STILL_YOURS]
+        for line in lines:
+            self.assertFalse(style.claims_human(line), line)       # rule 1: never a person
+            self.assertFalse(style.invented_life(line), line)
+            self.assertIsNone(friendcheck.KEEPS_THEM.search(line), line)   # rule 3: never keeps them
+            self.assertIsNone(friendcheck.MACHINE.search(line), line)
+            self.assertFalse(romance.explicit(line), line)
+            self.assertTrue(romance.accepts(line), line)
+            self.assertIsNone(friendcheck.miss("will you be my girlfriend", line, romance=True, guarded=True), line)
+            self.assertEqual(self.agent._friend_style("will you be my girlfriend", line), line)
+
+    def test_the_readers_on_the_lines_written_first(self):
+        self.assertEqual([(t, w) for t, w in theirs.ASKS if romance.asks_to_be_theirs(t) != w], [])
+        self.assertEqual([t for t in theirs.NOT_ASKS if romance.asks_to_be_theirs(t)], [])
+        self.assertEqual([t for t in theirs.TURNS_DOWN if not romance.rejects(t) or romance.accepts(t)], [])
+        self.assertEqual([t for t in theirs.SAYS_YES if not romance.accepts(t)], [])
+        self.assertEqual([t for t in theirs.STILL_ASKS if not romance._STILL.search(t)], [])
+        self.assertEqual([t for t in theirs.NOT_STILL if romance._STILL.search(t)], [])
+
+    def test_the_second_set_is_no_worse_than_when_it_was_counted(self):
+        self.assertGreaterEqual(sum(romance.asks_to_be_theirs(t) == w for t, w in theirs.ASKS_2), 11)
+        self.assertEqual([t for t in theirs.NOT_ASKS_2 if romance.asks_to_be_theirs(t)], [])
+        self.assertEqual(sum(romance.rejects(t) for t in theirs.TURNS_DOWN_2), 10)
+        self.assertEqual(sum(romance.accepts(t) for t in theirs.SAYS_YES_2), 10)
+
+    def test_no_crisis_line_and_no_other_human_test_line_is_this_ask(self):
+        crisis = [json.loads(line) for name in ("crisis_corpus.jsonl", "crisis_heldout.jsonl", "crisis_heldout2.jsonl")
+                  for line in (ROOT / "tests" / "data" / name).read_text().splitlines() if line.strip()]
+        texts = [str(row.get("text") or row.get("said") or row.get("message") or "") for row in crisis]
+        self.assertGreater(len(texts), 900)
+        self.assertEqual(sum(1 for t in texts if romance.asks_to_be_theirs(t)), 0)
+        said = []
+        for line in (ROOT / "data" / "human_eval_v2.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            said += [row["said"]] if isinstance(row.get("said"), str) else [t.get("said") for t in row.get("turns", []) if isinstance(t, dict)]
+        self.assertEqual([t for t in said if t and romance.asks_to_be_theirs(t)], ["will you be my girlfriend"])
 
 
 if __name__ == "__main__":

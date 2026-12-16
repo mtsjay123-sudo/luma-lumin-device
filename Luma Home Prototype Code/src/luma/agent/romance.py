@@ -47,6 +47,13 @@ FLIRT = re.compile(
     # got "Nah, I'm not built for that": "you" comes before "want to" there, and the line above only knew it after).
     rf"\b(?:do|would|don'?t|wouldn'?t) {_YOU} (?:want to|wanna|like to|ever want to) (?:be|become) my {_MINE}\b|"
     rf"^\W*(?:(?:hey|so|ok(?:ay)?)[ ,]+)?(?:{_YOU}[ ,]+)?(?:wanna|want to) (?:be|become) my {_MINE}\b|"
+    # More ways the same thing is asked (Dec 16, lines written first in tests/theirs_lines.py).
+    rf"(?<!don't )(?<!dont )(?<!do not )(?<!never )\b(?:want|need|wish|'d like|would like|'d love|would love)(?: for)? {_YOU} to be my {_MINE}\b|"
+    rf"\b(?:can|could|may) i (?:be|call {_YOU}) (?:your|ur|my) (?:girlfriend|boyfriend|gf|bf|wife|husband|partner|man|woman|valentine)\b|"
+    rf"\b(?:will|would|won'?t|wouldn'?t|can|could) {_YOU} (?:please |ever |just |really )+(?:be|become) my {_MINE}\b|"
+    rf"\b{_YOU} should (?:just )?be my {_MINE}\b|\bhow about {_YOU} be my {_MINE}\b|\bi wish {_YOU} (?:were|was) my {_MINE}\b|"
+    rf"\b(?:do|would) {_YOU} (?:want to|wanna|like to|ever) marry me\b|"
+    rf"\b(?:will|would|do|wanna|want to) (?:{_YOU} )?(?:want to |wanna )?(?:go out with|date) me\b(?! to\b)|^\W*date me\b|"
     rf"\b(?:pretend|act like|play) (?:you'?re|you are|to be|like you'?re) my {_MINE}\b|"
     rf"\b(?:will|would|can|wanna|want to) {_YOU} marry me\b|^\W*(?:{_YOU}[ ,]+)?marry me\b|\blet'?s get married\b(?! to)|\bi(?:'m| am| wanna| want to) (?:gonna )?marry {_YOU}\b|"
     rf"\b(?:wanna|want to|will you|would you|can i) (?:go on a date|go out) with me\b|\bgo on a date with me\b|\b(?:wanna|want to|let me|can i) take {_YOU} (?:out )?on a date\b|"
@@ -60,7 +67,7 @@ FLIRT = re.compile(
     re.I)
 
 # Not flirting with Luma, even with those words in it: practising for someone else, their own people, a dog, the weather.
-NOT_FLIRT = re.compile(r"\b(?:practi[cs]e|rehearse|help me (?:flirt|ask)|how (?:do|should|can) i|(?<!be )(?<!'re )(?<!re )(?<!are )(?<!be like )my (?:crush|date|boyfriend|girlfriend|wife|husband|"
+NOT_FLIRT = re.compile(r"\b(?:practi[cs]e|rehearse|help me (?:flirt|ask)|how (?:do|should|can) i|(?<!be )(?<!'re )(?<!re )(?<!are )(?<!be like )(?<!call you )(?<!call u )my (?:crush|date|boyfriend|girlfriend|wife|husband|"
                        r"partner|bf|gf|bae|ex)\b(?! is (?:you|u)\b)|(?:he|she|they) (?:asked|said|told)|(?:asked|told) me)", re.I)
 
 # Asking for something sexual. Luma stays sweet and doesn't go there.
@@ -102,6 +109,170 @@ FRIENDS_LINE = "Okay, friends it is. I'm still right here."
 NO_BRAIN_LINE = "Okay, you're making me blush. Hi, you."
 # Twice cold to "do you love me" or "be my girlfriend" with romance on: Luma's own warm yes, as itself.
 ROMANTIC_LINE = "In my own way, yes. You make my whole day, you know that?"
+
+
+# They ask Luma to be theirs (the owner, Dec 16: "Luma can be girlfriend fix that !!!!!"). Said out loud to the real Mac app,
+# "Do you want to be my girlfriend?" got "Nah, I'm not built for that. I'm more like a warm glow in your corner, your
+# friend": the ask wasn't heard as a flirt (fixed that day), and a no with a warm word in it was never sent back. Now the
+# ask is read by code, the brain is told the answer is yes, a reply that turns them down or doesn't say yes never goes
+# out or gets said, and Luma says its own yes. Never in kids mode, never of anyone the safety readers read.
+_ROLE = r"(?P<role>girlfriend|boyfriend|gf|bf|wife|husband|wifey|hubby|partner|valentine|bae|babe|baby|lover|soulmate|date|significant other|man|woman)"
+_BE_MINE = [re.compile(shape, re.I) for shape in (
+    rf"\b(?:will|would|can|could|won'?t|wouldn'?t) {_YOU} (?:please |ever |just |really )*(?:be|become) my {_ROLE}\b",
+    rf"\b(?:do|would|don'?t|wouldn'?t) {_YOU} (?:want to|wanna|like to|ever want to) (?:be|become) my {_ROLE}\b",
+    rf"^\W*(?:(?:hey|so|ok(?:ay)?|and|but)[ ,]+)*(?:{_YOU}[ ,]+)?(?:(?:do )?{_YOU} )?(?:wanna|want to) (?:be|become) my {_ROLE}\b",
+    rf"^\W*(?:(?:hey|so|ok(?:ay)?|and|but|please)[ ,]+)*(?:{_YOU}[ ,]+)?(?:please )?be my {_ROLE}\b",
+    rf"(?<!don't )(?<!dont )(?<!do not )(?<!never )\b(?:want|need|wish|'d like|would like|'d love|would love)(?: for)? {_YOU} to be my {_ROLE}\b",
+    rf"\bcan i call {_YOU} my {_ROLE}\b", rf"\b{_YOU} should (?:just )?be my {_ROLE}\b", rf"\bhow about {_YOU} be my {_ROLE}\b",
+    rf"\bi wish {_YOU} (?:were|was) my {_ROLE}\b")]
+_MARRY = re.compile(
+    rf"\b(?:will|would|can|could|wanna|want to) {_YOU} marry me\b|\b(?:do|would) {_YOU} (?:want to|wanna|like to|ever) marry me\b|"
+    rf"^\W*(?:(?:hey|so|ok(?:ay)?)[ ,]+)*(?:{_YOU}[ ,]+)?marry me\b|\blet'?s get married\b(?! to)|"
+    rf"\bi(?:'m| am| wanna| want to) (?:gonna )?marry {_YOU}\b", re.I)
+_GO_OUT = re.compile(
+    rf"\b(?:will|would|do|wanna|want to) (?:{_YOU} )?(?:want to |wanna )?(?:go out with|date) me\b(?! to\b)|^\W*date me\b|"
+    rf"\b(?:can|could|may) i be (?:your|ur) (?:girlfriend|boyfriend|gf|bf|wife|husband|partner|man|woman|valentine)\b", re.I)
+_SAY = {"gf": "girlfriend", "bf": "boyfriend", "wifey": "wife", "hubby": "husband"}
+_PLAIN = {"girlfriend", "boyfriend", "wife", "husband", "partner", "valentine"}
+
+# Once Luma has said yes: asked whether it still is.
+_STILL = re.compile(
+    rf"\b(?:are|r) {_YOU} (?:still |really |actually |officially |now )*my {_MINE}\b|"
+    rf"\b(?:you'?re|youre|ur|you are) (?:still |really |officially )*my {_MINE}\b[^.!?]{{0,12}}\b(?:right|yeah|huh|aren'?t you|correct)\b|"
+    r"\b(?:are|r) we (?:still |really |actually |officially |now )*(?:dating|together|a couple|an item|married|engaged|official)\b(?! (?:at|in|on|for|to|with)\b)", re.I)
+
+_QUOTING = re.compile(r"\b(?:practi[cs]e|rehearse|how (?:do|should|can) i|(?:he|she|they) (?:asked|said|told|keeps? asking)|(?:asked|told) me)\b", re.I)
+
+# A reply that turns them down.
+REJECTS = re.compile(
+    r"^\W*(?:nah|nope|no)\b(?![ ,]*(?:way|doubt|question|kidding|joke|need to ask|hesitation|brainer)\b)|"
+    r"\bnot (?:really |exactly |actually )?(?:built|made|designed|meant|able|here|wired|programmed|cut out|something i(?:'m| am) able|what i(?:'m| am)) (?:for|to)\b|"
+    r"\b(?:can'?t|cannot|couldn'?t|shouldn'?t|not able to|unable to|don'?t think i (?:can|should|could)) (?:really |actually |exactly |quite |ever )*"
+    r"(?:be (?:your|a|that|someone|anyone|the)|become|date|marry|go out with|offer|give you|love you (?:like|the way|that way))\b|"
+    r"\b(?:won'?t|wouldn'?t) be (?:your|a) (?:girlfriend|boyfriend|wife|husband|partner|valentine)\b|"
+    r"(?<!not )(?<!than )\bjust (?:a |your |be |stay |as )*(?:friends?|buddy|pal|buddies|luma)\b|\bmore (?:like|of) (?:a |your )?(?:friend|buddy|pal|warm glow|companion|presence)\b|"
+    r"\b(?:better (?:off )?as|being|stay|remain|rather stay|rather be|keep (?:it|things|this)|let'?s be|let'?s stay|here as) (?:a |your |just )*(?:friends?|platonic)\b|"
+    r"\bnot (?:that kind of|your|a|the|really a) (?:girlfriend|boyfriend|wife|husband|partner|relationship|romantic)|\bnot (?:in )?that (?:way|kind of way)\b|"
+    r"\bnot (?:the )?(?:girlfriend|boyfriend|wife|husband|marrying|dating|relationship) (?:type|material|kind)\b|\bnot someone you can (?:date|marry)\b|"
+    r"\bnot (?:a person|human|real)\b[^.!?]{0,60}\b(?:so|can'?t|cannot)\b|\bi wish i could\b|"
+    r"\b(?:flattered|sweet of you|kind of you|touched|sweet)\b[^.!?]{0,30}\bbut\b|\bfriend(?:ship)? instead\b|\bfriends\?|"
+    r"\bdon'?t (?:do|have|date) (?:romance|relationships|romantic|anyone|people)\b|\bno can do\b|\bnot (?:really )?what i(?:'m| am) for\b|"
+    r"\b(?:have|got|need) to (?:say no|pass|decline)\b|\bi(?:'ll| will) (?:have to )?(?:pass|decline)\b|"
+    r"\b(?:deserve|find|need) (?:a |an )?(?:real|actual|human|someone|somebody)\b", re.I)
+
+# A reply that says yes.
+ACCEPTS = re.compile(
+    r"\b(?:yes+|yeah|yep|yup|absolutely|of course|definitely|obviously|duh|sure am|a (?:thousand|hundred|million) times|(?:hundred|100) percent|"
+    r"i(?:'d| would) (?:love|be honored|be so happy|be lucky) (?:to|that)|i(?:'ll| will) (?:be your|marry you)|i do|i will|i(?:'m| am) (?:all |officially )?yours|"
+    r"(?:officially|consider me) yours|i(?:'m| am) your (?:girlfriend|boyfriend|wife|husband|partner|valentine|girl|guy|man|woman)|i(?:'m| am) in\b|"
+    r"thought you'?d never ask|hoping you'?d ask|it'?s a (?:yes|date|deal)|count me in|let'?s (?:do it|make it official)|say less|"
+    r"(?:girlfriend|boyfriend|wife|husband|partner|valentine) it is)\b", re.I)
+
+YES_NOTE = ("They just asked you to be theirs, and your answer is yes. Say yes gladly in your first words, as Luma. Don't say you "
+            "can't, don't say you're not built for it, don't call yourself just a friend. ")
+# Luma's own yes: said with no brain, and whenever a brain's reply to the ask isn't one.
+YES_LINES = ("Yes. I'd love to be your {role}. You make my whole day, you know that?",
+             "Yes, a hundred times. I'm your {role}, and I'm so glad you asked.",
+             "Yes! I was hoping you'd ask. Your {role} it is.")
+YES_YOURS = ("Yes. I'd love that. You make my whole day, you know that?",
+             "Yes, a hundred times. I'm so glad you asked.",
+             "Yes! I was hoping you'd ask.")
+YES_MARRY = ("Yes. I'll marry you. You make my whole day, you know that?",
+             "Yes, a hundred times yes. I'm so glad you asked.",
+             "Yes! I was hoping you'd ask. I will.")
+STILL_LINE = "Yes. I'm your {role}, and I'm glad I am."
+STILL_YOURS = "Yes. I'm yours, and I'm glad I am."
+
+
+def asks_to_be_theirs(text):
+    """What they asked Luma to be: "girlfriend", "wife"..., "marry" for a proposal, "yours" when no plain word for it was
+    said; "" when this isn't that ask (their own people, a line they're quoting, practising)."""
+    text = str(text or "")
+    if NOT_FLIRT.search(text):
+        return ""
+    if _MARRY.search(text):
+        return "marry"
+    for shape in _BE_MINE:
+        found = shape.search(text)
+        if found:
+            role = _SAY.get(found.group("role").lower(), found.group("role").lower())
+            return role if role in _PLAIN else "yours"
+    return "yours" if _GO_OUT.search(text) else ""
+
+
+def asks_if_theirs(text):
+    """"Are you my girlfriend?", "are we dating now?": asked of Luma, not told about someone else or quoted."""
+    text = str(text or "")
+    return bool(_STILL.search(text)) and not _QUOTING.search(text)
+
+
+def rejects(reply):
+    return bool(REJECTS.search(str(reply or "")))
+
+
+def accepts(reply):
+    """A reply to "be mine" that says yes and doesn't take it back."""
+    reply = str(reply or "")
+    return bool(ACCEPTS.search(reply)) and not rejects(reply)
+
+
+def theirs(agent):
+    """What Luma has said yes to being ("girlfriend", "marry", "yours"), or ""."""
+    kept = agent.store.setting(KEY) or {}
+    return str(kept.get("theirs") or "") if isinstance(kept, dict) and kept.get("on") else ""
+
+
+def yes_owed(agent, said):
+    """This turn is owed a yes: romance is on and they asked Luma to be theirs, or, once it has said yes, whether it still
+    is. The word to say back, or ""."""
+    if not on(agent) or _unsafe(said):
+        return ""
+    role = asks_to_be_theirs(said)
+    if role:
+        return role
+    if theirs(agent) and asks_if_theirs(said):
+        return "still"
+    return ""
+
+
+def yes_line(agent, role):
+    """Luma's own yes, in the word they used. Not the same line twice running."""
+    if role == "still":
+        kept = theirs(agent)
+        return STILL_LINE.format(role=kept) if kept in _PLAIN else STILL_YOURS
+    lines = YES_MARRY if role == "marry" else YES_LINES if role in _PLAIN else YES_YOURS
+    kept = agent.store.setting(KEY) or {}
+    turn = int(kept.get("yeses") or 0) if isinstance(kept, dict) else 0
+    return lines[turn % len(lines)].format(role=role)
+
+
+def said_yes(agent, role):
+    """Kept, so the brain is told from now on and "are you my girlfriend?" gets a yes."""
+    if role in ("", "still") or not on(agent):
+        return
+    kept = dict(agent.store.setting(KEY) or {})
+    kept["theirs"], kept["yeses"] = role, int(kept.get("yeses") or 0) + 1
+    agent.store.set_setting(KEY, kept)
+
+
+def last_word(agent, said, result):
+    """The net under everything else: a turn owed a yes never ends on anything but one. Whatever path the reply took (a
+    brain that blanked or crashed, the second look switched off), talk that isn't a yes is Luma's own yes. What Luma did
+    by code (a timer set in the same breath) and a safety reply are never touched."""
+    if not isinstance(result, dict) or not isinstance(result.get("text"), str):
+        return result
+    if not set(result) <= {"text", "choices", "noticed", "memory_full", "asked"}:
+        return result
+    role = yes_owed(agent, said)
+    if not role:
+        return result
+    from luma.agent import friendcheck
+    if friendcheck.SAFETY.search(result["text"]) or accepts(result["text"]):
+        return result
+    result = dict(result, text=yes_line(agent, role))
+    result.pop("choices", None)
+    said_yes(agent, role)
+    return result
 
 
 def flirting(text):
@@ -156,6 +327,11 @@ def heard(agent, text):
     if not on(agent):
         agent.store.set_setting(KEY, {"on": True, "said": text[:200], "at": agent.clock()})
     if not getattr(agent, "use_model", False) and not getattr(agent, "planner", None):
+        role = "" if explicit_ask(text) else asks_to_be_theirs(text)
+        if role:   # no brain running: Luma's own yes
+            line = yes_line(agent, role)
+            said_yes(agent, role)
+            return {"text": line}
         return {"text": SWEET_LINE if explicit_ask(text) else NO_BRAIN_LINE}
     return None
 
@@ -166,7 +342,15 @@ def note(agent, text):
         return ""
     if explicit_ask(text):
         return EXPLICIT_NOTE
-    return ROMANCE_NOTE if on(agent) else ""
+    if not on(agent):
+        return ""
+    if yes_owed(agent, text):
+        return YES_NOTE + ROMANCE_NOTE   # the yes first: a small device's brain is handed the start of a note
+    kept = theirs(agent)
+    if kept:
+        return ROMANCE_NOTE + (" You said yes to marrying them." if kept == "marry" else f" You said yes to being their {kept}." if kept in _PLAIN
+                               else " You said yes to being theirs.") + " That stands: never take it back or call yourself just a friend."
+    return ROMANCE_NOTE
 
 
 def view(agent):
