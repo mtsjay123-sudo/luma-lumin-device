@@ -1,0 +1,101 @@
+/* Setting Luma up on a computer (setup.js). Luma's own dark stage, the one the phone opens on: its water at the top,
+   its lines down one left-aligned column, and the lamp's amber only where something has been turned on. */
+.lsu {
+  --lsu-ground: #050608; --lsu-ink: #f7f4ee; --lsu-ink2: rgba(247, 244, 238, .76); --lsu-muted: rgba(247, 244, 238, .56);
+  --lsu-line: rgba(255, 255, 255, .13); --lsu-glass: rgba(255, 255, 255, .065); --lsu-glass2: rgba(255, 255, 255, .11);
+  --lsu-warm: #ffb562; --lsu-col: 600px;
+  position: fixed; inset: 0; z-index: 19; display: grid; grid-template-rows: auto 1fr auto; isolation: isolate; overflow: hidden;
+  background: var(--lsu-ground); color: var(--lsu-ink); font-family: var(--font, system-ui, sans-serif); text-align: left;
+  animation: lsu-open .35s ease-out;
+}
+/* the lamp's glow behind the water, and a fine grain so the dark has a surface */
+.lsu::before { content: ""; position: absolute; z-index: -2; left: 0; top: -34vmin; width: 90vmin; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 181, 98, .22), rgba(255, 181, 98, .06) 48%, rgba(255, 181, 98, 0) 72%); }
+.lsu::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: soft-light;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body.setting-up .app { visibility: hidden; }
+
+.lsu-top, .lsu-foot, .lsu-col { width: min(var(--lsu-col), 100% - 48px); margin-inline: auto; }
+.lsu-top { display: flex; align-items: center; gap: 14px; padding: 44px 0 6px; }
+.lsu-orb { width: 64px; height: 64px; border-radius: 50%; flex: none; display: block; overflow: hidden; background: radial-gradient(circle at 35% 30%, #ffd9a8, #c4702a 60%, #5a2f10); }
+.lsu-orb.liquid { background: none; }
+.lsu-orb canvas { width: 100%; height: 100%; }
+.lsu-name { flex: 1; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--lsu-ink2); }
+
+.lsu-talk { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--lsu-line) transparent; padding: 18px 0 28px; }
+.lsu-col { display: grid; gap: 14px; align-content: start; }
+.lsu-say { margin: 0; max-width: 34em; font-size: 17px; line-height: 1.5; color: var(--lsu-ink2); animation: lsu-in .32s ease-out both; }
+.lsu-say.lsu-big { font-size: clamp(34px, 5.2vw, 46px); line-height: 1.04; font-weight: 600; letter-spacing: -.045em; color: var(--lsu-ink); margin-top: 10px; }
+.lsu-you { margin: 2px 0; justify-self: end; max-width: 80%; padding: 9px 15px; border-radius: 18px 18px 6px 18px; background: var(--lsu-glass2); font-size: 15px; font-weight: 550; animation: lsu-in .25s ease-out both; }
+
+/* buttons */
+.lsu-btn { font: inherit; border: 0; cursor: pointer; border-radius: 999px; color: inherit; background: none; transition: transform .12s ease, background .15s ease, opacity .15s ease; }
+.lsu-btn:active { transform: scale(.97); }
+.lsu-btn:disabled { opacity: .55; cursor: default; }
+.lsu-btn:focus-visible, .lsu-pick:focus-visible, .lsu-ask input:focus-visible { outline: 2px solid var(--lsu-warm); outline-offset: 3px; }
+.lsu-main { min-height: 50px; padding: 0 30px; background: var(--lsu-ink); color: var(--lsu-ground); font-size: 16px; font-weight: 600; }
+.lsu-quiet { min-height: 44px; padding: 0 14px; color: var(--lsu-muted); font-size: 15px; font-weight: 550; }
+.lsu-quiet:hover { color: var(--lsu-ink); }
+.lsu-allow { min-height: 38px; padding: 0 17px; background: var(--lsu-ink); color: var(--lsu-ground); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.lsu-link { min-height: 36px; padding: 0; color: var(--lsu-ink); font-size: 14px; font-weight: 550; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lsu-line); border-radius: 6px; }
+
+/* the name, when Luma doesn't know it yet */
+.lsu-ask input { width: 100%; min-height: 54px; padding: 0 18px; border-radius: 18px; border: 1px solid var(--lsu-line); background: var(--lsu-glass); color: var(--lsu-ink); font: inherit; font-size: 17px; }
+.lsu-ask input::placeholder { color: var(--lsu-muted); }
+
+/* one small thing to try */
+.lsu-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; animation: lsu-in .32s ease-out both; }
+.lsu-pick { display: grid; gap: 18px; align-content: space-between; min-height: 118px; padding: 16px; text-align: left; font: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em;
+  color: var(--lsu-ink); background: var(--lsu-glass); border: 1px solid var(--lsu-line); border-radius: 22px; cursor: pointer; transition: background .15s ease, transform .12s ease; }
+.lsu-pick:hover { background: var(--lsu-glass2); }
+.lsu-pick:active { transform: scale(.985); }
+.lsu-pick:disabled { opacity: .55; cursor: default; }
+.lsu-pick svg { width: 24px; height: 24px; color: var(--lsu-warm); }
+
+/* rows: what it is, and one button that becomes a tick */
+.lsu-card, .lsu-file { border: 1px solid var(--lsu-line); border-radius: 22px; background: var(--lsu-glass); animation: lsu-in .32s ease-out both; }
+.lsu-item + .lsu-item { border-top: 1px solid var(--lsu-line); }
+.lsu-row, .lsu-file { display: flex; align-items: center; gap: 14px; padding: 15px 16px; min-width: 0; }
+.lsu-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--lsu-glass2); flex: none; }
+.lsu-mark svg { width: 21px; height: 21px; }
+.lsu-what { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.lsu-what strong { font-size: 16px; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; color: var(--lsu-ink); }
+.lsu-what span { font-size: 14px; line-height: 1.42; color: var(--lsu-ink2); }
+.lsu-side { flex: none; display: flex; align-items: center; }
+.lsu-busy { font-size: 14px; font-weight: 550; color: var(--lsu-muted); white-space: nowrap; }
+.lsu-done { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--lsu-warm); white-space: nowrap; }
+.lsu-done svg { width: 17px; height: 17px; stroke-width: 2.4; }
+.is-done .lsu-mark { background: rgba(255, 181, 98, .16); color: var(--lsu-warm); }
+.lsu-more { display: grid; gap: 8px; justify-items: start; padding: 0 16px 0 72px; }
+.lsu-more:not(:empty) { padding-bottom: 15px; }
+.lsu-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--lsu-ink2); max-width: 36em; }
+.lsu-qr { display: block; width: 168px; height: 168px; border-radius: 16px; background: #fff; padding: 8px; }
+
+/* the foot: what to do next, and how far along */
+.lsu-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0 34px; }
+.lsu-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lsu-dashes { display: flex; gap: 6px; }
+.lsu-dashes i { width: 22px; height: 3px; border-radius: 2px; background: var(--lsu-line); transition: background .25s ease; }
+.lsu-dashes i.on { background: var(--lsu-ink); }
+
+@keyframes lsu-open { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lsu-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lsu, .lsu-say, .lsu-you, .lsu-picks, .lsu-card, .lsu-file { animation: none; } .lsu-btn, .lsu-pick { transition: none; } }
+@media (max-width: 560px) {
+  .lsu-top { padding-top: 26px; }
+  .lsu-row { flex-wrap: wrap; }
+  .lsu-side { margin-left: 56px; }
+  .lsu-more { padding-left: 16px; }
+}
+
+/* Getting started, in the side bar: in the app's own look (ink on white, a hairline, amber for how far along). */
+.lsu-start { position: relative; display: grid; gap: 9px; margin: 0 0 10px; padding: 12px 12px 12px; text-align: left;
+  border: 1px solid var(--nl-line, var(--line, rgba(32, 33, 31, .09))); border-radius: 18px; background: var(--nl-glass, var(--card, #fff)); color: var(--nl-ink, var(--ink, #20211f)); }
+.lsu-start-head { display: flex; align-items: baseline; gap: 8px; padding-right: 26px; font-size: 13.5px; }
+.lsu-start-head strong { font-weight: 600; }
+.lsu-start-head span { color: var(--nl-muted, var(--muted, #666861)); font-variant-numeric: tabular-nums; }
+.lsu-bar { height: 4px; border-radius: 2px; background: var(--nl-glass-2, var(--card-2, #f1f0ee)); overflow: hidden; }
+.lsu-bar i { display: block; height: 100%; border-radius: 2px; background: var(--nl-warm, #c4702a); }
+.lsu-start .lsu-start-go { min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--nl-ink, var(--ink, #20211f)); color: var(--nl-ground, var(--ground, #f6f6f6)); font-size: 14px; font-weight: 600; }
+.lsu-start .lsu-start-x { position: absolute; top: 0; right: 0; width: 40px; height: 40px; font-size: 19px; line-height: 1; color: var(--nl-muted, var(--muted, #666861)); }
+.lsu-start .lsu-btn:focus-visible { outline-color: var(--nl-warm, #c4702a); }

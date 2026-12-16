@@ -699,6 +699,31 @@
     if (Date.now() - homeDay.at > 15000) refreshToday();
     return e;
   }
+  // Setting up on this computer (setup.js, luma.control.setup): the first screen after the welcome, and Getting started.
+  const setupDay = { view: null };
+  function setupDeps() {
+    return {
+      api, toast, desk, go,
+      orb: (host) => liquidOrb(host, "idle"),
+      theme: { dark: () => darkNow(theme), set: (v) => setTheme(v) },
+      sheets: { home: () => houseSheet(), passwords: () => passwordsSheet() },
+      talk: () => startConversation({ greet: true }),
+      closed: () => refreshSetup(),
+    };
+  }
+  async function refreshSetup() {
+    try { setupDay.view = (await api("/api/setup")).setup; } catch (_) { setupDay.view = null; }   // a phone, kids mode or a paired window: no setup here
+    // Getting started, in the side bar: how far along and the next thing, until it's all done or they put it away.
+    const started = window.LumaSetup && setupDay.view ? window.LumaSetup.card(setupDay.view, setupDeps()) : null;
+    $("getting-started").replaceChildren(...(started ? [started] : []));
+    return setupDay.view;
+  }
+  // Opens by itself once: after the welcome, on a computer that hasn't been set up. Skipping counts; it never nags.
+  async function maybeSetup() {
+    if (!window.LumaSetup || !$("welcome").hidden || document.body.classList.contains("locked")) return;
+    const v = await refreshSetup();
+    if (v && !v.finished) window.LumaSetup.open(setupDeps());
+  }
   async function refreshToday() {
     if (homeDay.loading) return;
     homeDay.loading = true;
@@ -6233,7 +6258,7 @@
   function hideWelcome() {
     $("welcome").classList.add("leaving");
     signup.orb?.close();
-    setTimeout(() => { $("welcome").hidden = true; $("welcome").classList.remove("leaving"); document.body.classList.remove("welcoming"); input.focus(); }, 650);
+    setTimeout(() => { $("welcome").hidden = true; $("welcome").classList.remove("leaving"); document.body.classList.remove("welcoming"); input.focus(); maybeSetup(); }, 650);
   }
   // Mandatory: until they've signed up and have a Luma account, this is the only screen.
   function maybeWelcome() {
@@ -6721,6 +6746,7 @@
     if (v && v !== "chat" && document.getElementById("view-" + v)) go(v);
     await lockNow();
     maybeWelcome();
+    maybeSetup();
     preferDevice();
     if (onDevicePage) document.body.classList.add("on-device");
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});

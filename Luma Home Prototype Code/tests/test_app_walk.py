@@ -49,6 +49,7 @@ class AppWalk(unittest.TestCase):
         root = Path(cls.temp.name)
         cls.store = Store(root / "s.db", root / "k")
         cls.store.set_setting("signed_up", True)
+        cls.store.set_setting("setup", {"finished": True, "hidden": True})  # set up already: the setup screen has its own walk (tests/test_setup_screen.py)
         cls.store.set_setting("luma_account_pending", {"email": "sam@example.invalid", "name": "Sam"})  # past the account screen
         cls.agent = Agent(store=cls.store, use_model=False)
         for line in ["my sister's name is Dana", "my mom's birthday is June 3", "I left my keys on the hook by the door", "I'm allergic to shellfish",

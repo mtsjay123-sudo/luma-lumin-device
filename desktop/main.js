@@ -689,6 +689,14 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("luma:glass-set", (event, g) => { const next = fromHome(event) && cleanGlass(g); return next ? setGlass(next) : null; });
     // "Hey Luma" brings the window up.
     // Lock Luma with Touch ID: the page asks, the Mac checks the fingerprint, the page only learns yes or no.
+    // Instant control needs macOS to trust this app (Accessibility). The page asks; macOS shows its own prompt, which
+    // also puts Luma in that list, and the page of System Settings opens. The switch itself is the owner's to flip.
+    ipcMain.handle("luma:mac-access", (event, ask) => {
+      if (!fromHome(event) || process.platform !== "darwin") return null;
+      const ok = systemPreferences.isTrustedAccessibilityClient(ask === true);
+      if (ask === true && !ok) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").catch(() => {});
+      return ok;
+    });
     ipcMain.handle("luma:can-lock", (event) => fromHome(event) && process.platform === "darwin" && systemPreferences.canPromptTouchID());
     ipcMain.handle("luma:unlock", async (event) => {
       if (!fromHome(event) || process.platform !== "darwin" || !systemPreferences.canPromptTouchID()) return false;

@@ -421,6 +421,7 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             static = {'/':('index.html','text/html'), '/app.js':('app.js','text/javascript'), '/companion.js':('companion.js','text/javascript'), '/style.css':('style.css','text/css'),
                       '/orb.js':('orb.js','text/javascript'),   # Luma as a drop of liquid light: one small file both apps draw it with
                       '/connect.js':('connect.js','text/javascript'), '/connect.css':('connect.css','text/css'),   # Your home, connected: one screen both apps draw
+                      '/setup.js':('setup.js','text/javascript'), '/setup.css':('setup.css','text/css'),   # setting up on a computer: the first screen, and Getting started
                       '/phone/':('phone/index.html','text/html'), '/phone/phone.js':('phone/phone.js','text/javascript'), '/phone/phone.css':('phone/phone.css','text/css'),
                       '/phone/manifest.webmanifest':('phone/manifest.webmanifest','application/manifest+json'),
                       '/desktop/':('desktop/index.html','text/html'), '/desktop/desktop.js':('desktop/desktop.js','text/javascript'), '/desktop/desktop.css':('desktop/desktop.css','text/css')}
@@ -528,6 +529,12 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
             if path=='/api/skills':
                 if companion or agent.mode=='kids': return self.send({'error':'Manage skills on the Mac.'},403)
                 return self.send({'skills':agent.skill_notes.list(),'folder':str(agent.skill_notes.folder)})
+            if path=='/api/setup':
+                # Setting up on this computer: what's really set up, so each row ticks itself (luma.control.setup). `?mac=1` also
+                # asks macOS whether it lets Luma control this Mac. Only here: never a phone, never kids mode.
+                if companion or linked or agent.mode=='kids': return self.send({'error':'Set Luma up on the computer itself.'},403)
+                from luma.control import setup as setting_up
+                return self.send({'setup':setting_up.view(agent, check=(parse_qs(urlsplit(self.path).query).get('mac') or [''])[0]=='1')})
             if path=='/api/computer':
                 # What Luma may do on this computer when the device asks: set here, never from the phone.
                 if companion or agent.mode=='kids': return self.send({'error':'Change this on the computer itself.'},403)
@@ -806,6 +813,10 @@ def make_server(agent, port=8095, *, context=None, phone_host=None, link=None, b
                     if companion or agent.mode=='kids': return self.send({'error':'Manage skills on the Mac.'},403)
                     if path=='/api/skills/add': result=agent.propose('skills.install',{'content':str(data.get('content') or '')})
                     else: result=agent.skill_notes.remove(data.get('name'))
+                elif path=='/api/setup':
+                    if companion or linked or agent.mode=='kids': return self.send({'error':'Set Luma up on the computer itself.'},403)
+                    from luma.control import setup as setting_up
+                    result={'setup':setting_up.act(agent, data)}
                 elif path=='/api/computer':
                     if companion or agent.mode=='kids': return self.send({'error':'Change this on the computer itself.'},403)
                     computer, act = agent.link.computer, data.get('action')

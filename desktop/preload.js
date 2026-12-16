@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("lumaDesktop", {
   // Touch ID lock: can this Mac do it, and ask for a fingerprint (true only if it matched).
   canLock: () => ipcRenderer.invoke("luma:can-lock"),
   unlock: () => ipcRenderer.invoke("luma:unlock"),
+  // Instant control: is this app trusted by macOS to click and type (Accessibility)? With true, macOS asks and its page opens.
+  macAccess: (ask) => ipcRenderer.invoke("luma:mac-access", ask === true),
   // Luma Link: open the paired device's Luma in this window, or come back to this computer's.
   useDevice: (entry) => ipcRenderer.invoke("luma:use-device", { url: entry?.url, origin: entry?.origin, fingerprint: entry?.fingerprint }),
   useLocal: () => ipcRenderer.invoke("luma:use-local"),

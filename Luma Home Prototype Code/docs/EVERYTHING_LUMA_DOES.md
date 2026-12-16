@@ -119,6 +119,9 @@ How each line is marked:
 - Thinking ahead at a pause (Dec 15): Luma starts on what it's heard 0.3 s into the silence, so the reply is ready
   when the turn ends (0.15 s after, on the Mac, against 0.9 s), and starts speaking at the first clause. [built; the
   brain's part tried on a real Mac; not heard in a room; a lamp not timed]
+- Setting up on a computer in two minutes (Dec 16): Luma says hello, does one real thing on the desktop, then each
+  permission is one Allow that ticks itself, and home, phone, passwords and apps are one row each. What's left waits
+  under Getting started. [built; walked in a real browser; not run as the built Mac app]
 - The brain keeps its place (Dec 16): a quick side question no longer makes it read the conversation again, and a
   long talk isn't read again every turn on a computer. [built; tried on a real Mac; on a lamp-speed stand-in the
   slowest turn went from 6.9 s to 3.7 s; a real lamp not timed]
