@@ -82,6 +82,25 @@
   for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(node.dataset.icon));
 
   // ----------------------------------------------------------- helpers ---
+  // The window's pass to its own Luma. Luma makes a new one each time it starts and hands it out with this page, so a
+  // window left open while Luma restarted (a crash, a repair, an update) held a pass that no longer opened anything:
+  // every button answered "Unauthorized device request" until the window was loaded again (found Dec 16 on the owner's
+  // Mac, on "Create my account", with what they'd typed still in the boxes). Refused that way, the page asks for
+  // itself again, which brings the new pass, and sends the same request once more. Only this computer's own window is
+  // ever handed that pass, as before.
+  const plainFetch = window.fetch.bind(window);
+  let renewing = null;
+  const renewPass = () => renewing || (renewing = plainFetch("/desktop/", { cache: "no-store" }).then((r) => r.text()).catch(() => "")
+    .finally(() => { renewing = null; }));
+  window.fetch = async (input, init) => {
+    const r = await plainFetch(input, init);
+    if (r.status !== 403 || typeof input !== "string" || !input.startsWith("/")) return r;
+    const why = await r.clone().json().catch(() => ({}));
+    if (!why || why.error !== "Unauthorized device request") return r;
+    await renewPass();
+    return plainFetch(input, init);
+  };
+
   async function api(path, data) {
     const r = await fetch(path, data === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const d = await r.json().catch(() => ({}));
@@ -388,7 +407,7 @@
   desk?.getGlass?.().then((g) => { if (!fromApp(g)) setGlass({}); }).catch(() => {});
   desk?.onGlass?.((g) => { if (fromApp(g) && state.view === "settings") renderSettings(); });
   // Luma's engine stopped and the app started it again: say so once, kindly, and carry on.
-  desk?.onRestarted?.(() => { toast("Luma hit a snag and restarted. Everything's still here."); mood("idle", "Here with you"); refreshHome().catch(() => {}); });
+  desk?.onRestarted?.(() => { toast("Luma hit a snag and restarted. Everything's still here."); mood("idle", "Here with you"); renewPass().then(() => refreshHome()).catch(() => {}); });
   // Make a picture small on this computer before it goes anywhere.
   async function shrinkPhoto(file, side, maxChars) {
     const img = await createImageBitmap(file).catch(() => { throw new Error("That isn't a picture Luma can read."); });

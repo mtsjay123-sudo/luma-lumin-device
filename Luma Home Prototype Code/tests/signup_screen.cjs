@@ -2,7 +2,7 @@
 // what's behind it. tests/test_signup_screen.py starts a real Luma that has met nobody and hands this its address.
 // Prints one JSON report. Pictures go to the folder given.
 const { chromium } = require("playwright");
-const [, , url, out] = process.argv;
+const [, , url, out, restart] = process.argv;
 
 // Every visible piece of text in the sign-up screen with its colour and the first solid colour behind it. Where what's
 // behind it is a picture or a gradient, the colour can't be said and the row says so (`over`).
@@ -95,7 +95,12 @@ const READ = () => {
     // Only the last pass goes on to the end (an account can be made once): every screen's button, at the smallest window.
     if (theme === "small") {
       await page.fill("#su-email", "sam@example.invalid"); await page.fill("#su-password", "a-made-up-password");
+      // Luma restarts while the window is open with their account half typed: the window's pass is no longer good.
+      if (restart) { await fetch(restart); report.restarted = true; }
       await next();
+      await page.waitForTimeout(1200);
+      report.refused = await page.evaluate(() => /Unauthorized device request/.test(document.body.innerText));
+      report.typed = await page.evaluate(() => (document.querySelector("#su-email") || {}).value || "");
       await page.waitForSelector(".su-chip", { timeout: 15000 });
       await check("6-people");
       await next();
