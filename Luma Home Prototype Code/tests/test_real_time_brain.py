@@ -318,6 +318,25 @@ class TheWindow(InLuma):
         brain.set_cloud(False)
         self.assertEqual(len(self.agent._window(history)), 20)
 
+    def test_a_brain_heres_window_moves_in_steps_too_and_is_never_under_twenty(self):
+        """Until Dec 15 a brain at home read exactly the last 20, so in a long talk the beginning moved every turn and
+        the engine read the whole conversation again for every reply. It grows to 28 and steps back to 20."""
+        brain.set_cloud(False)
+        history = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"line {i}"} for i in range(90)]
+        self.assertEqual(len(self.agent._window(history[:20])), 20)
+        self.assertEqual(len(self.agent._window(history[:28])), 28, "nothing is dropped until there are more than 28")
+        kept, starts, sizes = history[:20], [], []
+        for i in range(20, 90):  # as the chat path does: one message added, then the window
+            kept = self.agent._window(kept + [history[i]])
+            starts.append(kept[0]["content"])
+            sizes.append(len(kept))
+        self.assertGreaterEqual(min(sizes), 20, "never less than it read before")
+        self.assertLessEqual(max(sizes), 28)
+        moves = sum(1 for a, b in zip(starts, starts[1:]) if a != b)
+        self.assertLessEqual(moves, 70 // 8, "the beginning moves once in eight or nine messages, not with every one")
+        self.assertEqual(kept[-1]["content"], "line 89", "the newest message is always there")
+        self.assertEqual(len(brain.local_window(history)), 20, "and whichever brain answers here is handed the same window")
+
     def test_whichever_brain_answers_here_gets_its_twenty(self):
         history = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"line {i}"} for i in range(41)]
         brain.set_cloud(False)

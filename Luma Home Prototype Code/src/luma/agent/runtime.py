@@ -6645,12 +6645,14 @@ class Agent:
         return ahead
 
     def _window(self, history):
-        """The conversation the brain is given. A brain on this computer reads the last 20 messages. A cloud brain has room
-        for far more and reads nothing again that it has already read, as long as the beginning holds still: so its window
-        grows to 64 messages and then steps back to 48, instead of sliding by one every turn."""
+        """The conversation the brain is given. A brain on this computer reads the last 20 messages or a few more: its
+        window grows to 28 and steps back to 20 (brain.local_window), because a window that slides by one every turn makes
+        the engine read the whole conversation again for every reply. A cloud brain has room for far more and reads
+        nothing again that it has already read, as long as the beginning holds still: so its window grows to 64 messages
+        and then steps back to 48."""
         from luma.llm import brain
         if not brain.use_cloud():
-            return history[-brain.LOCAL_WINDOW:]
+            return brain.local_window(history)
         return history[-48:] if len(history) > 64 else history
 
     def _roomy(self):

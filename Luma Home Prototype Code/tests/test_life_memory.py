@@ -538,7 +538,7 @@ class InLuma(unittest.TestCase):
         self.agent.history.clear()
         self.agent.chat("my sister moved to a tiny town in the mountains last month")
         from luma.llm import brain
-        for i in range(brain.LOCAL_WINDOW):
+        for i in range(brain.LOCAL_STEP + 1):  # past where the window steps back (it grows to 28, then is the newest 20)
             self.agent.history.append({"role": "user" if i % 2 == 0 else "assistant", "content": f"filler line number {i}"})
         back = handed_back("i keep meaning to go see my sister in the mountains")
         self.assertTrue(any("tiny town in the mountains" in line for line in back), back)

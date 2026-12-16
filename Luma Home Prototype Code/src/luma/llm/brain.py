@@ -308,6 +308,16 @@ KEY_SETTING = {"anthropic": "brain_cloud_key", "kimi": "brain_kimi_key"}  # each
 
 AUTO = "auto"  # opt-in: the everyday model for talk, the strongest for a hard ask (luma.llm.router)
 LOCAL_WINDOW = 20  # messages of conversation a brain on this computer reads; a cloud brain reads more (luma.agent.runtime._window)
+LOCAL_STEP = 28    # ... and it grows to this many before stepping back to LOCAL_WINDOW (local_window)
+
+
+def local_window(messages):
+    """The conversation a brain at home reads: at least the last 20 messages, and never a window that slides by one.
+    Until Dec 15 it was exactly the last 20, so from the eleventh exchange on the beginning moved every turn and the
+    engine, which keeps only a beginning that hasn't changed, read the whole conversation again for every reply (on a Mac
+    Studio about a thousand tokens, half a second; on a lamp far longer). Now it grows to 28 and steps back to 20: the
+    beginning holds still for four exchanges out of five, and the brain never reads less than it did."""
+    return messages[-LOCAL_WINDOW:] if len(messages) > LOCAL_STEP else messages
 
 
 def cloud_models():
@@ -859,7 +869,7 @@ def plan(messages, memories, tools, mode, profile=None, cancel_event=None, on_te
     device), the cloud brain if it's on, then this one's own. use_computer_brain=False: a computer lending its brain to the
     device never hands the turn on again. effort: "high" for a hard ask (the cloud brain thinks longer on it)."""
     from luma.llm import inference
-    whole, messages = messages, messages[-LOCAL_WINDOW:]  # a brain on this computer reads the last 20; the cloud brain, all it's given
+    whole, messages = messages, local_window(messages)  # a brain on this computer reads the last 20 to 28; the cloud brain, all it's given
     sent = [messages, memories, tools]
     if use_huge(tier):
         try:
