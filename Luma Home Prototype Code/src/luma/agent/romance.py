@@ -210,10 +210,22 @@ def rejects(reply):
     return bool(REJECTS.search(str(reply or "")))
 
 
+# A yes with a catch in it. Seen on the real brain on the owner's Mac (Dec 16, the stock 4B, told the answer is yes):
+# "I'll take that as a serious 'yes', but only if you promise to bring me a red rose", "if you mean 'my friend, my
+# helper, my presence', yeah, I'd be happy to be that", "Not a thing, not a plan, just two people who ... don't need a
+# label", "I'm just a glowing thing ... yeah, I'll be yours". Each has a yes in it and none is the answer.
+HEDGES = re.compile(
+    r"\bonly if\b|\bif you (?:promise|mean)\b|\bas long as you\b|\botherwise,? i(?:'|’)?m\b|\bnot a (?:thing|plan|date|big romance|romance)\b|"
+    r"\b(?:need|needs|without) a label\b|\btwo people\b|\bjust (?:a|the|your) (?:glow|glowing|lamp|light|thing|voice|helper)\b|"
+    r"\bmy friend, my helper\b", re.I)
+SOON = 8   # the yes comes in the first few words, never after "I'm not a person, I'm just..."
+
+
 def accepts(reply):
-    """A reply to "be mine" that says yes and doesn't take it back."""
+    """A reply to "be mine" that says yes early, with no catch, and doesn't take it back."""
     reply = str(reply or "")
-    return bool(ACCEPTS.search(reply)) and not rejects(reply)
+    found = ACCEPTS.search(reply)
+    return bool(found) and len(reply[:found.start()].split()) < SOON and not rejects(reply) and not HEDGES.search(reply)
 
 
 def theirs(agent):
