@@ -62,6 +62,20 @@ brains for anything that changes what a brain is told; put the build into `Luma.
 item of the owner's list there with real speech; write the RECORD paragraphs into CLAUDE.md and the two docs; report to
 the owner in short plain lines with what works, what doesn't, and what's theirs to decide.
 
+## A2. The first priority: the most human voice, beyond A.I. Emma (the owner, Dec 18)
+
+"We want to make sure we have the most human voice outpacing our competitor A.I. Emma ... hyper realism. A.i Emma is
+really good, we have to surpass." The voice people hear is the speech model and how Luma times it, not the brain. A
+tenth agent on Fable, and the coordinator's first job on the Mac:
+- Listen to Emma first (Nuance Labs' own published demos) and write down what makes it sound human: breaths, laughs,
+  "mm-hm" while you talk, timing, overlapping, warmth.
+- Put every voice model the license rule allows (MIT, Apache-2.0, BSD for code and weights; read each) side by side on
+  the same lines, blind, for the owner's ear: today's Chatterbox-Turbo (their pick twice), Qwen3-TTS through MLX Audio,
+  and any newer open model found that week; then the best of them on the Jetson, timed.
+- What Luma already does to sound human (`audio/speakable.py`: pauses, a thinking sound, a breath; `backchannel.py`;
+  the first clause spoken early) is turned up and judged by ear in a real conversation, not on single lines.
+- The owner's ear decides, on a blind page, like the voice picks of Nov 21 and Dec 4.
+
 ## B. Fixes owed before shipping (from the game plan and the record), most felt first
 
 1. Every action recorded and verified before Luma says it's done; follow-ups on the same action (plan step 1).
@@ -74,7 +88,7 @@ the owner in short plain lines with what works, what doesn't, and what's theirs 
    INT8), and 8 GB of LPDDR5 memory shared by the processor and the graphics chip, with a 256 GB NVMe drive. So the
    brain, the hearing and the voice all share those 8 GB. What follows from it, to be measured on a real one: Qwen3 4B
    at Q4 (about 2.5 GB of weights, plus its context) is the brain to try first, with the 1.7B as the fallback the $250
-   setting already assumes; Gemma 4 E4B held 7.6 GB in the brain contest, too much beside hearing and a voice; Whisper
+   setting already assumes (Gemma 4 E4B is not being used: the owner, Dec 18); Whisper
    `small.en` and the classic voice (Kokoro) are small; Chatterbox-Turbo through PyTorch has to run about four times
    faster than on GitHub's machines to be used (CLAUDE.md, the voice row). Measure on the Jetson: time to first sound,
    listening while speaking, memory with STT + Qwen + TTS loaded together, and heat over an hour. Luma has never run on
