@@ -54,7 +54,7 @@ wasn't tried; never touch the crisis net, safety readers, yeses/payments/passwor
 | 6 | Slang | At least 2,500 real American everyday words and slang (respellings, how a recognizer writes them, meaning, register, an example), drafted by cheaper helpers and every entry checked; `slang.spoken_terms()` for agent 1's hint; heard-words rebuilt; 40 + 40 ordinary sentences with words like "bet", "fit", "mid" that must not be read as slang; words with a dark meaning listed for the safety readers, never added as harmless. |
 | 7 | Timers, Home sheet, tabs | A timer or alarm going off rings in the desktop page (Web Audio, nothing fetched), a card with Stop over any view, a countdown pill while one runs, also with the window hidden; the Home sheet never lists this very computer, and never opens a Home Assistant page when none answers on the network (one plain line and "What's that?" instead); walk every tab in a real browser and fix dead buttons, raw errors and empty pages with no first step; a test keeps it so. |
 | 8 | A.I. Emma | Research Nuance Labs' Emma (nuancelabs.ai), what users praise and complain about, with sources; compare with Luma; a ranked list of 8 to 12 concrete behaviours Luma needs to beat it for an American who talks to it every day. Research only. |
-| 9 | Opensky full agent mode | Read Opensky (MIT; fetched Dec 18 into its own folder, commit e94a0f1; fetch again from github.com/saadkamal/opensky into a new empty folder, never run its scripts). Write `docs/OPENSKY_IN_LUMA.md`: how its Mac control, screen map (pointing at buttons), review/approval step and goal loop work, and which parts Luma's desktop companion should take. Then build Luma's full agent mode on the computer from them: given a goal ("book the cheapest flight to Denver", "clean up my downloads"), Luma looks at the screen, plans, acts step by step and shows each step, using Luma's local brain only (the cloud brain stays parked), with rule 5 over every step (anything sent, bought, posted, typed into a sign-in or deleted waits for their yes; payments keep two verifications), stop by voice at any step, off until the owner switches it on, never in kids mode. Copy only MIT code, keep its license notice. Tested with a stand-in screen in the cloud and for real on the owner's Mac by the coordinator. |
+| 9 | Opensky full agent mode (and section A3's never-stop list) | Read Opensky (MIT; fetched Dec 18 into its own folder, commit e94a0f1; fetch again from github.com/saadkamal/opensky into a new empty folder, never run its scripts). Write `docs/OPENSKY_IN_LUMA.md`: how its Mac control, screen map (pointing at buttons), review/approval step and goal loop work, and which parts Luma's desktop companion should take. Then build Luma's full agent mode on the computer from them: given a goal ("book the cheapest flight to Denver", "clean up my downloads"), Luma looks at the screen, plans, acts step by step and shows each step, using Luma's local brain only (the cloud brain stays parked), with rule 5 over every step (anything sent, bought, posted, typed into a sign-in or deleted waits for their yes; payments keep two verifications), stop by voice at any step, off until the owner switches it on, never in kids mode. Copy only MIT code, keep its license notice. Tested with a stand-in screen in the cloud and for real on the owner's Mac by the coordinator. |
 
 **Coordinator (Fable) after the agents report:** merge each worktree onto `claude/hopeful-feynman-z2294x`; run the full
 suite; re-accept the app-walk pictures once if screens changed on purpose; run Human Test v2 and `only: sets` on real
@@ -75,6 +75,36 @@ tenth agent on Fable, and the coordinator's first job on the Mac:
 - What Luma already does to sound human (`audio/speakable.py`: pauses, a thinking sound, a breath; `backchannel.py`;
   the first clause spoken early) is turned up and judged by ear in a real conversation, not on single lines.
 - The owner's ear decides, on a blind page, like the voice picks of Nov 21 and Dec 4.
+- **Luma's own ear (the owner, Dec 18: "you have a listening feature, figure out what it sounds like").** Luma can hear,
+  so it can listen to Emma and to itself and measure the difference instead of guessing. Build `scripts/voice_ear.py`:
+  it takes recordings (Emma's public demos, saved on the Mac; each candidate voice saying the same lines; recordings of
+  real Luma conversations) and measures, with Luma's own hearing and plain signal maths: words a minute and how it
+  varies, pause lengths (inside a sentence and between turns), breaths, laughs and "mm-hm"s, how much the pitch moves
+  and how it falls at the end of a line, loudness and its swell, how fast a reply starts after the person stops,
+  overlaps (talking while the person is still finishing), and the words it hears back (does the voice garble). It
+  prints Emma's profile beside each Luma voice's, and how far each is from Emma's on every measure. That tells the
+  voice agent what to change (more pauses, a breath before a long line, a slower start, a warmer end) and shows when a
+  change moved Luma closer. The numbers guide; the owner's blind listen still decides. Emma's recordings are kept only
+  on the Mac for measuring, never put in the repository or used to train anything (they're Nuance's).
+
+## A3. Luma never stops until every task is done (the owner, Dec 18: "make a feature that never stops until all tasks are done, no solution, find one")
+
+**In the product.** A task Luma takes on (a goal, several asks in one breath, full agent mode on the computer) goes on a
+list it keeps until each item is done and checked, not just tried. Each item has its lasting record (game plan step 1):
+what was asked, what Luma is doing, what it tried, what the result really is. When a step fails, Luma doesn't stop and
+doesn't report the error: it tries the next way (another route, another app, the browser instead of a connector, a
+smaller step), up to a limit per item, and says in a line what it's trying. It stops only when: everything is done and
+checked; the owner says stop; or a step needs the owner (a yes under rule 5, a sign-in, a payment's two verifications,
+a "not a robot" box), and then it asks once, plainly, and picks the list up again the moment they answer. Unfinished
+lists survive a restart. Never in kids mode; never past a rule in CLAUDE.md; a step that keeps failing every way is
+reported with what was tried and the one thing that would unblock it. Shown in both apps as a checklist that fills in.
+Tests: a stand-in world where the first way fails and the second works (it must find the second); one where every way
+fails (it must stop and say what it tried, never loop forever); one that needs a yes (it waits, then resumes).
+
+**In Monday's work itself.** The coordinator runs the same way: it keeps a checklist of every item in this file, and
+doesn't end until each is done and verified or honestly blocked on the owner. If the usage limit stops the agents, it
+resumes each from where it stopped once the limit resets, instead of starting over; if an approach fails, it tries
+another before calling anything blocked.
 
 ## B. Fixes owed before shipping (from the game plan and the record), most felt first
 
