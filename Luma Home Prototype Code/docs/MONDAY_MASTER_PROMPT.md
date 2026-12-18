@@ -68,9 +68,17 @@ the owner in short plain lines with what works, what doesn't, and what's theirs 
 2. Hearing right in a real room; asks when unsure (agents 1, 2).
 3. Barge-in and fast first sound (agent 3), then measured on the device.
 4. Agentic across its own app and the computer (agents 4, 5, 9).
-5. The device's spec decides the brain and speech stack: **ask the owner for the device's processor, RAM, and GPU or
-   neural accelerator.** Then measure time to first sound, listening while speaking, memory with STT + Qwen + TTS
-   together, and heat over an hour, on the device itself.
+5. The device decides the brain and speech stack. **Luma Home (not Mini) is the target**, and its build plan
+   (`hardware/README.md`) already names the computer: **NVIDIA Jetson Orin Nano Super developer kit, 8 GB**: a 6-core
+   Arm Cortex-A78AE processor, a 1024-core Ampere graphics chip with 32 tensor cores (NVIDIA's figure: 67 TOPS, sparse
+   INT8), and 8 GB of LPDDR5 memory shared by the processor and the graphics chip, with a 256 GB NVMe drive. So the
+   brain, the hearing and the voice all share those 8 GB. What follows from it, to be measured on a real one: Qwen3 4B
+   at Q4 (about 2.5 GB of weights, plus its context) is the brain to try first, with the 1.7B as the fallback the $250
+   setting already assumes; Gemma 4 E4B held 7.6 GB in the brain contest, too much beside hearing and a voice; Whisper
+   `small.en` and the classic voice (Kokoro) are small; Chatterbox-Turbo through PyTorch has to run about four times
+   faster than on GitHub's machines to be used (CLAUDE.md, the voice row). Measure on the Jetson: time to first sound,
+   listening while speaking, memory with STT + Qwen + TTS loaded together, and heat over an hour. Luma has never run on
+   a Jetson yet (`docs/DEVICE_SETUP.md`), and the Jetson's price (reported up from $249 to $399) is checked in section C.
 6. Apple Developer Program signature (so macOS keeps its yeses and other Macs open the app): the owner's purchase.
 7. Luma Cloud's tables (`supabase/LUMA_CLOUD.sql`, one paste by the owner).
 8. The phone apps built once in Xcode and Android Studio; how membership is paid in the stores (the owner's decision).

@@ -34,8 +34,10 @@ sound after they finish; listening while speaking and stopping when interrupted;
 speech generation fit in memory together; staying responsive in long talks without overheating. No Moshi-like timing
 is promised until the device's specs are known and the whole voice loop is tested on it.
 
-**Missing detail that decides the Qwen size and speech stack: the device's processor, RAM, and whether it has a GPU or
-neural accelerator.**
+**The device is Luma Home (not Mini), and its build plan names it** (`hardware/README.md`): an NVIDIA Jetson Orin Nano
+Super developer kit, 8 GB (6-core Arm Cortex-A78AE, a 1024-core Ampere graphics chip with 32 tensor cores, 8 GB of
+memory shared by both, a 256 GB NVMe drive). Brain, hearing and voice share those 8 GB; the measuring plan is in
+`docs/MONDAY_MASTER_PROMPT.md`, section B, item 5.
 
 ## 3. Qwen as the brain, matched to the device
 
